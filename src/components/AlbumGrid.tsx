@@ -1,57 +1,78 @@
-import { Disc3, Play } from "lucide-react";
-import { useEffect, useState } from "react";
-import { coverUrl, listAlbums, type AlbumSummary } from "../lib/library";
-import { playAlbum } from "../lib/player";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { listAlbums, type AlbumSummary } from "../lib/library";
+import { AlbumCard } from "./AlbumCard";
+import { useScrollElement } from "../lib/scroll";
 
 interface Props {
   /** Reload trigger, changes after each scan. */
   revision: number;
   /** Album that is currently playing, highlighted in the grid. */
   playingAlbumId: number | null;
+  onOpen: (albumId: number) => void;
 }
 
-// First version of the album grid; virtualization and the album view follow in milestone 4.
-export function AlbumGrid({ revision, playingAlbumId }: Props) {
+const MIN_CARD = 180;
+const GAP = 20;
+/** Card height beyond the square cover: title and artist lines plus spacing. */
+const TEXT_HEIGHT = 58;
+
+export function AlbumGrid({ revision, playingAlbumId, onOpen }: Props) {
   const [albums, setAlbums] = useState<AlbumSummary[]>([]);
+  const scrollEl = useScrollElement();
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [scrollMargin, setScrollMargin] = useState(0);
 
   useEffect(() => {
     listAlbums().then(setAlbums, console.error);
   }, [revision]);
 
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el || !scrollEl) return;
+    const measure = () => {
+      setWidth(el.clientWidth);
+      setScrollMargin(el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollEl]);
+
+  const columns = Math.max(1, Math.floor((width + GAP) / (MIN_CARD + GAP)));
+  const cardWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : MIN_CARD;
+  const rowHeight = cardWidth + TEXT_HEIGHT + 24;
+  const rows = Math.ceil(albums.length / columns);
+
+  const virtualizer = useVirtualizer({
+    count: rows,
+    getScrollElement: () => scrollEl,
+    estimateSize: () => rowHeight,
+    overscan: 3,
+    scrollMargin,
+  });
+  useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
+
   return (
     <section className="view">
       <h1 className="view-title">Alben</h1>
-      <div className="album-grid">
-        {albums.map((a) => (
-          <article
-            key={a.id}
-            className={`album-card${a.id === playingAlbumId ? " playing" : ""}`}
-            title={`${a.title} – ${a.artist}`}
-            onDoubleClick={() => playAlbum(a.id)}
+      <div ref={gridRef} className="album-grid-virtual" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((row) => (
+          <div
+            key={row.key}
+            className="album-grid-row"
+            style={{
+              transform: `translateY(${row.start - scrollMargin}px)`,
+              gridTemplateColumns: `repeat(${columns}, 1fr)`,
+              gap: GAP,
+            }}
           >
-            <div className="album-cover">
-              {a.cover ? (
-                <img src={coverUrl(a.cover)} alt="" loading="lazy" decoding="async" draggable={false} />
-              ) : (
-                <Disc3 size={48} strokeWidth={1} />
-              )}
-              <button
-                className="album-play"
-                aria-label={`${a.title} abspielen`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  playAlbum(a.id);
-                }}
-              >
-                <Play size={20} fill="currentColor" />
-              </button>
-            </div>
-            <div className="album-title">{a.title}</div>
-            <div className="album-artist">
-              {a.artist}
-              {a.year ? ` · ${a.year}` : ""}
-            </div>
-          </article>
+            {albums.slice(row.index * columns, row.index * columns + columns).map((a) => (
+              <AlbumCard key={a.id} album={a} playing={a.id === playingAlbumId} onOpen={onOpen} />
+            ))}
+          </div>
         ))}
       </div>
     </section>

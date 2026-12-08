@@ -1,8 +1,10 @@
 //! Music library: folders, background scanning and Tauri commands.
 
 pub mod covers;
+pub mod rating;
 pub mod scanner;
 pub mod tags;
+pub mod views;
 pub mod watcher;
 
 use crate::db;
@@ -164,7 +166,7 @@ impl Library {
     }
 }
 
-fn folders(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+pub(crate) fn folders(conn: &Connection) -> rusqlite::Result<Vec<String>> {
     let mut stmt = conn.prepare("SELECT path FROM music_folders ORDER BY path COLLATE NOCASE")?;
     let rows = stmt.query_map([], |r| r.get(0))?;
     rows.collect()

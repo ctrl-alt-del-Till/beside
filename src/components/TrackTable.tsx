@@ -1,0 +1,343 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { formatTime } from "../lib/player";
+import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
+import { useScrollElement } from "../lib/scroll";
+import { isLossless, qualityText, type TrackRow } from "../lib/views";
+import { CommentCell } from "./CommentCell";
+import { Menu } from "./Menu";
+import { StarRating } from "./Stars";
+
+export type ColumnId =
+  | "no" | "title" | "artist" | "album" | "duration" | "rating" | "genre"
+  | "comment" | "quality" | "year" | "bpm" | "key" | "plays";
+
+interface ColumnDef {
+  label: string;
+  width: number;
+  minWidth: number;
+  align?: "right";
+  /** Takes the remaining space (width acts as minimum). */
+  grow?: boolean;
+  sort?: (a: TrackRow, b: TrackRow) => number;
+}
+
+const text = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? "").localeCompare(b ?? "", "de", { sensitivity: "base", numeric: true });
+const num = (a: number | null | undefined, b: number | null | undefined) => (a ?? -1) - (b ?? -1);
+const albumOrder = (a: TrackRow, b: TrackRow) =>
+  num(a.discNo ?? 1, b.discNo ?? 1) || num(a.trackNo ?? 9999, b.trackNo ?? 9999) || text(a.path, b.path);
+
+export const COLUMNS: Record<ColumnId, ColumnDef> = {
+  no: { label: "#", width: 48, minWidth: 36, align: "right", sort: albumOrder },
+  title: { label: "Titel", width: 220, minWidth: 120, grow: true, sort: (a, b) => text(a.title, b.title) },
+  artist: { label: "Künstler", width: 180, minWidth: 80, sort: (a, b) => text(a.artist, b.artist) },
+  album: { label: "Album", width: 180, minWidth: 80, sort: (a, b) => text(a.album, b.album) },
+  duration: { label: "Dauer", width: 64, minWidth: 52, align: "right", sort: (a, b) => a.durationMs - b.durationMs },
+  rating: { label: "Bewertung", width: 112, minWidth: 100, sort: (a, b) => a.rating - b.rating },
+  genre: { label: "Genre", width: 120, minWidth: 60, sort: (a, b) => text(a.genre, b.genre) },
+  comment: { label: "Kommentar", width: 220, minWidth: 80, sort: (a, b) => text(a.comment, b.comment) },
+  quality: { label: "Qualität", width: 190, minWidth: 90, sort: (a, b) => num(a.bitrate, b.bitrate) },
+  year: { label: "Jahr", width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
+  bpm: { label: "BPM", width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
+  key: { label: "Tonart", width: 70, minWidth: 50, sort: (a, b) => text(a.musicalKey, b.musicalKey) },
+  plays: { label: "Wiedergaben", width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
+};
+
+const ROW_HEIGHT = 50;
+
+interface Props {
+  tracks: TrackRow[];
+  /** Columns in display order; the user can hide any of them except the title. */
+  columns: ColumnId[];
+  defaultHidden?: ColumnId[];
+  storageKey: string;
+  playingTrackId: number | null;
+  /** Insert disc headers when unsorted and the tracks span several discs. */
+  discHeaders?: boolean;
+  selected: Set<number>;
+  onSelect: (selected: Set<number>) => void;
+  onPlay: (ordered: TrackRow[], index: number) => void;
+  onRate: (track: TrackRow, stars: number) => void;
+  onComment: (track: TrackRow, comment: string) => Promise<void>;
+}
+
+type Item = { kind: "track"; track: TrackRow } | { kind: "disc"; disc: number };
+
+export function TrackTable(props: Props) {
+  const { tracks, columns, storageKey, playingTrackId, selected, onSelect } = props;
+  const scrollEl = useScrollElement();
+  const [sort, setSort] = useState<SortState | null>(null);
+  const anchor = useRef<number | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const defaults = useMemo(
+    () => ({
+      widths: Object.fromEntries(columns.map((c) => [c, COLUMNS[c].width])),
+      hidden: props.defaultHidden ?? [],
+    }),
+    [columns, props.defaultHidden],
+  );
+  const [layout, setLayout] = useColumnLayout(`columns:${storageKey}`, defaults);
+  const visible = columns.filter((c) => c === "title" || !layout.hidden.includes(c));
+
+  const sorted = useMemo(() => {
+    if (!sort) return tracks;
+    const cmp = COLUMNS[sort.column as ColumnId].sort ?? (() => 0);
+    const out = [...tracks].sort(cmp);
+    return sort.dir === "desc" ? out.reverse() : out;
+  }, [tracks, sort]);
+
+  const items: Item[] = useMemo(() => {
+    const discs = new Set(sorted.map((t) => t.discNo ?? 1));
+    if (!props.discHeaders || sort || discs.size < 2) return sorted.map((track) => ({ kind: "track", track }));
+    const out: Item[] = [];
+    let last: number | null = null;
+    for (const track of sorted) {
+      const d = track.discNo ?? 1;
+      if (d !== last) out.push({ kind: "disc", disc: d });
+      last = d;
+      out.push({ kind: "track", track });
+    }
+    return out;
+  }, [sorted, sort, props.discHeaders]);
+
+  const ids = useMemo(() => sorted.map((t) => t.id), [sorted]);
+
+  // The list scrolls with the whole content area; measure where it starts in there.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  useLayoutEffect(() => {
+    if (!listRef.current || !scrollEl) return;
+    const measure = () => {
+      if (!listRef.current) return;
+      const top = listRef.current.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop;
+      setScrollMargin(top);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(scrollEl);
+    return () => ro.disconnect();
+  }, [scrollEl]);
+
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollEl,
+    estimateSize: (i) => (items[i].kind === "disc" ? 40 : ROW_HEIGHT),
+    overscan: 10,
+    scrollMargin,
+    getItemKey: (i) => {
+      const it = items[i];
+      return it.kind === "disc" ? `disc-${it.disc}` : it.track.id;
+    },
+  });
+
+  const template = visible
+    .map((c) => {
+      const w = layout.widths[c] ?? COLUMNS[c].width;
+      return COLUMNS[c].grow ? `minmax(${w}px, 1fr)` : `${w}px`;
+    })
+    .join(" ");
+  const minWidth = visible.reduce((sum, c) => sum + (layout.widths[c] ?? COLUMNS[c].width) + 12, 24);
+  const gridStyle = { gridTemplateColumns: template } as CSSProperties;
+
+  const select = (id: number, e: React.MouseEvent) => {
+    const r = nextSelection(selected, anchor.current, ids, id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey });
+    anchor.current = r.anchor;
+    onSelect(r.selected);
+  };
+
+  // Ctrl/Cmd+A selects all, Escape clears.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable=true]")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        onSelect(new Set(ids));
+      } else if (e.key === "Escape" && selected.size) onSelect(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ids, selected, onSelect]);
+
+  const startResize = (col: ColumnId, e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startW = layout.widths[col] ?? COLUMNS[col].width;
+    let current = layout;
+    const move = (ev: PointerEvent) => {
+      const w = Math.max(COLUMNS[col].minWidth, Math.round(startW + ev.clientX - startX));
+      current = { ...current, widths: { ...current.widths, [col]: w } };
+      setLayout(current);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("resizing");
+    };
+    document.body.classList.add("resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const toggleColumn = (col: ColumnId) => {
+    const hidden = layout.hidden.includes(col) ? layout.hidden.filter((c) => c !== col) : [...layout.hidden, col];
+    setLayout({ ...layout, hidden });
+  };
+
+  const cell = (col: ColumnId, t: TrackRow, index: number): ReactNode => {
+    const playing = t.id === playingTrackId;
+    switch (col) {
+      case "no":
+        return playing ? <Volume2 size={14} className="playing-icon" aria-label="Läuft" /> : t.trackNo ?? "";
+      case "title":
+        return (
+          <button
+            className="title-cell"
+            title={t.title}
+            onClick={(e) => {
+              e.stopPropagation();
+              select(t.id, e);
+              props.onPlay(sorted, index);
+            }}
+          >
+            {t.title}
+          </button>
+        );
+      case "artist":
+        return <span className="ellipsis" title={t.artist}>{t.artist}</span>;
+      case "album":
+        return <span className="ellipsis" title={t.album}>{t.album}</span>;
+      case "duration":
+        return formatTime(t.durationMs);
+      case "rating":
+        return <StarRating value={t.rating} label={t.title} onRate={(v) => props.onRate(t, v)} />;
+      case "genre":
+        return <span className="ellipsis muted-cell" title={t.genre ?? ""}>{t.genre ?? ""}</span>;
+      case "comment":
+        return <CommentCell comment={t.comment} trackTitle={t.title} onSave={(c) => props.onComment(t, c)} />;
+      case "quality":
+        return (
+          <span className="quality">
+            <span className={`format-badge${isLossless(t.format) ? " lossless" : ""}`}>{t.format}</span>
+            <span className="ellipsis">{qualityText(t)}</span>
+          </span>
+        );
+      case "year":
+        return t.year ?? "";
+      case "bpm":
+        return t.bpm ? Math.round(t.bpm) : "";
+      case "key":
+        return t.musicalKey ?? "";
+      case "plays":
+        return t.playCount || "";
+    }
+  };
+
+  const trackIndex = new Map(sorted.map((t, i) => [t.id, i]));
+
+  return (
+    <div className="track-table" style={{ minWidth }}>
+      <div
+        className="track-header"
+        style={gridStyle}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+      >
+        {visible.map((c) => {
+          const def = COLUMNS[c];
+          const active = sort?.column === c;
+          return (
+            <div key={c} className={`th${def.align === "right" ? " right" : ""}`}>
+              <button
+                className="th-label"
+                onClick={() => setSort(nextSort(sort, c))}
+                title={`Nach ${def.label === "#" ? "Nummer" : def.label} sortieren`}
+              >
+                {def.label}
+                {active && (sort.dir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+              </button>
+              <div
+                className="col-resize"
+                onPointerDown={(e) => startResize(c, e)}
+                role="separator"
+                aria-label={`Breite von ${def.label} ändern`}
+              />
+            </div>
+          );
+        })}
+        <button
+          className="icon-btn small columns-btn"
+          aria-label="Spalten ein- und ausblenden"
+          title="Spalten"
+          onClick={(e) => setMenu({ x: e.clientX, y: e.clientY })}
+        >
+          <Columns3 size={14} />
+        </button>
+      </div>
+
+      <div ref={listRef} className="track-body" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((v) => {
+          const item = items[v.index];
+          const style: CSSProperties = { transform: `translateY(${v.start - scrollMargin}px)` };
+          if (item.kind === "disc") {
+            return (
+              <div key={v.key} data-index={v.index} ref={virtualizer.measureElement} className="disc-row" style={style}>
+                CD {item.disc}
+              </div>
+            );
+          }
+          const t = item.track;
+          const classes = ["track-row"];
+          if (t.id === playingTrackId) classes.push("playing");
+          if (selected.has(t.id)) classes.push("selected");
+          return (
+            <div
+              key={v.key}
+              data-index={v.index}
+              ref={virtualizer.measureElement}
+              className={classes.join(" ")}
+              style={{ ...style, ...gridStyle }}
+              aria-selected={selected.has(t.id)}
+              onClick={(e) => select(t.id, e)}
+            >
+              {visible.map((c) => (
+                <div key={c} className={`td td-${c}${COLUMNS[c].align === "right" ? " right" : ""}`}>
+                  {cell(c, t, trackIndex.get(t.id) ?? 0)}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {menu && (
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <div className="menu-heading">Spalten</div>
+          {columns
+            .filter((c) => c !== "title")
+            .map((c) => (
+              <label key={c} className="menu-item" role="menuitemcheckbox" aria-checked={!layout.hidden.includes(c)}>
+                <input type="checkbox" checked={!layout.hidden.includes(c)} onChange={() => toggleColumn(c)} />
+                {COLUMNS[c].label === "#" ? "Nr." : COLUMNS[c].label}
+              </label>
+            ))}
+          <button
+            className="menu-item"
+            onClick={() => {
+              setLayout(defaults);
+              setMenu(null);
+            }}
+          >
+            Standard wiederherstellen
+          </button>
+        </Menu>
+      )}
+    </div>
+  );
+}

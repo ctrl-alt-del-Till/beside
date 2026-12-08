@@ -1,0 +1,121 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export interface TrackRow {
+  id: number;
+  discNo: number | null;
+  trackNo: number | null;
+  title: string;
+  artist: string;
+  album: string;
+  albumId: number | null;
+  year: number | null;
+  genre: string | null;
+  durationMs: number;
+  rating: number;
+  comment: string | null;
+  format: string;
+  bitrate: number | null;
+  sampleRate: number | null;
+  bitDepth: number | null;
+  bpm: number | null;
+  musicalKey: string | null;
+  playCount: number;
+  path: string;
+}
+
+export interface AlbumRating {
+  average: number | null;
+  stars: number;
+  rated: number;
+  total: number;
+}
+
+export interface AlbumDetail {
+  id: number;
+  title: string;
+  artist: string;
+  year: number | null;
+  cover: string | null;
+  durationMs: number;
+  rating: AlbumRating;
+  tracks: TrackRow[];
+}
+
+export interface RatingChange {
+  rating: number;
+  albumRating: AlbumRating | null;
+}
+
+export const getAlbum = (albumId: number) => invoke<AlbumDetail | null>("get_album", { albumId });
+export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange>("rate_track", { trackId, stars });
+export const setTrackComment = (trackId: number, comment: string) =>
+  invoke<string | null>("set_track_comment", { trackId, comment });
+
+const LOSSLESS = new Set(["FLAC", "ALAC", "WAV"]);
+export const isLossless = (format: string) => LOSSLESS.has(format);
+
+const nf = new Intl.NumberFormat("de-DE");
+const khz = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+
+/** e.g. "912 kbps · 44,1 kHz" (format shown separately as badge). */
+export function qualityText(t: Pick<TrackRow, "bitrate" | "sampleRate">): string {
+  const parts: string[] = [];
+  if (t.bitrate) parts.push(`${nf.format(t.bitrate)} kbps`);
+  if (t.sampleRate) parts.push(`${khz.format(t.sampleRate / 1000)} kHz`);
+  return parts.join(" · ");
+}
+
+/** "52 Min" or "1 Std. 12 Min" for album lengths. */
+export function formatLongDuration(ms: number): string {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `${min} Min`;
+  return `${Math.floor(min / 60)} Std. ${min % 60} Min`;
+}
+
+export function formatRating(avg: number): string {
+  return avg.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+export interface ArtistSummary {
+  name: string;
+  albumCount: number;
+  trackCount: number;
+  cover: string | null;
+}
+
+export interface ArtistDetail {
+  name: string;
+  albums: import("./library").AlbumSummary[];
+  tracks: TrackRow[];
+}
+
+export interface GenreSummary {
+  name: string;
+  trackCount: number;
+  albumCount: number;
+}
+
+export interface FolderEntry {
+  name: string;
+  path: string;
+  trackCount: number;
+}
+
+export interface FolderListing {
+  path: string | null;
+  parent: string | null;
+  folders: FolderEntry[];
+  crumbs: FolderEntry[];
+  tracks: TrackRow[];
+}
+
+export const listAllTracks = () => invoke<TrackRow[]>("list_all_tracks");
+export const getArtists = () => invoke<ArtistSummary[]>("get_artists");
+export const getArtist = (name: string) => invoke<ArtistDetail>("get_artist", { name });
+export const getGenres = () => invoke<GenreSummary[]>("get_genres");
+export const getGenreTracks = (name: string) => invoke<TrackRow[]>("get_genre_tracks", { name });
+export const getFolder = (path: string | null) => invoke<FolderListing>("get_folder", { path });
+
+export function countLabel(n: number, one: string, many: string): string {
+  return `${n.toLocaleString("de-DE")} ${n === 1 ? one : many}`;
+}

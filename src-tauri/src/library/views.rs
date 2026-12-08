@@ -1,0 +1,511 @@
+//! Queries and edits behind the library views (album view, track lists).
+
+use super::Library;
+use super::rating::{AlbumRating, album_rating, next_rating};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+use tauri::State;
+
+/// One row of a track list.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackRow {
+    pub id: i64,
+    pub disc_no: Option<u32>,
+    pub track_no: Option<u32>,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_id: Option<i64>,
+    pub year: Option<u32>,
+    pub genre: Option<String>,
+    pub duration_ms: u64,
+    pub rating: u8,
+    pub comment: Option<String>,
+    pub format: String,
+    pub bitrate: Option<u32>,
+    pub sample_rate: Option<u32>,
+    pub bit_depth: Option<u8>,
+    pub bpm: Option<f64>,
+    pub musical_key: Option<String>,
+    pub play_count: u32,
+    pub path: String,
+}
+
+const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path";
+
+fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
+    Ok(TrackRow {
+        id: r.get(0)?,
+        disc_no: r.get(1)?,
+        track_no: r.get(2)?,
+        title: r.get(3)?,
+        artist: r.get(4)?,
+        album: r.get(5)?,
+        album_id: r.get(6)?,
+        year: r.get(7)?,
+        genre: r.get(8)?,
+        duration_ms: r.get::<_, i64>(9)?.max(0) as u64,
+        rating: r.get(10)?,
+        comment: r.get(11)?,
+        format: r.get(12)?,
+        bitrate: r.get(13)?,
+        sample_rate: r.get(14)?,
+        bit_depth: r.get(15)?,
+        bpm: r.get(16)?,
+        musical_key: r.get(17)?,
+        play_count: r.get(18)?,
+        path: r.get(19)?,
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlbumDetail {
+    pub id: i64,
+    pub title: String,
+    pub artist: String,
+    pub year: Option<i64>,
+    pub cover: Option<String>,
+    pub duration_ms: u64,
+    pub rating: AlbumRating,
+    pub tracks: Vec<TrackRow>,
+}
+
+fn album_tracks(conn: &Connection, album_id: i64) -> rusqlite::Result<Vec<TrackRow>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT {TRACK_COLUMNS} FROM tracks WHERE album_id = ?1
+         ORDER BY COALESCE(disc_no, 1), COALESCE(track_no, 9999), path"
+    ))?;
+    let rows = stmt.query_map([album_id], track_from_row)?;
+    rows.collect()
+}
+
+fn album_rating_of(conn: &Connection, album_id: i64) -> rusqlite::Result<AlbumRating> {
+    let mut stmt = conn.prepare_cached("SELECT rating FROM tracks WHERE album_id = ?1")?;
+    let ratings = stmt.query_map([album_id], |r| r.get::<_, u8>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(album_rating(ratings))
+}
+
+pub fn album_detail(conn: &Connection, album_id: i64) -> rusqlite::Result<Option<AlbumDetail>> {
+    let head = conn
+        .query_row(
+            "SELECT id, title, artist, year, NULLIF(cover_path, '') FROM albums WHERE id = ?1",
+            [album_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()?;
+    let Some((id, title, artist, year, cover)) = head else { return Ok(None) };
+    let tracks = album_tracks(conn, album_id)?;
+    let rating = album_rating(tracks.iter().map(|t| t.rating));
+    let duration_ms = tracks.iter().map(|t| t.duration_ms).sum();
+    Ok(Some(AlbumDetail { id, title, artist, year, cover, duration_ms, rating, tracks }))
+}
+
+/// Result of a rating change: the track's new value and its album's new average.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RatingChange {
+    pub rating: u8,
+    pub album_rating: Option<AlbumRating>,
+}
+
+/// Applies a star click (clicking the set star clears it).
+pub fn click_rating(conn: &Connection, track_id: i64, stars: u8) -> rusqlite::Result<RatingChange> {
+    let (current, album_id): (u8, Option<i64>) =
+        conn.query_row("SELECT rating, album_id FROM tracks WHERE id = ?1", [track_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rating = next_rating(current, stars);
+    conn.execute("UPDATE tracks SET rating = ?2 WHERE id = ?1", params![track_id, rating])?;
+    let album_rating = album_id.map(|a| album_rating_of(conn, a)).transpose()?;
+    Ok(RatingChange { rating, album_rating })
+}
+
+/// Stores a comment; blank text removes it.
+pub fn set_comment(conn: &Connection, track_id: i64, comment: &str) -> rusqlite::Result<Option<String>> {
+    let trimmed = comment.trim_end();
+    let value = (!trimmed.trim().is_empty()).then(|| trimmed.to_string());
+    conn.execute("UPDATE tracks SET comment = ?2 WHERE id = ?1", params![track_id, value])?;
+    Ok(value)
+}
+
+const LIST_ORDER: &str = "album_artist COLLATE NOCASE, album COLLATE NOCASE, COALESCE(disc_no, 1), COALESCE(track_no, 9999), path";
+
+fn tracks_where(conn: &Connection, condition: &str, params: impl rusqlite::Params) -> rusqlite::Result<Vec<TrackRow>> {
+    let mut stmt = conn.prepare_cached(&format!("SELECT {TRACK_COLUMNS} FROM tracks WHERE {condition} ORDER BY {LIST_ORDER}"))?;
+    let rows = stmt.query_map(params, track_from_row)?;
+    rows.collect()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistSummary {
+    pub name: String,
+    pub album_count: i64,
+    pub track_count: i64,
+    /// Cover of one of the artist's albums.
+    pub cover: Option<String>,
+}
+
+/// Artists as album artists, so compilations do not split into hundreds of entries.
+pub fn list_artists(conn: &Connection) -> rusqlite::Result<Vec<ArtistSummary>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT MIN(t.album_artist), COUNT(DISTINCT t.album_id), COUNT(*),
+                (SELECT NULLIF(a.cover_path, '') FROM albums a
+                 WHERE a.artist_key = LOWER(TRIM(t.album_artist)) AND a.cover_path <> ''
+                 ORDER BY a.year DESC LIMIT 1)
+         FROM tracks t
+         WHERE t.album_artist <> ''
+         GROUP BY LOWER(TRIM(t.album_artist))
+         ORDER BY LOWER(TRIM(t.album_artist))",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(ArtistSummary { name: r.get(0)?, album_count: r.get(1)?, track_count: r.get(2)?, cover: r.get(3)? })
+    })?;
+    rows.collect()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistDetail {
+    pub name: String,
+    pub albums: Vec<super::AlbumSummary>,
+    /// Tracks where the artist is album artist or track artist (features on other albums).
+    pub tracks: Vec<TrackRow>,
+}
+
+pub fn artist_detail(conn: &Connection, name: &str) -> rusqlite::Result<ArtistDetail> {
+    let key = super::scanner::album_key(name);
+    let mut stmt = conn.prepare_cached(
+        "SELECT a.id, a.title, a.artist, a.year, COUNT(t.id), NULLIF(a.cover_path, '')
+         FROM albums a JOIN tracks t ON t.album_id = a.id
+         WHERE a.artist_key = ?1
+         GROUP BY a.id ORDER BY a.year DESC, a.title_key",
+    )?;
+    let albums = stmt
+        .query_map([&key], |r| {
+            Ok(super::AlbumSummary {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                artist: r.get(2)?,
+                year: r.get(3)?,
+                track_count: r.get(4)?,
+                cover: r.get(5)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let tracks = tracks_where(conn, "LOWER(TRIM(album_artist)) = ?1 OR LOWER(TRIM(artist)) = ?1", [&key])?;
+    Ok(ArtistDetail { name: name.to_string(), albums, tracks })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GenreSummary {
+    pub name: String,
+    pub track_count: i64,
+    pub album_count: i64,
+}
+
+pub fn list_genres(conn: &Connection) -> rusqlite::Result<Vec<GenreSummary>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT MIN(genre), COUNT(*), COUNT(DISTINCT album_id) FROM tracks
+         WHERE genre IS NOT NULL AND TRIM(genre) <> ''
+         GROUP BY LOWER(TRIM(genre)) ORDER BY LOWER(TRIM(genre))",
+    )?;
+    let rows = stmt.query_map([], |r| Ok(GenreSummary { name: r.get(0)?, track_count: r.get(1)?, album_count: r.get(2)? }))?;
+    rows.collect()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderEntry {
+    pub name: String,
+    pub path: String,
+    pub track_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderListing {
+    /// `None` at the top level (the music folders themselves).
+    pub path: Option<String>,
+    /// Parent inside the library, `None` if the parent is the top level.
+    pub parent: Option<String>,
+    pub folders: Vec<FolderEntry>,
+    /// From the music folder down to this folder, for breadcrumbs.
+    pub crumbs: Vec<FolderEntry>,
+    /// Tracks directly in this folder.
+    pub tracks: Vec<TrackRow>,
+}
+
+/// Groups `paths` below `dir` by their next path component. Returns (sub folders, files directly in dir).
+pub fn split_folder<'a>(dir: &str, paths: impl Iterator<Item = &'a str>) -> (Vec<FolderEntry>, Vec<&'a str>) {
+    let sep = if dir.contains('\\') { '\\' } else { '/' };
+    let prefix = format!("{}{sep}", dir.trim_end_matches(['/', '\\']));
+    let mut folders: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut direct = Vec::new();
+    for p in paths {
+        let Some(rest) = p.strip_prefix(&prefix) else { continue };
+        match rest.find(['/', '\\']) {
+            Some(i) => *folders.entry(rest[..i].to_string()).or_default() += 1,
+            None => direct.push(p),
+        }
+    }
+    let mut entries: Vec<FolderEntry> = folders
+        .into_iter()
+        .map(|(name, track_count)| FolderEntry { path: format!("{prefix}{name}"), name, track_count })
+        .collect();
+    entries.sort_by_key(|e| e.name.to_lowercase());
+    (entries, direct)
+}
+
+pub fn folder_listing(conn: &Connection, path: Option<&str>) -> rusqlite::Result<FolderListing> {
+    let roots = super::folders(conn)?;
+    let Some(path) = path else {
+        let mut folders = Vec::new();
+        for root in &roots {
+            let count: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM tracks WHERE substr(path, 1, length(?1) + 1) IN (?1 || '\\', ?1 || '/')",
+                [root],
+                |r| r.get(0),
+            )?;
+            let name = std::path::Path::new(root).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(root.clone());
+            folders.push(FolderEntry { name, path: root.clone(), track_count: count as usize });
+        }
+        return Ok(FolderListing { path: None, parent: None, folders, crumbs: Vec::new(), tracks: Vec::new() });
+    };
+
+    let dir = path.trim_end_matches(['/', '\\']);
+    let mut stmt = conn.prepare_cached(
+        "SELECT path FROM tracks WHERE substr(path, 1, length(?1) + 1) IN (?1 || '\\', ?1 || '/')",
+    )?;
+    let paths: Vec<String> = stmt.query_map([dir], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    let (folders, direct) = split_folder(dir, paths.iter().map(String::as_str));
+    let direct: std::collections::HashSet<&str> = direct.into_iter().collect();
+    let tracks = tracks_where(conn, "substr(path, 1, length(?1) + 1) IN (?1 || '\\', ?1 || '/')", [dir])?
+        .into_iter()
+        .filter(|t| direct.contains(t.path.as_str()))
+        .collect();
+    let parent = std::path::Path::new(dir)
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .filter(|p| roots.iter().any(|r| std::path::Path::new(p).starts_with(r)));
+    let crumbs = roots
+        .iter()
+        .find(|r| std::path::Path::new(dir).starts_with(r.as_str()))
+        .map(|root| crumbs_below(root, dir))
+        .unwrap_or_default();
+    Ok(FolderListing { path: Some(dir.to_string()), parent, folders, crumbs, tracks })
+}
+
+/// The music folder and every folder between it and `dir`.
+fn crumbs_below(root: &str, dir: &str) -> Vec<FolderEntry> {
+    let root_path = std::path::Path::new(root);
+    let mut out = vec![FolderEntry {
+        name: root_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(root.to_string()),
+        path: root.to_string(),
+        track_count: 0,
+    }];
+    let mut acc = root_path.to_path_buf();
+    if let Ok(rest) = std::path::Path::new(dir).strip_prefix(root_path) {
+        for part in rest.components() {
+            acc.push(part);
+            out.push(FolderEntry {
+                name: part.as_os_str().to_string_lossy().into_owned(),
+                path: acc.to_string_lossy().into_owned(),
+                track_count: 0,
+            });
+        }
+    }
+    out
+}
+
+// ---- Tauri commands ----
+
+#[tauri::command]
+pub fn get_album(album_id: i64, lib: State<'_, Library>) -> Result<Option<AlbumDetail>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    album_detail(&conn, album_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn rate_track(track_id: i64, stars: u8, lib: State<'_, Library>) -> Result<RatingChange, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    click_rating(&conn, track_id, stars).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_track_comment(track_id: i64, comment: String, lib: State<'_, Library>) -> Result<Option<String>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    set_comment(&conn, track_id, &comment).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_all_tracks(lib: State<'_, Library>) -> Result<Vec<TrackRow>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    tracks_where(&conn, "1", []).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_artists(lib: State<'_, Library>) -> Result<Vec<ArtistSummary>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    list_artists(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_artist(name: String, lib: State<'_, Library>) -> Result<ArtistDetail, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    artist_detail(&conn, &name).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_genres(lib: State<'_, Library>) -> Result<Vec<GenreSummary>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    list_genres(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_genre_tracks(name: String, lib: State<'_, Library>) -> Result<Vec<TrackRow>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    tracks_where(&conn, "LOWER(TRIM(genre)) = LOWER(TRIM(?1))", [&name]).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_folder(path: Option<String>, lib: State<'_, Library>) -> Result<FolderListing, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    folder_listing(&conn, path.as_deref()).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db;
+
+    fn setup() -> Connection {
+        let conn = db::open_in_memory().unwrap();
+        conn.execute("INSERT INTO albums (id, artist, title, artist_key, title_key, year) VALUES (1, 'A', 'B', 'a', 'b', 2021)", []).unwrap();
+        for (i, rating) in [4, 0, 5, 0].iter().enumerate() {
+            conn.execute(
+                "INSERT INTO tracks (path, title, artist, album_artist, album, album_id, track_no, duration_ms, rating, format, added_at, file_size, file_mtime)
+                 VALUES (?1, ?1, 'A', 'A', 'B', 1, ?2, 60000, ?3, 'FLAC', 0, 0, 0)",
+                params![format!("t{i}"), i as i64 + 1, rating],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn album_detail_includes_rating_and_duration() {
+        let conn = setup();
+        let a = album_detail(&conn, 1).unwrap().unwrap();
+        assert_eq!(a.tracks.len(), 4);
+        assert_eq!(a.duration_ms, 240_000);
+        assert_eq!((a.rating.rated, a.rating.total, a.rating.stars), (2, 4, 4.5));
+        assert!(album_detail(&conn, 99).unwrap().is_none());
+    }
+
+    #[test]
+    fn rating_click_updates_album_average() {
+        let conn = setup();
+        let change = click_rating(&conn, 2, 3).unwrap();
+        assert_eq!(change.rating, 3);
+        assert_eq!(change.album_rating.unwrap().rated, 3);
+        // Same star again clears it.
+        let change = click_rating(&conn, 2, 3).unwrap();
+        assert_eq!(change.rating, 0);
+        assert_eq!(change.album_rating.unwrap().rated, 2);
+    }
+
+    #[test]
+    fn blank_comment_is_removed() {
+        let conn = setup();
+        assert_eq!(set_comment(&conn, 1, "Zeile 1\nZeile 2\n").unwrap().as_deref(), Some("Zeile 1\nZeile 2"));
+        assert_eq!(set_comment(&conn, 1, "  \n ").unwrap(), None);
+        let stored: Option<String> = conn.query_row("SELECT comment FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(stored, None);
+    }
+
+    fn insert(conn: &Connection, path: &str, artist: &str, album_artist: &str, genre: Option<&str>) {
+        conn.execute(
+            "INSERT INTO tracks (path, title, artist, album_artist, album, genre, format, added_at, file_size, file_mtime)
+             VALUES (?1, ?1, ?2, ?3, 'X', ?4, 'MP3', 0, 0, 0)",
+            params![path, artist, album_artist, genre],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn artists_group_case_insensitively_and_include_features() {
+        let conn = db::open_in_memory().unwrap();
+        insert(&conn, "/m/1", "Daft Punk", "Daft Punk", None);
+        insert(&conn, "/m/2", "daft punk ", "daft punk ", None);
+        insert(&conn, "/m/3", "Daft Punk", "Various Artists", None);
+        let artists = list_artists(&conn).unwrap();
+        assert_eq!(artists.len(), 2);
+        assert_eq!(artists[0].track_count, 2);
+        // The feature on the compilation shows up on the artist page.
+        assert_eq!(artist_detail(&conn, "Daft Punk").unwrap().tracks.len(), 3);
+    }
+
+    #[test]
+    fn genres_are_counted_and_blank_ones_skipped() {
+        let conn = db::open_in_memory().unwrap();
+        insert(&conn, "/m/1", "A", "A", Some("House"));
+        insert(&conn, "/m/2", "A", "A", Some("house"));
+        insert(&conn, "/m/3", "A", "A", Some(" "));
+        insert(&conn, "/m/4", "A", "A", None);
+        let g = list_genres(&conn).unwrap();
+        assert_eq!(g.len(), 1);
+        assert_eq!(g[0].track_count, 2);
+    }
+
+    #[test]
+    fn folder_split_by_next_component() {
+        let paths = ["D:\\Musik\\A\\1.flac", "D:\\Musik\\A\\B\\2.flac", "D:\\Musik\\top.mp3", "D:\\Musikalisch\\x.mp3"];
+        let (folders, direct) = split_folder("D:\\Musik", paths.iter().copied());
+        assert_eq!(folders.len(), 1);
+        assert_eq!((folders[0].name.as_str(), folders[0].track_count), ("A", 2));
+        assert_eq!(folders[0].path, "D:\\Musik\\A");
+        assert_eq!(direct, vec!["D:\\Musik\\top.mp3"]);
+    }
+
+    #[test]
+    fn folder_listing_walks_the_tree() {
+        let conn = db::open_in_memory().unwrap();
+        conn.execute("INSERT INTO music_folders (path, added_at) VALUES ('/m', 0)", []).unwrap();
+        insert(&conn, "/m/a/1.mp3", "A", "A", None);
+        insert(&conn, "/m/a/b/2.mp3", "A", "A", None);
+        insert(&conn, "/m/3.mp3", "A", "A", None);
+        let top = folder_listing(&conn, None).unwrap();
+        assert_eq!((top.folders.len(), top.folders[0].track_count), (1, 3));
+        let root = folder_listing(&conn, Some("/m")).unwrap();
+        assert_eq!((root.folders.len(), root.tracks.len(), root.parent.as_deref()), (1, 1, None));
+        let a = folder_listing(&conn, Some("/m/a")).unwrap();
+        assert_eq!((a.folders.len(), a.tracks.len(), a.parent.as_deref()), (1, 1, Some("/m")));
+        let names: Vec<&str> = a.crumbs.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["m", "a"]);
+    }
+
+    /// Timing for big libraries: `cargo test --release -- --ignored list_50k --nocapture`
+    #[test]
+    #[ignore]
+    fn list_50k_tracks_timing() {
+        let conn = db::open_in_memory().unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        for i in 0..50_000 {
+            tx.execute(
+                "INSERT INTO tracks (path, title, artist, album_artist, album, genre, comment, format, bitrate, sample_rate, added_at, file_size, file_mtime)
+                 VALUES (?1, ?2, ?3, ?3, ?4, 'House', 'Ein Kommentar', 'FLAC', 900, 44100, 0, 0, 0)",
+                params![format!("D:\\Musik\\Artist {}\\Album {}\\{i:05} Track.flac", i / 200, i / 12), format!("Track {i}"), format!("Artist {}", i / 200), format!("Album {}", i / 12)],
+            )
+            .unwrap();
+        }
+        tx.commit().unwrap();
+        let started = std::time::Instant::now();
+        let rows = tracks_where(&conn, "1", []).unwrap();
+        let query = started.elapsed();
+        let json = serde_json::to_string(&rows).unwrap();
+        println!("{} rows: query {:?}, json {:?} total, {} KB", rows.len(), query, started.elapsed(), json.len() / 1024);
+    }
+}
