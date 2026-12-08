@@ -1,11 +1,19 @@
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { playTracks } from "../lib/player";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useApp } from "../lib/app";
+import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
 import type { AlbumRating, TrackRow } from "../lib/views";
+import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
-import { TrackTable, type ColumnId } from "./TrackTable";
+import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
 
 const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays"];
+
+export interface RowAction {
+  label: string;
+  danger?: boolean;
+  onClick: (rows: TrackRow[]) => void;
+}
 
 interface Props {
   tracks: TrackRow[];
@@ -16,18 +24,49 @@ interface Props {
   defaultHidden?: ColumnId[];
   discHeaders?: boolean;
   onAlbumRating?: (rating: AlbumRating) => void;
+  /** Extra context-menu entries, e.g. "remove from playlist". */
+  extraActions?: RowAction[];
+  /** Delete/Backspace on a selection (playlists only). */
+  onDelete?: (rows: TrackRow[]) => void;
+  /** Set in playlists: rows can be reordered by dragging. */
+  playlistId?: number;
+  onReorder?: (itemIds: number[], beforeItemId: number | null) => void;
 }
 
-/** Track table with selection, playback, editing and the detail panel for one selected track. */
-export function TrackList({ tracks, setTracks, storageKey, playingTrackId, columns = ALL, defaultHidden, discHeaders, onAlbumRating }: Props) {
+/** Track table with selection, playback, editing, context menu and the detail panel. */
+export function TrackList({ tracks, setTracks, storageKey, playingTrackId, columns = ALL, defaultHidden, discHeaders, onAlbumRating, extraActions, onDelete, playlistId, onReorder }: Props) {
+  const app = useApp();
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [menu, setMenu] = useState<{ rows: TrackRow[]; x: number; y: number } | null>(null);
   const { onRate, onComment } = useTrackEdits(setTracks, onAlbumRating);
 
-  const detail = useMemo(() => {
-    if (selected.size !== 1) return null;
-    const [id] = selected;
-    return tracks.find((t) => t.id === id) ?? null;
-  }, [tracks, selected]);
+  const selectedRows = useMemo(() => tracks.filter((t) => selected.has(rowKey(t))), [tracks, selected]);
+  const detail = selectedRows.length === 1 ? selectedRows[0] : null;
+
+  // Ctrl/Cmd+P: add the selection to a playlist. Delete: remove from playlist.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable=true]") || !selectedRows.length) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        app.addToPlaylist(selectedRows.map((r) => r.id));
+      } else if (onDelete && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        onDelete(selectedRows);
+        setSelected(new Set());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedRows, app, onDelete]);
+
+  const actions: RowAction[] = [
+    { label: "Abspielen", onClick: (rows) => playTracks(rows.map((r) => r.id), 0) },
+    { label: "Zur Warteschlange hinzufügen", onClick: (rows) => enqueue(rows.map((r) => r.id)) },
+    { label: "Zu Playlist hinzufügen …   Strg+P", onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
+    ...(extraActions ?? []),
+  ];
 
   return (
     <div className={`track-list${detail ? " with-detail" : ""}`}>
@@ -44,9 +83,46 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           onPlay={(ordered, index) => playTracks(ordered.map((t) => t.id), index)}
           onRate={onRate}
           onComment={onComment}
+          onContextMenu={(rows, x, y) => setMenu({ rows, x, y })}
+          dragPayload={(rows) => ({
+            kind: "tracks",
+            trackIds: rows.map((r) => r.id),
+            itemIds: playlistId !== undefined ? rows.map((r) => r.itemId!) : undefined,
+            playlistId,
+            label: rows.length === 1 ? rows[0].title : `${rows.length} Titel`,
+          })}
+          reorderPlaylistId={playlistId}
+          onReorder={onReorder}
         />
       </div>
       {detail && <TrackDetail track={detail} />}
+      {menu && (
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <div className="menu-heading">{menu.rows.length === 1 ? menu.rows[0].title : `${menu.rows.length} Titel`}</div>
+          {actions.map((a) => (
+            <button
+              key={a.label}
+              className={`menu-item${a.danger ? " danger" : ""}`}
+              onClick={() => {
+                a.onClick(menu.rows);
+                setMenu(null);
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+          {menu.rows.length === 1 && menu.rows[0].albumId !== null && (
+            <button className="menu-item" onClick={() => { app.openAlbum(menu.rows[0].albumId!); setMenu(null); }}>
+              Zum Album
+            </button>
+          )}
+          {menu.rows.length === 1 && (
+            <button className="menu-item" onClick={() => { app.openArtist(menu.rows[0].artist); setMenu(null); }}>
+              Zum Künstler
+            </button>
+          )}
+        </Menu>
+      )}
     </div>
   );
 }

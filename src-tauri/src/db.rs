@@ -100,6 +100,33 @@ const MIGRATIONS: &[&str] = &[
                 search_text(new.album), search_text(COALESCE(new.genre, '')), search_text(COALESCE(new.comment, '')));
     END;
     "#,
+    // v4: playlists. Items have their own id so a track can appear twice in a playlist.
+    r#"
+    CREATE TABLE playlist_folders (
+        id          INTEGER PRIMARY KEY,
+        name        TEXT NOT NULL,
+        parent_id   INTEGER REFERENCES playlist_folders(id) ON DELETE SET NULL,
+        position    INTEGER NOT NULL DEFAULT 0,
+        collapsed   INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE playlists (
+        id              INTEGER PRIMARY KEY,
+        name            TEXT NOT NULL,
+        folder_id       INTEGER REFERENCES playlist_folders(id) ON DELETE SET NULL,
+        position        INTEGER NOT NULL DEFAULT 0,
+        pinned          INTEGER NOT NULL DEFAULT 0,
+        created_at      INTEGER NOT NULL,
+        last_used_at    INTEGER
+    );
+    CREATE TABLE playlist_items (
+        id          INTEGER PRIMARY KEY,
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        track_id    INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        position    INTEGER NOT NULL
+    );
+    CREATE INDEX playlist_items_order ON playlist_items(playlist_id, position);
+    CREATE INDEX playlist_items_track ON playlist_items(track_id);
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

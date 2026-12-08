@@ -1,5 +1,6 @@
 import { Disc3, ListPlus, Play, Shuffle } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useApp } from "../lib/app";
 import { coverUrl } from "../lib/library";
 import { playTracks } from "../lib/player";
 import { formatLongDuration, formatRating, getAlbum, type AlbumDetail, type AlbumRating, type TrackRow } from "../lib/views";
@@ -27,6 +28,7 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 export function AlbumView({ albumId, playingTrackId, revision }: Props) {
+  const app = useApp();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -81,7 +83,7 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
             <button className="btn large" onClick={() => playTracks(shuffled(ids), 0)}>
               <Shuffle size={16} /> Zufall
             </button>
-            <button className="btn large" disabled title="Kommt mit den Playlists (Meilenstein 6)">
+            <button className="btn large" onClick={() => app.addToPlaylist(ids)} title="Ganzes Album zu einer Playlist hinzufügen">
               <ListPlus size={16} /> Playlist
             </button>
           </div>

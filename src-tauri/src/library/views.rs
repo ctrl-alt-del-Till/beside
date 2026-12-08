@@ -36,27 +36,32 @@ pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, al
      comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
+    track_from_row_at(r, 0)
+}
+
+/// Reads `TRACK_COLUMNS` starting at column `o` (for queries that select other columns first).
+pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Result<TrackRow> {
     Ok(TrackRow {
-        id: r.get(0)?,
-        disc_no: r.get(1)?,
-        track_no: r.get(2)?,
-        title: r.get(3)?,
-        artist: r.get(4)?,
-        album: r.get(5)?,
-        album_id: r.get(6)?,
-        year: r.get(7)?,
-        genre: r.get(8)?,
-        duration_ms: r.get::<_, i64>(9)?.max(0) as u64,
-        rating: r.get(10)?,
-        comment: r.get(11)?,
-        format: r.get(12)?,
-        bitrate: r.get(13)?,
-        sample_rate: r.get(14)?,
-        bit_depth: r.get(15)?,
-        bpm: r.get(16)?,
-        musical_key: r.get(17)?,
-        play_count: r.get(18)?,
-        path: r.get(19)?,
+        id: r.get(o)?,
+        disc_no: r.get(o + 1)?,
+        track_no: r.get(o + 2)?,
+        title: r.get(o + 3)?,
+        artist: r.get(o + 4)?,
+        album: r.get(o + 5)?,
+        album_id: r.get(o + 6)?,
+        year: r.get(o + 7)?,
+        genre: r.get(o + 8)?,
+        duration_ms: r.get::<_, i64>(o + 9)?.max(0) as u64,
+        rating: r.get(o + 10)?,
+        comment: r.get(o + 11)?,
+        format: r.get(o + 12)?,
+        bitrate: r.get(o + 13)?,
+        sample_rate: r.get(o + 14)?,
+        bit_depth: r.get(o + 15)?,
+        bpm: r.get(o + 16)?,
+        musical_key: r.get(o + 17)?,
+        play_count: r.get(o + 18)?,
+        path: r.get(o + 19)?,
     })
 }
 

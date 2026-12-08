@@ -5,6 +5,9 @@ import { AlbumView } from "./components/AlbumView";
 import { EmptyView } from "./components/EmptyView";
 import { ArtistsView, ArtistView, FoldersView, GenresView, GenreView, TracksView } from "./components/LibraryViews";
 import { PlayerBar } from "./components/PlayerBar";
+import { PlaylistView } from "./components/PlaylistView";
+import { AppContext, type AppActions } from "./lib/app";
+import { usePlaylistFlows } from "./lib/usePlaylistFlows";
 import { ScanIndicator } from "./components/ScanIndicator";
 import { SearchBar } from "./components/SearchBar";
 import { SearchView } from "./components/SearchView";
@@ -24,11 +27,14 @@ type Route =
   | { view: "album"; albumId: number }
   | { view: "artist"; name: string }
   | { view: "genre"; name: string }
-  | { view: "folder"; path: string };
+  | { view: "folder"; path: string }
+  | { view: "playlist"; id: number };
 
 /** Sidebar entry a route belongs to. */
-function section(r: Route): ViewId {
+function section(r: Route): ViewId | null {
   switch (r.view) {
+    case "playlist":
+      return null;
     case "album":
       return "albums";
     case "artist":
@@ -52,6 +58,8 @@ function backLabel(r: Route): string {
       return r.name;
     case "folder":
       return "Ordner";
+    case "playlist":
+      return "Playlist";
     default:
       return LIBRARY_VIEWS.find((v) => v.id === r.view)?.label ?? "Zurück";
   }
@@ -70,6 +78,7 @@ export default function App() {
   const library = useLibrary();
   const player = usePlayer();
   const status = library.status;
+  const playlists = usePlaylistFlows();
 
   const navigate = (next: Route) => {
     const search = searching ? { query, filters } : undefined;
@@ -128,12 +137,21 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const current = LIBRARY_VIEWS.find((v) => v.id === section(route))!;
+  const current = LIBRARY_VIEWS.find((v) => v.id === (section(route) ?? "tracks"))!;
   const hasTracks = !!status && status.trackCount > 0;
   const playingTrackId = player?.track?.id ?? null;
   const playingAlbumId = player?.track?.albumId ?? null;
   const common = { revision: library.revision, playingTrackId };
   const prev = history[history.length - 1];
+
+  const actions: AppActions = {
+    openAlbum: (albumId) => navigate({ view: "album", albumId }),
+    openArtist: (name) => navigate({ view: "artist", name }),
+    openPlaylist: (id) => navigate({ view: "playlist", id }),
+    addToPlaylist: playlists.openPicker,
+    addToPlaylistDirect: playlists.addDirect,
+    toast: playlists.toast,
+  };
 
   let page;
   if (searching && hasTracks) {
@@ -182,6 +200,18 @@ export default function App() {
       case "genre":
         page = <GenreView key={route.name} name={route.name} {...common} />;
         break;
+      case "playlist":
+        page = (
+          <PlaylistView
+            key={route.id}
+            playlistId={route.id}
+            playingTrackId={playingTrackId}
+            revision={library.revision}
+            playlistsRevision={playlists.revision}
+            onChanged={playlists.refresh}
+          />
+        );
+        break;
       case "folders":
       case "folder":
         page = (
@@ -196,11 +226,16 @@ export default function App() {
   }
 
   return (
+    <AppContext.Provider value={actions}>
     <div className="app">
       <SearchBar value={query} onChange={setQuery} onOpenSettings={() => setSettingsOpen(true)} />
       <Sidebar
         active={section(route)}
         onSelect={switchSection}
+        tree={playlists.tree}
+        activePlaylistId={route.view === "playlist" ? route.id : null}
+        onOpenPlaylist={(id) => (route.view === "playlist" ? setRoute({ view: "playlist", id }) : navigate({ view: "playlist", id }))}
+        onPlaylistsChanged={playlists.refresh}
         footer={<ScanIndicator scanning={status?.scanning ?? false} progress={library.progress} />}
       />
       <main className="content" ref={setScrollEl}>
@@ -218,6 +253,8 @@ export default function App() {
       </main>
       <PlayerBar player={player} />
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
+      {playlists.ui}
     </div>
+    </AppContext.Provider>
   );
 }

@@ -1,0 +1,58 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { TrackRow } from "./views";
+
+export interface PlaylistInfo {
+  id: number;
+  name: string;
+  folderId: number | null;
+  position: number;
+  pinned: boolean;
+  trackCount: number;
+  durationMs: number;
+  lastUsedAt: number | null;
+}
+
+export interface FolderInfo {
+  id: number;
+  name: string;
+  parentId: number | null;
+  position: number;
+  collapsed: boolean;
+}
+
+export interface PlaylistTree {
+  folders: FolderInfo[];
+  playlists: PlaylistInfo[];
+}
+
+export interface PlaylistDetail {
+  id: number;
+  name: string;
+  tracks: TrackRow[];
+}
+
+export interface AddResult {
+  added: number;
+  skipped: number;
+}
+
+export const playlistTree = () => invoke<PlaylistTree>("playlist_tree");
+export const createPlaylist = (name: string, folderId: number | null = null) => invoke<number>("playlist_create", { name, folderId });
+export const renamePlaylist = (id: number, name: string) => invoke("playlist_rename", { id, name });
+export const deletePlaylist = (id: number) => invoke("playlist_delete", { id });
+export const setPlaylistPinned = (id: number, pinned: boolean) => invoke("playlist_set_pinned", { id, pinned });
+export const movePlaylist = (id: number, folderId: number | null, beforeId: number | null = null) =>
+  invoke("playlist_move", { id, folderId, beforeId });
+export const createFolder = (name: string, parentId: number | null = null) => invoke<number>("playlist_folder_create", { name, parentId });
+export const renameFolder = (id: number, name: string) => invoke("playlist_folder_rename", { id, name });
+export const deleteFolder = (id: number) => invoke("playlist_folder_delete", { id });
+export const moveFolder = (id: number, parentId: number | null) => invoke<boolean>("playlist_folder_move", { id, parentId });
+export const setFolderCollapsed = (id: number, collapsed: boolean) => invoke("playlist_folder_set_collapsed", { id, collapsed });
+export const getPlaylist = (id: number) => invoke<PlaylistDetail | null>("playlist_get", { id });
+export const countPresent = (playlistId: number, trackIds: number[]) => invoke<number>("playlist_count_present", { playlistId, trackIds });
+export const addToPlaylist = (playlistId: number, trackIds: number[], skipDuplicates: boolean) =>
+  invoke<AddResult>("playlist_add", { playlistId, trackIds, skipDuplicates });
+export const removeFromPlaylist = (playlistId: number, itemIds: number[]) => invoke("playlist_remove_items", { playlistId, itemIds });
+export const moveInPlaylist = (playlistId: number, itemIds: number[], beforeItem: number | null) =>
+  invoke("playlist_move_items", { playlistId, itemIds, beforeItem });
+export const albumTrackIds = (albumId: number) => invoke<number[]>("album_track_ids", { albumId });

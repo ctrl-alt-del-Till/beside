@@ -5,6 +5,7 @@ import { formatTime } from "../lib/player";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
 import { useScrollElement } from "../lib/scroll";
 import { isLossless, qualityText, type TrackRow } from "../lib/views";
+import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
 import { CommentCell } from "./CommentCell";
 import { Menu } from "./Menu";
 import { StarRating } from "./Stars";
@@ -47,6 +48,9 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
 
 const ROW_HEIGHT = 50;
 
+/** Row identity: the playlist entry if there is one, else the track. */
+export const rowKey = (t: TrackRow) => t.itemId ?? t.id;
+
 interface Props {
   tracks: TrackRow[];
   /** Columns in display order; the user can hide any of them except the title. */
@@ -61,6 +65,13 @@ interface Props {
   onPlay: (ordered: TrackRow[], index: number) => void;
   onRate: (track: TrackRow, stars: number) => void;
   onComment: (track: TrackRow, comment: string) => Promise<void>;
+  /** Right-click on rows; receives the affected rows (the selection, or the clicked row). */
+  onContextMenu?: (rows: TrackRow[], x: number, y: number) => void;
+  /** Builds the drag payload for the dragged rows. */
+  dragPayload?: (rows: TrackRow[]) => DragPayload;
+  /** Playlist whose rows may be reordered by dragging (only while unsorted). */
+  reorderPlaylistId?: number;
+  onReorder?: (keys: number[], beforeKey: number | null) => void;
 }
 
 type Item = { kind: "track"; track: TrackRow } | { kind: "disc"; disc: number };
@@ -71,6 +82,7 @@ export function TrackTable(props: Props) {
   const [sort, setSort] = useState<SortState | null>(null);
   const anchor = useRef<number | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [dropAt, setDropAt] = useState<{ key: number; after: boolean } | null>(null);
 
   const defaults = useMemo(
     () => ({
@@ -103,7 +115,7 @@ export function TrackTable(props: Props) {
     return out;
   }, [sorted, sort, props.discHeaders]);
 
-  const ids = useMemo(() => sorted.map((t) => t.id), [sorted]);
+  const ids = useMemo(() => sorted.map(rowKey), [sorted]);
 
   // The list scrolls with the whole content area; measure where it starts in there.
   const listRef = useRef<HTMLDivElement>(null);
@@ -129,7 +141,7 @@ export function TrackTable(props: Props) {
     scrollMargin,
     getItemKey: (i) => {
       const it = items[i];
-      return it.kind === "disc" ? `disc-${it.disc}` : it.track.id;
+      return it.kind === "disc" ? `disc-${it.disc}` : rowKey(it.track);
     },
   });
 
@@ -200,7 +212,7 @@ export function TrackTable(props: Props) {
             title={t.title}
             onClick={(e) => {
               e.stopPropagation();
-              select(t.id, e);
+              select(rowKey(t), e);
               props.onPlay(sorted, index);
             }}
           >
@@ -237,7 +249,37 @@ export function TrackTable(props: Props) {
     }
   };
 
-  const trackIndex = new Map(sorted.map((t, i) => [t.id, i]));
+  const trackIndex = new Map(sorted.map((t, i) => [rowKey(t), i]));
+
+  /** Rows a drag starting on `t` carries: the selection if `t` is part of it. */
+  const dragRows = (t: TrackRow): TrackRow[] => {
+    const key = rowKey(t);
+    if (selected.has(key)) return sorted.filter((r) => selected.has(rowKey(r)));
+    anchor.current = key;
+    onSelect(new Set([key]));
+    return [t];
+  };
+
+  const canReorder = (e: React.DragEvent) => {
+    if (!props.onReorder || sort) return null;
+    const p = currentDrag(e);
+    return p?.kind === "tracks" && p.playlistId === props.reorderPlaylistId && p.itemIds ? p : null;
+  };
+
+  const dropOnRow = (e: React.DragEvent, t: TrackRow) => {
+    const p = canReorder(e);
+    setDropAt(null);
+    if (!p || !p.itemIds) return;
+    e.preventDefault();
+    const moving = new Set(p.itemIds);
+    const key = rowKey(t);
+    const r = e.currentTarget.getBoundingClientRect();
+    const after = e.clientY > r.top + r.height / 2;
+    // Insert before the first row at/after the drop point that is not being moved.
+    const start = (trackIndex.get(key) ?? 0) + (after ? 1 : 0);
+    const before = sorted.slice(start).find((row) => !moving.has(rowKey(row)));
+    props.onReorder!(p.itemIds, before ? rowKey(before) : null);
+  };
 
   return (
     <div className="track-table" style={{ minWidth }}>
@@ -293,9 +335,11 @@ export function TrackTable(props: Props) {
             );
           }
           const t = item.track;
+          const key = rowKey(t);
           const classes = ["track-row"];
           if (t.id === playingTrackId) classes.push("playing");
-          if (selected.has(t.id)) classes.push("selected");
+          if (selected.has(key)) classes.push("selected");
+          if (dropAt?.key === key) classes.push(dropAt.after ? "drop-after" : "drop-before");
           return (
             <div
               key={v.key}
@@ -303,12 +347,43 @@ export function TrackTable(props: Props) {
               ref={virtualizer.measureElement}
               className={classes.join(" ")}
               style={{ ...style, ...gridStyle }}
-              aria-selected={selected.has(t.id)}
-              onClick={(e) => select(t.id, e)}
+              aria-selected={selected.has(key)}
+              onClick={(e) => select(key, e)}
+              draggable={!!props.dragPayload}
+              onDragStart={(e) => props.dragPayload && startDrag(e, props.dragPayload(dragRows(t)))}
+              onDragEnd={() => {
+                endDrag();
+                setDropAt(null);
+              }}
+              onDragOver={(e) => {
+                if (!canReorder(e)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const r = e.currentTarget.getBoundingClientRect();
+                const after = e.clientY > r.top + r.height / 2;
+                if (dropAt?.key !== key || dropAt.after !== after) setDropAt({ key, after });
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt((d) => (d?.key === key ? null : d));
+              }}
+              onDrop={(e) => dropOnRow(e, t)}
+              onContextMenu={(e) => {
+                if (!props.onContextMenu) return;
+                e.preventDefault();
+                let rows: TrackRow[];
+                if (selected.has(key)) {
+                  rows = sorted.filter((r) => selected.has(rowKey(r)));
+                } else {
+                  anchor.current = key;
+                  onSelect(new Set([key]));
+                  rows = [t];
+                }
+                props.onContextMenu(rows, e.clientX, e.clientY);
+              }}
             >
               {visible.map((c) => (
                 <div key={c} className={`td td-${c}${COLUMNS[c].align === "right" ? " right" : ""}`}>
-                  {cell(c, t, trackIndex.get(t.id) ?? 0)}
+                  {cell(c, t, trackIndex.get(key) ?? 0)}
                 </div>
               ))}
             </div>

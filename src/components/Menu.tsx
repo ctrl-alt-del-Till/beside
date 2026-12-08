@@ -29,9 +29,14 @@ export function Menu({ x, y, onClose, children }: Props) {
   return createPortal(
     <div
       className="menu-backdrop"
-      onClick={onClose}
+      // Portals pass events up the React tree; keep clicks from reaching e.g. an album card.
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
       onKeyDown={(e) => e.key === "Escape" && onClose()}
@@ -43,6 +48,10 @@ export function Menu({ x, y, onClose, children }: Props) {
         // Invisible until measured, so it never flashes at the wrong spot.
         style={pos ? pos : { left: x, top: y, visibility: "hidden" }}
         onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
       >
         {children}
       </div>

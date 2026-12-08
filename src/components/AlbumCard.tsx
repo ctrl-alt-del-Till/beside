@@ -1,6 +1,11 @@
 import { Disc3, Play } from "lucide-react";
+import { useState } from "react";
+import { useApp } from "../lib/app";
 import { coverUrl, type AlbumSummary } from "../lib/library";
-import { playAlbum } from "../lib/player";
+import { enqueue, playAlbum } from "../lib/player";
+import { albumTrackIds } from "../lib/playlists";
+import { endDrag, startDrag } from "../lib/dnd";
+import { Menu } from "./Menu";
 
 interface Props {
   album: AlbumSummary;
@@ -9,13 +14,23 @@ interface Props {
 }
 
 export function AlbumCard({ album: a, playing, onOpen }: Props) {
+  const app = useApp();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
   return (
     <article
       className={`album-card${playing ? " playing" : ""}`}
       title={`${a.title} – ${a.artist}`}
       tabIndex={0}
+      draggable
+      onDragStart={(e) => startDrag(e, { kind: "album", albumId: a.id, label: `${a.title} – ${a.artist}` })}
+      onDragEnd={endDrag}
       onClick={() => onOpen(a.id)}
       onKeyDown={(e) => e.key === "Enter" && onOpen(a.id)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
     >
       <div className="album-cover">
         {a.cover ? (
@@ -39,6 +54,23 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
         {a.artist}
         {a.year ? ` · ${a.year}` : ""}
       </div>
+      {menu && (
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <div className="menu-heading">{a.title}</div>
+          <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); playAlbum(a.id); }}>
+            Abspielen
+          </button>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); enqueue(await albumTrackIds(a.id)); }}>
+            Zur Warteschlange hinzufügen
+          </button>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); app.addToPlaylist(await albumTrackIds(a.id)); }}>
+            Zu Playlist hinzufügen …
+          </button>
+          <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); app.openArtist(a.artist); }}>
+            Zum Künstler
+          </button>
+        </Menu>
+      )}
     </article>
   );
 }

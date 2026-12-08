@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 export interface TrackRow {
   id: number;
+  /** Set in playlists: the entry's own id (a track can be in a playlist twice). */
+  itemId?: number;
   discNo: number | null;
   trackNo: number | null;
   title: string;
