@@ -1,0 +1,102 @@
+//! Playback: queue, gapless decoding, ReplayGain and output. Runs on its own thread;
+//! the rest of the app talks to it through `Player`.
+
+pub mod convert;
+mod decoder;
+mod engine;
+mod output;
+
+use convert::{ReplayGain, ReplayGainMode};
+use serde::Serialize;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+
+pub const EVENT_STATE: &str = "player://state";
+pub const EVENT_POSITION: &str = "player://position";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayableTrack {
+    pub id: i64,
+    #[serde(skip)]
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub album_id: Option<i64>,
+    pub duration_ms: u64,
+    pub format: String,
+    /// Cover cache key of the album.
+    pub cover: Option<String>,
+    #[serde(skip)]
+    pub replay_gain: ReplayGain,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    #[default]
+    Stopped,
+    Playing,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerState {
+    pub status: Status,
+    pub track: Option<PlayableTrack>,
+    pub index: Option<usize>,
+    pub queue_len: usize,
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    pub volume: f32,
+    pub replay_gain: ReplayGainMode,
+    pub error: Option<String>,
+}
+
+pub enum Command {
+    Play { tracks: Vec<PlayableTrack>, start: usize },
+    Enqueue(Vec<PlayableTrack>),
+    Toggle,
+    Next,
+    Previous,
+    JumpTo(usize),
+    Seek(u64),
+    Volume(f32),
+    ReplayGain(ReplayGainMode),
+    Stop,
+}
+
+pub enum PlayerEvent {
+    State(Box<PlayerState>),
+    Position(u64),
+}
+
+pub struct Player {
+    tx: Mutex<Sender<Command>>,
+    snapshot: Arc<Mutex<PlayerState>>,
+}
+
+impl Player {
+    pub fn start(volume: f32, replay_gain: ReplayGainMode, emit: impl Fn(PlayerEvent) + Send + 'static) -> Self {
+        let (tx, rx) = mpsc::channel();
+        let snapshot = Arc::new(Mutex::new(PlayerState { volume, replay_gain, ..Default::default() }));
+        let snap = snapshot.clone();
+        std::thread::Builder::new()
+            .name("playback".into())
+            .spawn(move || engine::Engine::new(rx, Box::new(emit), snap, volume, replay_gain).run())
+            .expect("failed to spawn playback thread");
+        Self { tx: Mutex::new(tx), snapshot }
+    }
+
+    pub fn send(&self, cmd: Command) {
+        if let Ok(tx) = self.tx.lock() {
+            let _ = tx.send(cmd);
+        }
+    }
+
+    pub fn state(&self) -> PlayerState {
+        self.snapshot.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+}

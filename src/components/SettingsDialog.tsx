@@ -1,0 +1,116 @@
+import { open } from "@tauri-apps/plugin-dialog";
+import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { formatCount } from "../lib/library";
+import type { LibraryState } from "../lib/useLibrary";
+import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
+import { scanLabel } from "./ScanIndicator";
+
+interface Props {
+  library: LibraryState;
+  player: PlayerState | null;
+  onClose: () => void;
+}
+
+export function SettingsDialog({ library, player, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { status, progress, lastScan, error } = library;
+
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  const pickFolder = async () => {
+    const path = await open({ directory: true, multiple: false, title: "Musikordner wählen" });
+    if (typeof path === "string") await library.addFolder(path);
+  };
+
+  return (
+    <dialog ref={ref} className="dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="dialog-header">
+        <h2>Einstellungen</h2>
+        <button className="icon-btn" onClick={onClose} aria-label="Schließen">
+          <X size={18} />
+        </button>
+      </div>
+
+      <section className="settings-section">
+        <h3>Musikordner</h3>
+        {status && status.folders.length > 0 ? (
+          <ul className="folder-list">
+            {status.folders.map((f) => (
+              <li key={f}>
+                <span title={f}>{f}</span>
+                <button
+                  className="icon-btn small"
+                  onClick={() => library.removeFolder(f)}
+                  aria-label={`${f} entfernen`}
+                  title="Entfernen"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Noch kein Ordner ausgewählt.</p>
+        )}
+        <div className="button-row">
+          <button className="btn primary" onClick={pickFolder}>
+            <FolderPlus size={16} /> Ordner hinzufügen
+          </button>
+          <button className="btn" onClick={library.rescan} disabled={!status?.folders.length}>
+            <RefreshCw size={16} /> Neu einlesen
+          </button>
+        </div>
+        {error && <p className="error">{error}</p>}
+      </section>
+
+      <section className="settings-section">
+        <h3>Wiedergabe</h3>
+        <label className="setting-row">
+          <span>
+            ReplayGain
+            <small>Gleicht die Lautstärke über die Werte aus den Tags an.</small>
+          </span>
+          <select
+            value={player?.replayGain ?? "track"}
+            onChange={(e) => setReplayGain(e.target.value as ReplayGainMode)}
+          >
+            <option value="off">Aus</option>
+            <option value="track">Track</option>
+            <option value="album">Album</option>
+          </select>
+        </label>
+      </section>
+
+      <section className="settings-section">
+        <h3>Bibliothek</h3>
+        {status && (
+          <p className="muted">
+            {formatCount(status.trackCount)} Titel · {formatCount(status.albumCount)} Alben
+            {status.scanning && ` · ${scanLabel(progress)}`}
+          </p>
+        )}
+        {lastScan && !status?.scanning && (
+          <p className="muted">
+            Letzter Scan: {formatCount(lastScan.added)} neu, {formatCount(lastScan.updated)} geändert,{" "}
+            {formatCount(lastScan.removed)} entfernt, {formatCount(lastScan.unchanged)} unverändert in{" "}
+            {(lastScan.elapsedMs / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} s
+            {lastScan.failed > 0 && `, ${formatCount(lastScan.failed)} nicht lesbar`}.
+          </p>
+        )}
+        {lastScan && lastScan.failedPaths.length > 0 && (
+          <details className="failed-files">
+            <summary>Nicht lesbare Dateien</summary>
+            <ul>
+              {lastScan.failedPaths.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </dialog>
+  );
+}

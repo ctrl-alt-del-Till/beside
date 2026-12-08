@@ -1,0 +1,134 @@
+# Musikplayer – Projektbeschreibung für Claude Code
+
+Ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar2000 und MusicBee, aber so einfach zu bedienen wie Spotify, Tidal oder Apple Music. Im Mittelpunkt stehen eine Suche, die man sofort versteht, eine schöne Albumansicht, schnelle Playlists und Last.fm.
+
+Antworte und kommentiere auf Deutsch. Code, Bezeichner und Commit-Messages auf Englisch.
+
+## Arbeitsweise
+
+- Arbeite die Meilensteine unten der Reihe nach ab. Ein Meilenstein ist erst fertig, wenn seine Abnahmekriterien erfüllt sind und die App startet.
+- Kleine, lauffähige Schritte. Nach jedem Schritt kurz sagen, was ich testen soll.
+- Vor größeren Architekturentscheidungen, die hier nicht festgelegt sind, kurz nachfragen.
+- Tests für die Logik in Rust (Bewertungsschnitt, Suche, Smart-Playlist-Regeln, Scrobble-Regel).
+- Entwickelt wird unter Windows in VS Code. Alles muss auch unter macOS bauen.
+
+## Technik (entschieden)
+
+| Bereich | Wahl |
+| --- | --- |
+| App-Gerüst | Tauri 2 |
+| Backend | Rust |
+| Frontend | React + TypeScript + Vite |
+| Dekodieren | `symphonia` (FLAC, MP3, WAV, AAC, ALAC) |
+| Audioausgabe | `cpal` mit eigenem Wiedergabe-Thread |
+| Tags lesen/schreiben | `lofty` |
+| Datenbank | SQLite über `rusqlite` (bundled), Volltextsuche mit FTS5 |
+| Ordner überwachen | `notify` |
+| Lange Listen im Frontend | Virtualisierung (z. B. TanStack Virtual) |
+
+Pflichtformate: FLAC, MP3, WAV, AAC/M4A, ALAC. Exotische Formate sind vorerst nicht nötig.
+
+Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans laufen im Hintergrund, die Oberfläche blockiert nie. Suche und Listen reagieren in unter 50 ms.
+
+## Architektur
+
+- **Rust-Backend** besitzt Wiedergabe, Bibliothek, Datenbank, Last.fm. Das Frontend spricht nur über Tauri-Commands und Events mit ihm.
+- **Wiedergabe-Engine**: eigener Thread, dekodiert mit symphonia, gibt über cpal aus. Der nächste Track wird vorab dekodiert und nahtlos angehängt (Gapless). ReplayGain aus den Tags (Track- oder Albummodus, umschaltbar). Events an das Frontend: Position, Trackwechsel, Status.
+- **Bibliothek**: Musikordner sind in den Einstellungen wählbar. Scan liest Tags mit lofty, schreibt in SQLite, extrahiert Cover in einen Cache (verkleinerte Vorschaubilder). Danach überwacht notify die Ordner und aktualisiert inkrementell.
+- **Datenbank** (Vorschlag, darf verfeinert werden):
+  - `tracks`: Pfad, Titel, Künstler, Albumkünstler, Album, Tracknummer, Disc, Jahr, Genre, Dauer, Format, Bitrate, Samplerate, Bittiefe, BPM, Tonart, Kommentar, Bewertung (0–5), Play-Count, zuletzt gespielt, hinzugefügt am, Dateigröße, Änderungsdatum
+  - `albums`: abgeleitet aus Albumkünstler + Album, Cover-Referenz
+  - `playlists`, `playlist_items` (mit Position), `playlist_folders`
+  - `smart_playlists`: Regeln als JSON
+  - `scrobble_queue`: noch nicht übertragene Scrobbles
+  - FTS5-Index über Titel, Künstler, Album, Genre, Kommentar
+- Bewertungen und Kommentare werden in der Datenbank gespeichert und optional in die Datei-Tags zurückgeschrieben (Einstellung).
+
+## Oberfläche
+
+Dunkles Design, angelehnt an Spotify, Tidal und Apple Music. Akzentfarbe Bernstein `#F5A524`, Hintergrund `#111113`, Flächen `#18181B`, Linien `#26262B`, Text `#EDEDEF`, gedämpfter Text `#A1A1AA`. Schrift Inter. Es gibt einen Design-Entwurf der Albumansicht mit Suche, an dem sich Layout und Verhalten orientieren.
+
+Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke).
+
+### Albumansicht
+
+**Kopf**: Cover groß, Albumtitel, Interpret, Jahr, Anzahl Titel, Gesamtdauer, Albumbewertung, Knöpfe „Abspielen“, „Zufall“ und „+ Playlist“.
+
+**Albumbewertung**: automatisch aus den Liedbewertungen.
+- Nur bewertete Tracks (Bewertung > 0) zählen in den Schnitt.
+- Anzeige in halben Sternen (Schnitt auf 0,5 gerundet), daneben z. B. „4,2 · aus 6 von 10 Tracks“.
+- Keine bewerteten Tracks: „Noch keine Bewertungen“.
+
+**Trackliste** mit Spalten: Nr., Titel, Dauer, Bewertung, Genre, Kommentar, Qualität.
+- Laufender Track wird hervorgehoben.
+- Klick auf den Titel spielt ihn.
+- **Bewertung**: 5 klickbare Sterne direkt in der Zeile. Klick setzt den Wert, Klick auf den gesetzten Stern setzt auf 0 zurück.
+- **Qualität**: ein Badge statt zwei Spalten, z. B. „FLAC · 912 kbps · 44,1 kHz“ oder „MP3 · 320 kbps · 44,1 kHz“. Verlustfreie Formate farblich abgesetzt.
+- **Kommentar**:
+  - In der Liste einzeilig, gekürzt mit „…“ nach Spaltenbreite (nicht nach Zeichenzahl).
+  - Hover mit ca. 400 ms Verzögerung zeigt ein Popover mit dem ganzen Text (scrollbar bei sehr langen Kommentaren). Auch per Tastaturfokus erreichbar.
+  - Doppelklick öffnet ein mitwachsendes Textfeld. Enter speichert, Shift+Enter neue Zeile, Escape bricht ab.
+  - Voller Kommentar zusätzlich im Detailbereich des ausgewählten Tracks.
+- Spalten ein-/ausblendbar, in der Breite verstellbar, sortierbar.
+- Mehrfachauswahl mit Strg/Cmd und Shift.
+
+### Suche
+
+- Ein einziges Suchfeld für alles: Künstler, Alben, Titel, Genre, Kommentare.
+- Ergebnisse schon beim Tippen, gruppiert: Alben mit Cover, Künstler, Titel.
+- Tippfehlertolerant: „Beatels“ findet „Beatles“. Umlaute normalisieren (ä = ae usw.).
+- Filter als anklickbare Chips (Genre, Bewertung, Format, BPM-Bereich) statt einer Abfragesprache.
+- Aus der aktuellen Suche samt Chips: „Als Smart-Playlist speichern“.
+
+### Playlists
+
+- Hinzufügen muss mit einem Handgriff gehen, für einen Song, mehrere ausgewählte Songs oder ein ganzes Album:
+  - Drag & Drop auf eine Playlist in der Seitenleiste
+  - Rechtsklick „Zu Playlist hinzufügen“ mit Suchfeld, zuletzt benutzte Playlists oben
+  - Tastenkürzel öffnet dieselbe Schnellauswahl
+  - Knopf „+ Playlist“ im Albumkopf
+  - Hinweis, wenn Songs schon in der Playlist sind (trotzdem hinzufügen / überspringen)
+- Viele Playlists: Ordner, angeheftete Favoriten, Suche in der Seitenleiste.
+- Reihenfolge per Drag & Drop änderbar.
+
+### Smart-Playlists (Logik wie Apple Music)
+
+- Regel = Feld + Bedingung + Wert. Verknüpfung „alle“ oder „mindestens eine“, Gruppen verschachtelbar.
+- Felder mindestens: Titel, Künstler, Album, Genre, Jahr, BPM, Tonart, Bewertung, Kommentar, Play-Count, zuletzt gespielt, hinzugefügt am, Format, Dauer.
+- Bedingungen je nach Feldtyp: ist, ist nicht, enthält, enthält nicht, beginnt mit, größer/kleiner, zwischen, in den letzten X Tagen, nie.
+- Begrenzung (z. B. 50 Songs oder 2 Stunden) und Sortierung (zufällig, zuletzt hinzugefügt, meistgespielt …).
+- Aktualisiert sich live. Trefferzahl wird schon beim Erstellen angezeigt.
+- Vorlagen, z. B. „4+ Sterne“, „Nie gespielt“, „Kommentar enthält …“, „BPM 120–128 + Genre House + nie gespielt“.
+- Regeln werden in SQL übersetzt, nicht im Speicher gefiltert.
+
+### Last.fm (fest dabei)
+
+- Anmeldung über den Desktop-Auth-Flow von Last.fm. API-Key und Secret kommen aus einer lokalen Konfigurationsdatei, die nicht ins Repo gehört.
+- „Läuft gerade“ beim Start eines Tracks.
+- Scrobble-Regel: Track länger als 30 s und gespielt bis zur Hälfte oder 4 Minuten, je nachdem was zuerst kommt.
+- Offline: Scrobbles in `scrobble_queue` sammeln und später in Paketen nachsenden.
+- Optional: Herz bei Last.fm mit 5 Sternen koppeln.
+
+## Meilensteine
+
+1. **Gerüst**: Tauri 2 + React + TS, Layout mit Suchleiste, Seitenleiste, Inhalt, Player-Leiste und Farben wie oben. Startet unter Windows.
+   Abnahme: App startet, leere Ansichten sichtbar.
+2. **Bibliothek**: Ordner wählen, Scan im Hintergrund mit Fortschritt, Tags und Cover in SQLite und Cache, Ordnerüberwachung.
+   Abnahme: 10.000 Tracks werden eingelesen, ohne dass die Oberfläche hängt; neue Dateien erscheinen automatisch.
+3. **Wiedergabe**: Play, Pause, Seek, Lautstärke, Warteschlange, Gapless, ReplayGain, Mediatasten.
+   Abnahme: alle Pflichtformate spielen, Album läuft ohne Lücken zwischen Tracks.
+4. **Ansichten**: Alben-Raster mit Cover, Albumansicht wie beschrieben, Künstler, Titel, Genres, Ordner.
+   Abnahme: Bewerten, Kommentar-Popover und -Bearbeitung funktionieren, Albumschnitt stimmt.
+5. **Suche**: ein Feld, live, gruppiert, tippfehlertolerant, Filter-Chips.
+   Abnahme: Ergebnisse unter 50 ms bei 50.000 Tracks.
+6. **Playlists**: alle Wege zum Hinzufügen, Ordner, Favoriten, Sortieren.
+7. **Smart-Playlists**: Regel-Editor, Vorlagen, „Als Smart-Playlist speichern“ aus der Suche.
+8. **Last.fm**: Anmeldung, Now Playing, Scrobbeln, Offline-Warteschlange.
+9. **Tags bearbeiten**: Grundfelder und Cover, auch mehrere Dateien gleichzeitig. Statistiken (Play-Count, zuletzt gespielt).
+
+## Später
+
+- DJ-Funktionen: BPM und Tonart anzeigen und filtern, kompatible Tonarten nach Camelot-Rad vorschlagen, Playlists als Serato-Crates exportieren.
+- DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
+- Navidrome als zweite Quelle über die Subsonic-API.
+- Equalizer, Themes.

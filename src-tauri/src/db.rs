@@ -1,0 +1,122 @@
+//! SQLite connection setup and schema migrations.
+
+use rusqlite::Connection;
+use std::path::Path;
+
+/// Schema migrations. Index `i` upgrades the database from version `i` to `i + 1`.
+/// Never edit an existing entry once it shipped; append a new one instead.
+const MIGRATIONS: &[&str] = &[
+    // v1: library basics
+    r#"
+    CREATE TABLE music_folders (
+        path        TEXT PRIMARY KEY,
+        added_at    INTEGER NOT NULL
+    );
+
+    CREATE TABLE albums (
+        id          INTEGER PRIMARY KEY,
+        artist      TEXT NOT NULL,
+        title       TEXT NOT NULL,
+        artist_key  TEXT NOT NULL,
+        title_key   TEXT NOT NULL,
+        year        INTEGER,
+        cover_path  TEXT,
+        UNIQUE (artist_key, title_key)
+    );
+
+    CREATE TABLE tracks (
+        id              INTEGER PRIMARY KEY,
+        path            TEXT NOT NULL UNIQUE,
+        title           TEXT NOT NULL,
+        artist          TEXT NOT NULL,
+        album_artist    TEXT NOT NULL,
+        album           TEXT NOT NULL,
+        album_id        INTEGER REFERENCES albums(id),
+        track_no        INTEGER,
+        disc_no         INTEGER,
+        year            INTEGER,
+        genre           TEXT,
+        duration_ms     INTEGER NOT NULL DEFAULT 0,
+        format          TEXT NOT NULL,
+        bitrate         INTEGER,
+        sample_rate     INTEGER,
+        bit_depth       INTEGER,
+        bpm             REAL,
+        musical_key     TEXT,
+        comment         TEXT,
+        rg_track_gain   REAL,
+        rg_track_peak   REAL,
+        rg_album_gain   REAL,
+        rg_album_peak   REAL,
+        rating          INTEGER NOT NULL DEFAULT 0 CHECK (rating BETWEEN 0 AND 5),
+        play_count      INTEGER NOT NULL DEFAULT 0,
+        last_played     INTEGER,
+        added_at        INTEGER NOT NULL,
+        file_size       INTEGER NOT NULL,
+        file_mtime      INTEGER NOT NULL
+    );
+
+    CREATE INDEX tracks_album_id ON tracks(album_id);
+    CREATE INDEX tracks_artist ON tracks(artist COLLATE NOCASE);
+    CREATE INDEX tracks_genre ON tracks(genre COLLATE NOCASE);
+    "#,
+    // v2: key/value settings (volume, ReplayGain mode, ...)
+    r#"
+    CREATE TABLE settings (
+        key     TEXT PRIMARY KEY,
+        value   TEXT NOT NULL
+    );
+    "#,
+];
+
+/// Opens (or creates) the database and brings the schema up to date.
+pub fn open(path: &Path) -> rusqlite::Result<Connection> {
+    let conn = Connection::open(path)?;
+    configure(&conn)?;
+    migrate(&conn)?;
+    Ok(conn)
+}
+
+/// Opens an in-memory database with the full schema (for tests).
+#[cfg(test)]
+pub fn open_in_memory() -> rusqlite::Result<Connection> {
+    let conn = Connection::open_in_memory()?;
+    configure(&conn)?;
+    migrate(&conn)?;
+    Ok(conn)
+}
+
+fn configure(conn: &Connection) -> rusqlite::Result<()> {
+    // WAL lets the scanner write while the UI reads.
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    Ok(())
+}
+
+fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrations_apply_and_are_idempotent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.db");
+        drop(open(&path).unwrap());
+        let conn = open(&path).unwrap();
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+    }
+}

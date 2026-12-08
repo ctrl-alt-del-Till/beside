@@ -1,0 +1,90 @@
+mod db;
+mod library;
+mod media_keys;
+mod playback;
+mod player_commands;
+
+use library::{Library, covers, scanner::Scope};
+use playback::convert::ReplayGainMode;
+use playback::{Player, PlayerEvent};
+use tauri::http::{Response, StatusCode};
+use tauri::{Emitter, Manager};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
+        // (on Windows `http://cover.localhost/...`). Build URLs with `convertFileSrc(name, "cover")`.
+        .register_uri_scheme_protocol("cover", |ctx, request| {
+            let name = request.uri().path().trim_start_matches('/');
+            let lib = ctx.app_handle().state::<Library>();
+            let bytes = covers::is_valid_file_name(name)
+                .then(|| std::fs::read(lib.cover_dir.join(name)).ok())
+                .flatten();
+            match bytes {
+                Some(bytes) => Response::builder()
+                    .header("Content-Type", "image/jpeg")
+                    .header("Cache-Control", "public, max-age=31536000, immutable")
+                    .body(bytes),
+                None => Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()),
+            }
+            .expect("valid response")
+        })
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let cover_dir = app.path().app_cache_dir()?.join("covers");
+            std::fs::create_dir_all(&data_dir)?;
+            std::fs::create_dir_all(&cover_dir)?;
+            let library = Library::open(data_dir.join("library.db"), cover_dir)?;
+
+            let volume = library
+                .setting(player_commands::SETTING_VOLUME)
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.8);
+            let replay_gain = library
+                .setting(player_commands::SETTING_REPLAY_GAIN)
+                .and_then(|v| ReplayGainMode::parse(&v))
+                .unwrap_or_default();
+            let handle = app.handle().clone();
+            let player = Player::start(volume, replay_gain, move |event| {
+                let _ = match event {
+                    PlayerEvent::State(state) => {
+                        media_keys::update(&handle, &state);
+                        handle.emit(playback::EVENT_STATE, state)
+                    }
+                    PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
+                };
+            });
+
+            app.manage(library);
+            app.manage(player);
+            let lib = app.state::<Library>();
+            // Catch changes made while the app was closed.
+            lib.request_scan(app.handle().clone(), Scope::Full);
+            lib.restart_watcher(app.handle());
+            media_keys::init(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            library::library_status,
+            library::list_albums,
+            library::add_music_folder,
+            library::remove_music_folder,
+            library::rescan_library,
+            player_commands::player_state,
+            player_commands::player_play_album,
+            player_commands::player_play_tracks,
+            player_commands::player_enqueue,
+            player_commands::player_toggle,
+            player_commands::player_next,
+            player_commands::player_previous,
+            player_commands::player_seek,
+            player_commands::player_set_volume,
+            player_commands::player_set_replay_gain,
+            player_commands::player_jump,
+            player_commands::player_stop,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

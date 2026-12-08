@@ -1,0 +1,492 @@
+//! The playback thread: owns the output stream, decodes ahead and keeps the ring buffer full.
+//!
+//! Tracks are decoded back to back into the same stream, so consecutive tracks join without
+//! a gap. `Segment`s remember at which output frame each track (or seek position) starts;
+//! comparing them with the frames the device has consumed tells what is audible right now.
+
+use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
+use super::decoder::TrackDecoder;
+use super::output::{Output, Shared};
+use super::{Command, PlayableTrack, PlayerEvent, PlayerState, Status};
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const POSITION_INTERVAL: Duration = Duration::from_millis(250);
+/// "Previous" restarts the current track when it has played longer than this.
+const RESTART_THRESHOLD_MS: u64 = 3000;
+
+/// Where a stretch of continuous output starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Segment {
+    /// Output frame (counted like `Shared::consumed`) at which it becomes audible.
+    pub at: u64,
+    pub index: usize,
+    /// Track position at `at`, non-zero after a seek.
+    pub offset_ms: u64,
+}
+
+/// Drops segments that are already over and returns the audible one.
+pub fn advance_segments(segments: &mut VecDeque<Segment>, consumed: u64) -> Option<Segment> {
+    while segments.len() > 1 && segments[1].at <= consumed {
+        segments.pop_front();
+    }
+    segments.front().copied()
+}
+
+pub fn position_ms(segment: &Segment, consumed: u64, rate: u32) -> u64 {
+    segment.offset_ms + consumed.saturating_sub(segment.at) * 1000 / rate.max(1) as u64
+}
+
+/// Perceived loudness grows roughly with the square of the amplitude.
+pub fn volume_curve(v: f32) -> f32 {
+    let v = v.clamp(0.0, 1.0);
+    v * v
+}
+
+/// One track's decoding pipeline, already converted to the output format.
+struct Source {
+    index: usize,
+    decoder: TrackDecoder,
+    converter: Option<RateConverter>,
+    out_channels: usize,
+    gain: f32,
+    done: bool,
+    decoded: Vec<f32>,
+    mapped: Vec<f32>,
+}
+
+impl Source {
+    fn open(index: usize, track: &PlayableTrack, out_rate: u32, out_channels: usize, gain: f32) -> Result<Self, String> {
+        let decoder = TrackDecoder::open(Path::new(&track.path))?;
+        let converter = (decoder.sample_rate != out_rate)
+            .then(|| RateConverter::new(decoder.sample_rate, out_rate, out_channels))
+            .transpose()?;
+        Ok(Self { index, decoder, converter, out_channels, gain, done: false, decoded: Vec::new(), mapped: Vec::new() })
+    }
+
+    /// Appends the next piece of output samples. Sets `done` at the end of the track.
+    fn produce(&mut self, out: &mut Vec<f32>) {
+        match self.decoder.next_chunk(&mut self.decoded) {
+            Ok(true) => {
+                map_channels(&self.decoded, self.decoder.channels, self.out_channels, &mut self.mapped);
+                if self.gain != 1.0 {
+                    self.mapped.iter_mut().for_each(|s| *s *= self.gain);
+                }
+                match &mut self.converter {
+                    Some(c) => c.process(&self.mapped, out),
+                    None => out.extend_from_slice(&self.mapped),
+                }
+            }
+            result => {
+                if let Err(err) = result {
+                    eprintln!("decode error, skipping rest of track: {err}");
+                }
+                if let Some(c) = &mut self.converter {
+                    c.finish(out);
+                }
+                self.done = true;
+            }
+        }
+    }
+}
+
+pub struct Engine {
+    rx: Receiver<Command>,
+    emit: Box<dyn Fn(PlayerEvent) + Send>,
+    snapshot: Arc<Mutex<PlayerState>>,
+    shared: Arc<Shared>,
+    output: Option<Output>,
+    queue: Vec<PlayableTrack>,
+    current: Option<usize>,
+    status: Status,
+    volume: f32,
+    replay_gain: ReplayGainMode,
+    error: Option<String>,
+    source: Option<Source>,
+    next_source: Option<Source>,
+    /// Converted samples waiting for space in the ring buffer.
+    pending: Vec<f32>,
+    /// Frames pushed into the ring buffer (same counting as `Shared::consumed`).
+    written: u64,
+    segments: VecDeque<Segment>,
+    /// Set when the queue is fully decoded: playback ends when this frame is consumed.
+    end_at: Option<u64>,
+    last_position: Instant,
+}
+
+impl Engine {
+    pub fn new(
+        rx: Receiver<Command>,
+        emit: Box<dyn Fn(PlayerEvent) + Send>,
+        snapshot: Arc<Mutex<PlayerState>>,
+        volume: f32,
+        replay_gain: ReplayGainMode,
+    ) -> Self {
+        let shared = Arc::new(Shared::default());
+        shared.set_volume(volume_curve(volume));
+        Self {
+            rx,
+            emit,
+            snapshot,
+            shared,
+            output: None,
+            queue: Vec::new(),
+            current: None,
+            status: Status::Stopped,
+            volume,
+            replay_gain,
+            error: None,
+            source: None,
+            next_source: None,
+            pending: Vec::new(),
+            written: 0,
+            segments: VecDeque::new(),
+            end_at: None,
+            last_position: Instant::now(),
+        }
+    }
+
+    pub fn run(mut self) {
+        loop {
+            let timeout = if self.status == Status::Playing { Duration::from_millis(10) } else { Duration::from_millis(250) };
+            match self.rx.recv_timeout(timeout) {
+                Ok(cmd) => self.handle(cmd),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            while let Ok(cmd) = self.rx.try_recv() {
+                self.handle(cmd);
+            }
+            if self.status == Status::Playing {
+                self.recover_output();
+                self.fill();
+                self.tick();
+            }
+        }
+    }
+
+    fn handle(&mut self, cmd: Command) {
+        match cmd {
+            Command::Play { tracks, start } => {
+                self.queue = tracks;
+                if start < self.queue.len() {
+                    self.start_at(start, 0, false);
+                } else {
+                    self.stop();
+                }
+            }
+            Command::Enqueue(tracks) => self.enqueue(tracks),
+            Command::Toggle => match self.status {
+                Status::Playing => self.set_paused(true),
+                Status::Paused => self.set_paused(false),
+                Status::Stopped if !self.queue.is_empty() => self.start_at(self.current.unwrap_or(0), 0, false),
+                Status::Stopped => {}
+            },
+            Command::Next => match self.current {
+                Some(i) if i + 1 < self.queue.len() => self.start_at(i + 1, 0, self.status == Status::Paused),
+                _ => self.stop(),
+            },
+            Command::Previous => {
+                if let Some(i) = self.current {
+                    let target = if self.position() > RESTART_THRESHOLD_MS || i == 0 { i } else { i - 1 };
+                    self.start_at(target, 0, self.status == Status::Paused);
+                }
+            }
+            Command::JumpTo(index) if index < self.queue.len() => self.start_at(index, 0, false),
+            Command::JumpTo(_) => {}
+            Command::Seek(ms) => {
+                if let Some(i) = self.current {
+                    if self.status == Status::Stopped {
+                        self.start_at(i, ms, true);
+                    } else {
+                        self.start_at(i, ms, self.status == Status::Paused);
+                    }
+                }
+            }
+            Command::Volume(v) => {
+                self.volume = v.clamp(0.0, 1.0);
+                self.shared.set_volume(volume_curve(self.volume));
+                self.publish();
+            }
+            Command::ReplayGain(mode) => {
+                self.replay_gain = mode;
+                for src in [&mut self.source, &mut self.next_source].into_iter().flatten() {
+                    src.gain = gain_factor(&self.queue[src.index].replay_gain, mode);
+                }
+                self.publish();
+            }
+            Command::Stop => self.stop(),
+        }
+    }
+
+    fn ensure_output(&mut self) -> bool {
+        if self.output.is_none() {
+            match Output::open(self.shared.clone()) {
+                Ok(out) => {
+                    self.written = self.shared.consumed.load(Ordering::SeqCst);
+                    self.output = Some(out);
+                }
+                Err(err) => {
+                    self.error = Some(err);
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// The device went away (e.g. headphones unplugged): reopen and continue where we were.
+    fn recover_output(&mut self) {
+        if !self.shared.failed.swap(false, Ordering::SeqCst) {
+            return;
+        }
+        let position = self.position();
+        self.output = None;
+        if let Some(i) = self.current {
+            self.start_at(i, position, false);
+        }
+    }
+
+    fn open_source(&mut self, index: usize) -> Result<Source, String> {
+        let out = self.output.as_ref().ok_or("no output")?;
+        let track = &self.queue[index];
+        Source::open(index, track, out.sample_rate, out.channels, gain_factor(&track.replay_gain, self.replay_gain))
+    }
+
+    /// Starts playing `index` at `ms`, discarding everything buffered.
+    fn start_at(&mut self, index: usize, ms: u64, paused: bool) {
+        self.error = None;
+        if !self.ensure_output() {
+            self.status = Status::Stopped;
+            self.publish();
+            return;
+        }
+        let output = self.output.as_ref().expect("output");
+        output.flush();
+        self.written = self.shared.consumed.load(Ordering::SeqCst);
+        self.pending.clear();
+        self.next_source = None;
+        self.segments.clear();
+        self.end_at = None;
+
+        // Skip tracks that cannot be opened.
+        let mut index = index;
+        let source = loop {
+            match self.open_source(index) {
+                Ok(mut src) => {
+                    let offset = if ms > 0 { src.decoder.seek(ms).unwrap_or(0) } else { 0 };
+                    break Some((src, offset));
+                }
+                Err(err) => {
+                    eprintln!("cannot play track: {err}");
+                    self.error = Some(err);
+                    if index + 1 >= self.queue.len() {
+                        break None;
+                    }
+                    index += 1;
+                }
+            }
+        };
+        let Some((src, offset_ms)) = source else {
+            self.source = None;
+            self.status = Status::Stopped;
+            self.publish();
+            return;
+        };
+
+        self.source = Some(src);
+        self.segments.push_back(Segment { at: self.written, index, offset_ms });
+        self.current = Some(index);
+        self.preopen_next();
+        self.set_paused(paused);
+        self.fill();
+    }
+
+    fn preopen_next(&mut self) {
+        let next = self.source.as_ref().map(|s| s.index + 1);
+        self.next_source = next.filter(|&n| n < self.queue.len()).and_then(|n| self.open_source(n).ok());
+    }
+
+    fn enqueue(&mut self, tracks: Vec<PlayableTrack>) {
+        let old_len = self.queue.len();
+        self.queue.extend(tracks);
+        if self.source.as_ref().is_some_and(|s| s.index + 1 == old_len) && self.next_source.is_none() {
+            self.preopen_next();
+        }
+        // The queue had run out of tracks but is still playing its tail: continue seamlessly.
+        if self.source.is_none()
+            && self.end_at.is_some()
+            && self.status == Status::Playing
+            && old_len < self.queue.len()
+            && let Ok(src) = self.open_source(old_len)
+        {
+            self.source = Some(src);
+            self.segments.push_back(Segment { at: self.written, index: old_len, offset_ms: 0 });
+            self.end_at = None;
+            self.preopen_next();
+        }
+        self.publish();
+    }
+
+    fn set_paused(&mut self, paused: bool) {
+        self.shared.paused.store(paused, Ordering::SeqCst);
+        self.status = if paused { Status::Paused } else { Status::Playing };
+        self.publish();
+    }
+
+    fn stop(&mut self) {
+        if let Some(out) = &self.output {
+            out.flush();
+            self.written = self.shared.consumed.load(Ordering::SeqCst);
+        }
+        self.shared.paused.store(false, Ordering::SeqCst);
+        self.source = None;
+        self.next_source = None;
+        self.pending.clear();
+        self.segments.clear();
+        self.end_at = None;
+        self.status = Status::Stopped;
+        self.publish();
+    }
+
+    /// Decodes until the ring buffer is full.
+    fn fill(&mut self) {
+        let Some(output) = &mut self.output else { return };
+        let channels = output.channels;
+        loop {
+            if !self.pending.is_empty() {
+                let free = output.producer.slots();
+                let n = self.pending.len().min(free - free % channels);
+                if n == 0 {
+                    return;
+                }
+                let (pushed, _) = output.producer.push_partial_slice(&self.pending[..n]);
+                let pushed = pushed.len();
+                self.pending.drain(..pushed);
+                self.written += (pushed / channels) as u64;
+                continue;
+            }
+            let Some(src) = &mut self.source else { return };
+            if !src.done {
+                src.produce(&mut self.pending);
+                continue;
+            }
+            // Track fully pushed: append the next one right behind it (gapless).
+            let next_index = src.index + 1;
+            if next_index >= self.queue.len() {
+                self.source = None;
+                self.end_at = Some(self.written);
+                return;
+            }
+            let next = match self.next_source.take().filter(|s| s.index == next_index) {
+                Some(s) => Ok(s),
+                None => Source::open(
+                    next_index,
+                    &self.queue[next_index],
+                    output.sample_rate,
+                    channels,
+                    gain_factor(&self.queue[next_index].replay_gain, self.replay_gain),
+                ),
+            };
+            match next {
+                Ok(next) => {
+                    self.segments.push_back(Segment { at: self.written, index: next_index, offset_ms: 0 });
+                    self.source = Some(next);
+                    self.preopen_next();
+                    return; // `output` borrow ends; the next loop run continues filling.
+                }
+                Err(err) => {
+                    eprintln!("cannot play track: {err}");
+                    // Pretend the broken track was played instantly and try the one after.
+                    if let Some(s) = &mut self.source {
+                        s.index = next_index;
+                    }
+                }
+            }
+        }
+    }
+
+    fn tick(&mut self) {
+        let consumed = self.shared.consumed.load(Ordering::SeqCst);
+        if let Some(seg) = advance_segments(&mut self.segments, consumed)
+            && self.current != Some(seg.index)
+        {
+            self.current = Some(seg.index);
+            self.publish();
+        }
+        if self.end_at.is_some_and(|end| consumed >= end) {
+            self.end_at = None;
+            self.status = Status::Stopped;
+            self.segments.clear();
+            self.publish();
+            return;
+        }
+        if self.last_position.elapsed() >= POSITION_INTERVAL {
+            self.last_position = Instant::now();
+            (self.emit)(PlayerEvent::Position(self.position()));
+        }
+    }
+
+    fn position(&self) -> u64 {
+        let (Some(seg), Some(out)) = (self.segments.front(), &self.output) else { return 0 };
+        let consumed = self.shared.consumed.load(Ordering::SeqCst);
+        position_ms(seg, consumed, out.sample_rate)
+    }
+
+    fn publish(&mut self) {
+        let track = self.current.and_then(|i| self.queue.get(i)).cloned();
+        let state = PlayerState {
+            status: self.status,
+            duration_ms: track.as_ref().map(|t| t.duration_ms).unwrap_or(0),
+            track,
+            index: self.current,
+            queue_len: self.queue.len(),
+            position_ms: self.position(),
+            volume: self.volume,
+            replay_gain: self.replay_gain,
+            error: self.error.clone(),
+        };
+        if let Ok(mut snap) = self.snapshot.lock() {
+            *snap = state.clone();
+        }
+        (self.emit)(PlayerEvent::State(Box::new(state)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn segments_follow_consumed_frames() {
+        let mut segs = VecDeque::from([
+            Segment { at: 0, index: 0, offset_ms: 0 },
+            Segment { at: 44_100, index: 1, offset_ms: 0 },
+        ]);
+        let seg = advance_segments(&mut segs, 22_050).unwrap();
+        assert_eq!((seg.index, position_ms(&seg, 22_050, 44_100)), (0, 500));
+        let seg = advance_segments(&mut segs, 44_100).unwrap();
+        assert_eq!((seg.index, position_ms(&seg, 44_100, 44_100)), (1, 0));
+        assert_eq!(segs.len(), 1);
+    }
+
+    #[test]
+    fn position_includes_seek_offset() {
+        let seg = Segment { at: 1000, index: 3, offset_ms: 60_000 };
+        assert_eq!(position_ms(&seg, 1000 + 48_000, 48_000), 61_000);
+        // Before the segment starts (frames still buffered from before) it reads its offset.
+        assert_eq!(position_ms(&seg, 500, 48_000), 60_000);
+    }
+
+    #[test]
+    fn volume_curve_bounds() {
+        assert_eq!(volume_curve(0.0), 0.0);
+        assert_eq!(volume_curve(1.0), 1.0);
+        assert_eq!(volume_curve(0.5), 0.25);
+        assert_eq!(volume_curve(2.0), 1.0);
+    }
+}
