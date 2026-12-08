@@ -81,6 +81,8 @@ pub fn run() {
             library::views::get_genres,
             library::views::get_genre_tracks,
             library::views::get_folder,
+            library::search::search_library,
+            library::search::search_filter_options,
             player_commands::player_state,
             player_commands::player_play_album,
             player_commands::player_play_tracks,

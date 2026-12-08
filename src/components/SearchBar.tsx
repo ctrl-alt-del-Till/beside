@@ -13,8 +13,9 @@ export function SearchBar({ value, onChange, onOpenSettings }: Props) {
       <label className="search">
         <Search size={16} className="search-icon" />
         <input
+          id="search-input"
           type="search"
-          placeholder="Künstler, Alben, Titel, Genres, Kommentare …"
+          placeholder="Künstler, Alben, Titel, Genres, Kommentare …  (Strg+F)"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onChange("")}

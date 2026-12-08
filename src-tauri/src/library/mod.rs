@@ -3,6 +3,7 @@
 pub mod covers;
 pub mod rating;
 pub mod scanner;
+pub mod search;
 pub mod tags;
 pub mod views;
 pub mod watcher;
@@ -33,6 +34,8 @@ pub struct Library {
     queue: Arc<Mutex<ScanQueue>>,
     cancel: Arc<AtomicBool>,
     watcher: Mutex<Option<FolderWatcher>>,
+    /// Search word list, keyed by the database state it was built from.
+    vocab: Mutex<search::VocabCache>,
 }
 
 /// Scan requests waiting for the scan thread. A full scan supersedes everything else.
@@ -75,6 +78,7 @@ impl Library {
             queue: Arc::default(),
             cancel: Arc::new(AtomicBool::new(false)),
             watcher: Mutex::new(None),
+            vocab: Mutex::new(None),
         })
     }
 

@@ -7,6 +7,8 @@ import { ArtistsView, ArtistView, FoldersView, GenresView, GenreView, TracksView
 import { PlayerBar } from "./components/PlayerBar";
 import { ScanIndicator } from "./components/ScanIndicator";
 import { SearchBar } from "./components/SearchBar";
+import { SearchView } from "./components/SearchView";
+import { hasFilters, NO_FILTERS, type SearchFilters } from "./lib/search";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { formatCount } from "./lib/library";
@@ -56,9 +58,12 @@ function backLabel(r: Route): string {
 }
 
 export default function App() {
-  const [history, setHistory] = useState<{ route: Route; scroll: number }[]>([]);
+  /** Pages to go back to. `search` restores the search that was open when the user left it. */
+  const [history, setHistory] = useState<{ route: Route; scroll: number; search?: { query: string; filters: SearchFilters } }[]>([]);
   const [route, setRoute] = useState<Route>({ view: "albums" });
   const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS);
+  const searching = query.trim() !== "" || hasFilters(filters);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const pendingScroll = useRef<number | null>(null);
@@ -67,7 +72,12 @@ export default function App() {
   const status = library.status;
 
   const navigate = (next: Route) => {
-    setHistory((h) => [...h, { route, scroll: scrollEl?.scrollTop ?? 0 }]);
+    const search = searching ? { query, filters } : undefined;
+    setHistory((h) => [...h, { route, scroll: scrollEl?.scrollTop ?? 0, search }]);
+    if (searching) {
+      setQuery("");
+      setFilters(NO_FILTERS);
+    }
     setRoute(next);
     pendingScroll.current = 0;
   };
@@ -76,10 +86,16 @@ export default function App() {
     if (!prev) return;
     setHistory((h) => h.slice(0, -1));
     setRoute(prev.route);
+    if (prev.search) {
+      setQuery(prev.search.query);
+      setFilters(prev.search.filters);
+    }
     pendingScroll.current = prev.scroll;
   };
   const switchSection = (v: ViewId) => {
     setHistory([]);
+    setQuery("");
+    setFilters(NO_FILTERS);
     setRoute({ view: v });
     pendingScroll.current = 0;
   };
@@ -100,6 +116,9 @@ export default function App() {
       if (e.code === "Space" && !t.closest("button")) {
         e.preventDefault();
         togglePlay();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "k")) {
+        e.preventDefault();
+        document.getElementById("search-input")?.focus();
       } else if (e.altKey && e.key === "ArrowLeft") {
         e.preventDefault();
         goBack();
@@ -117,8 +136,19 @@ export default function App() {
   const prev = history[history.length - 1];
 
   let page;
-  if (query.trim()) {
-    page = <EmptyView title="Suche" hint={`Die Suche folgt in Meilenstein 5. Gesucht: „${query.trim()}“.`} icon={current.icon} />;
+  if (searching && hasTracks) {
+    page = (
+      <SearchView
+        query={query}
+        filters={filters}
+        onFilters={setFilters}
+        revision={library.revision}
+        playingTrackId={playingTrackId}
+        playingAlbumId={playingAlbumId}
+        onOpenAlbum={(albumId) => navigate({ view: "album", albumId })}
+        onOpenArtist={(name) => navigate({ view: "artist", name })}
+      />
+    );
   } else if (!hasTracks) {
     page = <EmptyView title={current.label} hint={current.emptyHint} icon={current.icon} />;
   } else {
@@ -175,7 +205,7 @@ export default function App() {
       />
       <main className="content" ref={setScrollEl}>
         <ScrollContext.Provider value={scrollEl}>
-          {prev && !query.trim() && hasTracks && (
+          {prev && !searching && hasTracks && (
             <button className="back-link floating" onClick={goBack} title="Zurück (Alt+←)">
               <ArrowLeft size={16} /> {backLabel(prev.route)}
             </button>

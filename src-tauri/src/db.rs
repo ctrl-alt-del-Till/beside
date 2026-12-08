@@ -1,6 +1,7 @@
 //! SQLite connection setup and schema migrations.
 
 use rusqlite::Connection;
+use rusqlite::functions::FunctionFlags;
 use std::path::Path;
 
 /// Schema migrations. Index `i` upgrades the database from version `i` to `i + 1`.
@@ -67,6 +68,38 @@ const MIGRATIONS: &[&str] = &[
         value   TEXT NOT NULL
     );
     "#,
+    // v3: full-text search. `search_text()` is registered in `configure`.
+    r#"
+    CREATE VIRTUAL TABLE search_fts USING fts5(
+        title, artist, album, genre, comment,
+        tokenize = 'unicode61 remove_diacritics 2',
+        prefix = '2 3'
+    );
+    CREATE VIRTUAL TABLE search_vocab USING fts5vocab(search_fts, row);
+
+    INSERT INTO search_fts (rowid, title, artist, album, genre, comment)
+    SELECT id, search_text(title),
+           search_text(CASE WHEN album_artist = artist THEN artist ELSE artist || ' ' || album_artist END),
+           search_text(album), search_text(COALESCE(genre, '')), search_text(COALESCE(comment, ''))
+    FROM tracks;
+
+    CREATE TRIGGER tracks_search_insert AFTER INSERT ON tracks BEGIN
+        INSERT INTO search_fts (rowid, title, artist, album, genre, comment)
+        VALUES (new.id, search_text(new.title),
+                search_text(CASE WHEN new.album_artist = new.artist THEN new.artist ELSE new.artist || ' ' || new.album_artist END),
+                search_text(new.album), search_text(COALESCE(new.genre, '')), search_text(COALESCE(new.comment, '')));
+    END;
+    CREATE TRIGGER tracks_search_delete AFTER DELETE ON tracks BEGIN
+        DELETE FROM search_fts WHERE rowid = old.id;
+    END;
+    CREATE TRIGGER tracks_search_update AFTER UPDATE OF title, artist, album_artist, album, genre, comment ON tracks BEGIN
+        DELETE FROM search_fts WHERE rowid = old.id;
+        INSERT INTO search_fts (rowid, title, artist, album, genre, comment)
+        VALUES (new.id, search_text(new.title),
+                search_text(CASE WHEN new.album_artist = new.artist THEN new.artist ELSE new.artist || ' ' || new.album_artist END),
+                search_text(new.album), search_text(COALESCE(new.genre, '')), search_text(COALESCE(new.comment, '')));
+    END;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.
@@ -92,6 +125,13 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
+    // Used by the search index triggers; every connection that writes tracks needs it.
+    conn.create_scalar_function(
+        "search_text",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(crate::library::search::search_text(&ctx.get::<String>(0)?)),
+    )?;
     Ok(())
 }
 

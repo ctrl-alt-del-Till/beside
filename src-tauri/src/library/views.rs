@@ -32,10 +32,10 @@ pub struct TrackRow {
     pub path: String,
 }
 
-const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
+pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
      comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path";
 
-fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
+pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     Ok(TrackRow {
         id: r.get(0)?,
         disc_no: r.get(1)?,
