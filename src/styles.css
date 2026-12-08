@@ -586,3 +586,16 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   background: var(--line); color: #c9c9cf; font-variant-numeric: tabular-nums;
 }
 .nav-item.active .count-badge { background: #3a2e14; color: #f5c062; }
+
+/* ---------- Milestone 8: Last.fm ---------- */
+.dialog { max-height: calc(100vh - 48px); overflow-y: auto; }
+.lastfm { display: flex; flex-direction: column; gap: 12px; }
+.lastfm .button-row { flex-wrap: wrap; }
+.mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--text); }
+.code-block {
+  display: block; margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line);
+  font: 12px ui-monospace, "Cascadia Code", Consolas, monospace; color: #d4d4d8; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.setting-row.check input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.setting-row strong { color: var(--accent); }
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

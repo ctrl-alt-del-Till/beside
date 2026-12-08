@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
 import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
+import { LastFmSettings } from "./LastFmSettings";
+import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { scanLabel } from "./ScanIndicator";
 
 interface Props {
@@ -82,6 +84,16 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             <option value="album">Album</option>
           </select>
         </label>
+      </section>
+
+      <section className="settings-section">
+        <h3>ListenBrainz</h3>
+        <ListenBrainzSettings />
+      </section>
+
+      <section className="settings-section">
+        <h3>Last.fm</h3>
+        <LastFmSettings />
       </section>
 
       <section className="settings-section">

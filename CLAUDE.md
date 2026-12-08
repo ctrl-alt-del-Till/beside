@@ -1,6 +1,6 @@
 # Musikplayer – Projektbeschreibung für Claude Code
 
-Ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar2000 und MusicBee, aber so einfach zu bedienen wie Spotify, Tidal oder Apple Music. Im Mittelpunkt stehen eine Suche, die man sofort versteht, eine schöne Albumansicht, schnelle Playlists und Last.fm.
+Ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar2000 und MusicBee, aber so einfach zu bedienen wie Spotify, Tidal oder Apple Music. Im Mittelpunkt stehen eine Suche, die man sofort versteht, eine schöne Albumansicht, schnelle Playlists und Scrobbeln (ListenBrainz, Last.fm).
 
 Antworte und kommentiere auf Deutsch. Code, Bezeichner und Commit-Messages auf Englisch.
 
@@ -32,7 +32,7 @@ Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans la
 
 ## Architektur
 
-- **Rust-Backend** besitzt Wiedergabe, Bibliothek, Datenbank, Last.fm. Das Frontend spricht nur über Tauri-Commands und Events mit ihm.
+- **Rust-Backend** besitzt Wiedergabe, Bibliothek, Datenbank, Scrobbeln. Das Frontend spricht nur über Tauri-Commands und Events mit ihm.
 - **Wiedergabe-Engine**: eigener Thread, dekodiert mit symphonia, gibt über cpal aus. Der nächste Track wird vorab dekodiert und nahtlos angehängt (Gapless). ReplayGain aus den Tags (Track- oder Albummodus, umschaltbar). Events an das Frontend: Position, Trackwechsel, Status.
 - **Bibliothek**: Musikordner sind in den Einstellungen wählbar. Scan liest Tags mit lofty, schreibt in SQLite, extrahiert Cover in einen Cache (verkleinerte Vorschaubilder). Danach überwacht notify die Ordner und aktualisiert inkrementell.
 - **Datenbank** (Vorschlag, darf verfeinert werden):
@@ -40,7 +40,7 @@ Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans la
   - `albums`: abgeleitet aus Albumkünstler + Album, Cover-Referenz
   - `playlists`, `playlist_items` (mit Position), `playlist_folders`
   - `smart_playlists`: Regeln als JSON
-  - `scrobble_queue`: noch nicht übertragene Scrobbles
+  - `scrobble_queue`: noch nicht übertragene Scrobbles, je Dienst getrennt
   - FTS5-Index über Titel, Künstler, Album, Genre, Kommentar
 - Bewertungen und Kommentare werden in der Datenbank gespeichert und optional in die Datei-Tags zurückgeschrieben (Einstellung).
 
@@ -101,13 +101,18 @@ Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhal
 - Vorlagen, z. B. „4+ Sterne“, „Nie gespielt“, „Kommentar enthält …“, „BPM 120–128 + Genre House + nie gespielt“.
 - Regeln werden in SQL übersetzt, nicht im Speicher gefiltert.
 
-### Last.fm (fest dabei)
+### Scrobbeln: ListenBrainz und Last.fm (fest dabei)
 
-- Anmeldung über den Desktop-Auth-Flow von Last.fm. API-Key und Secret kommen aus einer lokalen Konfigurationsdatei, die nicht ins Repo gehört.
+Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pro-Abo des Schlüsselbesitzers. Deshalb gibt es zwei Dienste nebeneinander, jeder einzeln an- und abschaltbar:
+
+- **ListenBrainz** (kostenlos, Standard): Anmeldung mit dem persönlichen Token von listenbrainz.org/settings.
+- **Last.fm**: Anmeldung über den Desktop-Auth-Flow. API-Key und Secret kommen aus einer lokalen Konfigurationsdatei (`lastfm.json` im App-Konfigurationsordner), die nicht ins Repo gehört. Ohne Datei bleibt Last.fm aus. Keine Schlüssel anderer Apps verwenden.
+
 - „Läuft gerade“ beim Start eines Tracks.
 - Scrobble-Regel: Track länger als 30 s und gespielt bis zur Hälfte oder 4 Minuten, je nachdem was zuerst kommt.
 - Offline: Scrobbles in `scrobble_queue` sammeln und später in Paketen nachsenden.
 - Optional: Herz bei Last.fm mit 5 Sternen koppeln.
+- Gemeinsam für beide: „Läuft gerade“, Scrobble-Regel und Offline-Warteschlange gelten für jeden angemeldeten Dienst.
 
 ## Meilensteine
 
@@ -123,7 +128,7 @@ Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhal
    Abnahme: Ergebnisse unter 50 ms bei 50.000 Tracks.
 6. **Playlists**: alle Wege zum Hinzufügen, Ordner, Favoriten, Sortieren.
 7. **Smart-Playlists**: Regel-Editor, Vorlagen, „Als Smart-Playlist speichern“ aus der Suche.
-8. **Last.fm**: Anmeldung, Now Playing, Scrobbeln, Offline-Warteschlange.
+8. **Scrobbeln**: ListenBrainz (Token) und Last.fm (Desktop-Auth, Pro-Schlüssel nötig), Now Playing, Scrobbeln, Offline-Warteschlange.
 9. **Tags bearbeiten**: Grundfelder und Cover, auch mehrere Dateien gleichzeitig. Statistiken (Play-Count, zuletzt gespielt).
 
 ## Später

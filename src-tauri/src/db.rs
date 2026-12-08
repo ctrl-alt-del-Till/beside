@@ -131,6 +131,23 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE playlists ADD COLUMN rules TEXT;
     "#,
+    // v6: Last.fm scrobbles waiting to be sent (offline queue).
+    r#"
+    CREATE TABLE scrobble_queue (
+        id              INTEGER PRIMARY KEY,
+        artist          TEXT NOT NULL,
+        title           TEXT NOT NULL,
+        album           TEXT NOT NULL DEFAULT '',
+        album_artist    TEXT NOT NULL DEFAULT '',
+        duration_s      INTEGER NOT NULL DEFAULT 0,
+        timestamp       INTEGER NOT NULL
+    );
+    "#,
+    // v7: one queue per service (Last.fm, ListenBrainz).
+    r#"
+    ALTER TABLE scrobble_queue ADD COLUMN service TEXT NOT NULL DEFAULT 'lastfm';
+    CREATE INDEX scrobble_queue_service ON scrobble_queue(service, timestamp);
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

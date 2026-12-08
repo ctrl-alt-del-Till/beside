@@ -1,4 +1,5 @@
 mod db;
+mod scrobble;
 mod library;
 mod media_keys;
 mod playback;
@@ -14,6 +15,7 @@ use tauri::{Emitter, Manager};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
         // (on Windows `http://cover.localhost/...`). Build URLs with `convertFileSrc(name, "cover")`.
         .register_uri_scheme_protocol("cover", |ctx, request| {
@@ -55,16 +57,29 @@ pub fn run() {
                     }
                     PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
                     PlayerEvent::Played { track_id, at } => {
-                        if let Err(err) = handle.state::<Library>().record_play(track_id, at) {
+                        let lib = handle.state::<Library>();
+                        if let Err(err) = lib.record_play(track_id, at) {
                             eprintln!("could not record play: {err}");
                         }
+                        if let Some(info) = lib.track_info(track_id) {
+                            handle.state::<scrobble::Scrobbler>().scrobble(info, at);
+                        }
                         handle.emit(playback::EVENT_PLAYED, track_id)
+                    }
+                    PlayerEvent::Started { track_id } => {
+                        if let Some(info) = handle.state::<Library>().track_info(track_id) {
+                            handle.state::<scrobble::Scrobbler>().now_playing(info);
+                        }
+                        Ok(())
                     }
                 };
             });
 
+            let scrobbler = scrobble::Scrobbler::start(data_dir.join("library.db"), app.path().app_config_dir()?.join("lastfm.json"))?;
+
             app.manage(library);
             app.manage(player);
+            app.manage(scrobbler);
             let lib = app.state::<Library>();
             // Catch changes made while the app was closed.
             lib.request_scan(app.handle().clone(), Scope::Full);
@@ -121,6 +136,19 @@ pub fn run() {
             player_commands::player_set_replay_gain,
             player_commands::player_jump,
             player_commands::player_stop,
+            scrobble::lastfm_status,
+            scrobble::lastfm_reload,
+            scrobble::lastfm_begin_auth,
+            scrobble::lastfm_finish_auth,
+            scrobble::lastfm_logout,
+            scrobble::lastfm_set_options,
+            scrobble::lastfm_open_config_folder,
+            scrobble::listenbrainz_status,
+            scrobble::listenbrainz_connect,
+            scrobble::listenbrainz_disconnect,
+            scrobble::listenbrainz_set_scrobbling,
+            scrobble::open_external,
+            scrobble::scrobble_flush,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

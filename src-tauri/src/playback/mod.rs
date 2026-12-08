@@ -75,6 +75,8 @@ pub enum PlayerEvent {
     Position(u64),
     /// A track counts as played (see `tracker`); `at` is the unix time it started.
     Played { track_id: i64, at: i64 },
+    /// A track starts from the beginning (for "now playing").
+    Started { track_id: i64 },
 }
 
 pub struct Player {

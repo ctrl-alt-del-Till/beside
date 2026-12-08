@@ -286,6 +286,25 @@ impl Library {
         Ok(())
     }
 
+    /// Track data for Last.fm.
+    pub fn track_info(&self, track_id: i64) -> Option<crate::scrobble::TrackInfo> {
+        let conn = self.conn.lock().ok()?;
+        conn.query_row(
+            "SELECT artist, title, album, album_artist, duration_ms FROM tracks WHERE id = ?1",
+            [track_id],
+            |r| {
+                Ok(crate::scrobble::TrackInfo {
+                    artist: r.get(0)?,
+                    title: r.get(1)?,
+                    album: r.get(2)?,
+                    album_artist: r.get(3)?,
+                    duration_s: (r.get::<_, i64>(4)?.max(0) / 1000) as u64,
+                })
+            },
+        )
+        .ok()
+    }
+
     pub fn setting(&self, key: &str) -> Option<String> {
         let conn = self.conn.lock().ok()?;
         conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).ok()

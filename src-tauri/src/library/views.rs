@@ -113,6 +113,7 @@ pub fn album_detail(conn: &Connection, album_id: i64) -> rusqlite::Result<Option
 #[serde(rename_all = "camelCase")]
 pub struct RatingChange {
     pub rating: u8,
+    pub previous: u8,
     pub album_rating: Option<AlbumRating>,
 }
 
@@ -123,7 +124,7 @@ pub fn click_rating(conn: &Connection, track_id: i64, stars: u8) -> rusqlite::Re
     let rating = next_rating(current, stars);
     conn.execute("UPDATE tracks SET rating = ?2 WHERE id = ?1", params![track_id, rating])?;
     let album_rating = album_id.map(|a| album_rating_of(conn, a)).transpose()?;
-    Ok(RatingChange { rating, album_rating })
+    Ok(RatingChange { rating, previous: current, album_rating })
 }
 
 /// Stores a comment; blank text removes it.
@@ -334,9 +335,23 @@ pub fn get_album(album_id: i64, lib: State<'_, Library>) -> Result<Option<AlbumD
 }
 
 #[tauri::command]
-pub fn rate_track(track_id: i64, stars: u8, lib: State<'_, Library>) -> Result<RatingChange, String> {
-    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
-    click_rating(&conn, track_id, stars).map_err(|e| e.to_string())
+pub fn rate_track(
+    track_id: i64,
+    stars: u8,
+    lib: State<'_, Library>,
+    lfm: State<'_, crate::scrobble::Scrobbler>,
+) -> Result<RatingChange, String> {
+    let change = {
+        let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+        click_rating(&conn, track_id, stars).map_err(|e| e.to_string())?
+    };
+    // 5 stars = loved on Last.fm (if enabled; the Last.fm worker checks the setting).
+    if (change.rating == 5) != (change.previous == 5)
+        && let Some(info) = lib.track_info(track_id)
+    {
+        lfm.love(info, change.rating == 5);
+    }
+    Ok(change)
 }
 
 #[tauri::command]

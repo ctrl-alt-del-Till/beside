@@ -33,6 +33,9 @@ cpal = "0.18.2"
 rubato = "5.1.0"
 souvlaki = "0.9.3"
 rtrb = "0.4.1"
+ureq = "3.6.0"
+md5 = "0.8.1"
+tauri-plugin-opener = "2"
 
 
 [target.'cfg(windows)'.dependencies]

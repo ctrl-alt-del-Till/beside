@@ -319,6 +319,7 @@ impl Engine {
         let track = &self.queue[index];
         if !(keep_listen && self.tracker.track_id() == Some(track.id)) {
             self.tracker.start(track.id, track.duration_ms, unix_now());
+            (self.emit)(PlayerEvent::Started { track_id: track.id });
         }
         self.preopen_next();
         self.set_paused(paused);
@@ -442,6 +443,7 @@ impl Engine {
             self.current = Some(seg.index);
             let track = &self.queue[seg.index];
             self.tracker.start(track.id, track.duration_ms, unix_now());
+            (self.emit)(PlayerEvent::Started { track_id: track.id });
             let into_new = consumed.saturating_sub(seg.at);
             if let Some(id) = self.tracker.listened(into_new * 1000 / rate) {
                 (self.emit)(PlayerEvent::Played { track_id: id, at: self.tracker.started_at });

@@ -25,3 +25,6 @@ dist-ssr
 
 # Generated test audio
 testdata/
+
+# Last.fm API credentials (local only)
+lastfm.json
