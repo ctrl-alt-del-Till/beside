@@ -546,3 +546,43 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .track-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .track-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .track-row[draggable="true"] { cursor: default; }
+
+/* ---------- Milestone 7: smart playlists ---------- */
+.accent { color: var(--accent); }
+.playlist-icon.smart { background: linear-gradient(135deg, #2a2440, #1c1c21); color: #c4b5fd; }
+.smart-editor {
+  width: min(820px, calc(100vw - 48px)); max-height: 82vh; display: flex; flex-direction: column; gap: 14px; padding: 20px;
+  border-radius: 12px; background: #1c1c20; border: 1px solid #2e2e34; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.smart-head { display: flex; align-items: center; gap: 10px; }
+.smart-head h2 { margin: 0; font-size: 18px; flex: 1; }
+.smart-name { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 10px; color: var(--text-muted); }
+.smart-rules { overflow-y: auto; min-height: 120px; padding-right: 4px; }
+.smart-group { display: flex; flex-direction: column; gap: 8px; }
+.smart-group.nested { margin-left: 16px; padding: 10px 12px; border-left: 2px solid #3a3a42; border-radius: 0 8px 8px 0; background: #18181b; }
+.smart-group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--text-muted); }
+.smart-group-actions { display: flex; gap: 8px; }
+.smart-rule { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.smart-select, .smart-input {
+  height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; outline: none;
+}
+.smart-select:focus, .smart-input:focus { border-color: var(--accent); }
+.smart-select:disabled, .smart-input:disabled { opacity: 0.45; }
+.smart-input { flex: 1; min-width: 140px; }
+.smart-input.narrow { flex: none; width: 90px; min-width: 0; }
+.smart-sep { color: var(--text-muted); }
+.push-right { margin-left: auto; }
+.smart-empty { color: var(--text-muted); font-size: 13px; }
+.smart-options { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
+.smart-check { display: inline-flex; align-items: center; gap: 8px; }
+.smart-check input { accent-color: var(--accent); }
+.smart-foot { display: flex; align-items: center; gap: 8px; }
+.smart-count { flex: 1; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.template-select { max-width: 280px; }
+
+/* Song count after playlist names, styled like the format badge */
+.count-badge {
+  flex: none; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 16px;
+  background: var(--line); color: #c9c9cf; font-variant-numeric: tabular-nums;
+}
+.nav-item.active .count-badge { background: #3a2e14; color: #f5c062; }

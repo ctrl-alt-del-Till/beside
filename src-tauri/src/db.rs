@@ -127,6 +127,10 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX playlist_items_order ON playlist_items(playlist_id, position);
     CREATE INDEX playlist_items_track ON playlist_items(track_id);
     "#,
+    // v5: smart playlists are playlists with rules (JSON) instead of items.
+    r#"
+    ALTER TABLE playlists ADD COLUMN rules TEXT;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.
@@ -158,6 +162,13 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
         1,
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(crate::library::search::search_text(&ctx.get::<String>(0)?)),
+    )?;
+    // Case- and umlaut-insensitive comparisons in smart playlist rules.
+    conn.create_scalar_function(
+        "fold",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(crate::library::search::fold(&ctx.get::<Option<String>>(0)?.unwrap_or_default())),
     )?;
     Ok(())
 }

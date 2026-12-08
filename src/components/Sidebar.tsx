@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Folder, FolderPlus, ListMusic, Pin, Plus, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, FolderPlus, ListMusic, Pin, Plus, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   createFolder,
@@ -98,7 +98,7 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
         `p${p.id}`,
         (e) => {
           const d = currentDrag(e);
-          if (d?.kind === "tracks" || d?.kind === "album") return "copy";
+          if ((d?.kind === "tracks" || d?.kind === "album") && !p.smart) return "copy";
           if (d?.kind === "playlist" && d.playlistId !== p.id) return "move";
           return null;
         },
@@ -117,9 +117,12 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
       }}
       title={`${p.name} · ${p.trackCount} Titel`}
     >
-      <ListMusic size={16} />
+      {p.smart ? <Sparkles size={16} /> : <ListMusic size={16} />}
       <span className="nav-label">{p.name}</span>
-      {p.pinned && depth >= 0 && <Pin size={12} className="pin-mark" />}
+      <span className="count-badge" aria-label={`${p.trackCount} Titel`}>
+        {p.trackCount.toLocaleString("de-DE")}
+      </span>
+      {p.pinned && <Pin size={12} className="pin-mark" />}
     </button>
   );
 
@@ -238,6 +241,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-playlist", folderId: null }); }}>
                 <ListMusic size={14} /> Neue Playlist
               </button>
+              <button className="menu-item" onClick={() => { setMenu(null); app.editSmart(); }}>
+                <Sparkles size={14} /> Neue Smart-Playlist
+              </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-folder", parentId: null }); }}>
                 <FolderPlus size={14} /> Neuer Ordner
               </button>
@@ -246,6 +252,11 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
           {menu.kind === "playlist" && (
             <>
               <div className="menu-heading">{menu.p.name}</div>
+              {menu.p.smart && (
+                <button className="menu-item" onClick={() => { setMenu(null); app.editSmart({ id: menu.p.id }); }}>
+                  Regeln bearbeiten …
+                </button>
+              )}
               <button className="menu-item" onClick={() => { setMenu(null); run(setPlaylistPinned(menu.p.id, !menu.p.pinned)); }}>
                 {menu.p.pinned ? "Von Favoriten lösen" : "An Favoriten anheften"}
               </button>
@@ -344,7 +355,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
             { label: "Löschen", danger: true, onClick: () => { setDialog(null); run(deletePlaylist(dialog.p.id)); } },
           ]}
         >
-          „{dialog.p.name}“ mit {dialog.p.trackCount} Titeln wird gelöscht. Die Musikdateien bleiben erhalten.
+          {dialog.p.smart
+            ? `Die Smart-Playlist „${dialog.p.name}“ wird gelöscht. Die Titel bleiben in der Bibliothek.`
+            : `„${dialog.p.name}“ mit ${dialog.p.trackCount} Titeln wird gelöscht. Die Musikdateien bleiben erhalten.`}
         </ConfirmDialog>
       )}
       {dialog?.kind === "delete-folder" && (

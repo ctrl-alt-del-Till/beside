@@ -1,4 +1,5 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useApp } from "./app";
 import { rateTrack, setTrackComment, type AlbumRating, type TrackRow } from "./views";
 
 /** Rating and comment handlers that keep a local track list in sync with the database. */
@@ -6,6 +7,7 @@ export function useTrackEdits(
   setTracks: Dispatch<SetStateAction<TrackRow[]>>,
   onAlbumRating?: (rating: AlbumRating) => void,
 ) {
+  const { dataChanged } = useApp();
   const patch = useCallback(
     (id: number, change: Partial<TrackRow>) => setTracks((ts) => ts.map((t) => (t.id === id ? { ...t, ...change } : t))),
     [setTracks],
@@ -16,16 +18,18 @@ export function useTrackEdits(
       const change = await rateTrack(track.id, stars);
       patch(track.id, { rating: change.rating });
       if (change.albumRating && onAlbumRating) onAlbumRating(change.albumRating);
+      dataChanged();
     },
-    [patch, onAlbumRating],
+    [patch, onAlbumRating, dataChanged],
   );
 
   const onComment = useCallback(
     async (track: TrackRow, text: string) => {
       const saved = await setTrackComment(track.id, text);
       patch(track.id, { comment: saved });
+      dataChanged();
     },
-    [patch],
+    [patch, dataChanged],
   );
 
   return { onRate, onComment };

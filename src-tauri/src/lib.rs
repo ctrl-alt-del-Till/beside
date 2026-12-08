@@ -54,6 +54,12 @@ pub fn run() {
                         handle.emit(playback::EVENT_STATE, state)
                     }
                     PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
+                    PlayerEvent::Played { track_id, at } => {
+                        if let Err(err) = handle.state::<Library>().record_play(track_id, at) {
+                            eprintln!("could not record play: {err}");
+                        }
+                        handle.emit(playback::EVENT_PLAYED, track_id)
+                    }
                 };
             });
 
@@ -100,6 +106,9 @@ pub fn run() {
             library::playlists::playlist_remove_items,
             library::playlists::playlist_move_items,
             library::playlists::album_track_ids,
+            library::playlists::smart_preview,
+            library::playlists::smart_create,
+            library::playlists::smart_update,
             player_commands::player_state,
             player_commands::player_play_album,
             player_commands::player_play_tracks,

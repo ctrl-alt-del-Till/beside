@@ -5,6 +5,7 @@ pub mod playlists;
 pub mod rating;
 pub mod scanner;
 pub mod search;
+pub mod smart;
 pub mod tags;
 pub mod views;
 pub mod watcher;
@@ -274,6 +275,17 @@ fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
 }
 
 impl Library {
+    /// Play count + 1 and "last played" for a track that counts as played.
+    pub fn record_play(&self, track_id: i64, at: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE tracks SET play_count = play_count + 1, last_played = ?2 WHERE id = ?1",
+            rusqlite::params![track_id, at],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     pub fn setting(&self, key: &str) -> Option<String> {
         let conn = self.conn.lock().ok()?;
         conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).ok()

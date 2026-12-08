@@ -72,7 +72,7 @@ export function usePlaylistFlows() {
   if (picker) {
     ui = (
       <PlaylistPicker
-        playlists={tree.playlists}
+        playlists={tree.playlists.filter((p) => !p.smart)}
         count={picker.length}
         onClose={() => setPicker(null)}
         onPick={(id) => {

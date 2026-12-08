@@ -1,6 +1,7 @@
 //! Playlists, playlist folders and their items.
 
 use super::Library;
+use super::smart::{self, SmartRules};
 use super::views::{TRACK_COLUMNS, TrackRow, track_from_row_at};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -23,6 +24,8 @@ pub struct PlaylistInfo {
     pub track_count: i64,
     pub duration_ms: i64,
     pub last_used_at: Option<i64>,
+    /// Smart playlists have rules instead of items.
+    pub smart: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,26 +53,41 @@ pub fn tree(conn: &Connection) -> rusqlite::Result<PlaylistTree> {
         .query_map([], |r| Ok(FolderInfo { id: r.get(0)?, name: r.get(1)?, parent_id: r.get(2)?, position: r.get(3)?, collapsed: r.get(4)? }))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut stmt = conn.prepare_cached(
-        "SELECT p.id, p.name, p.folder_id, p.position, p.pinned, COUNT(i.id), COALESCE(SUM(t.duration_ms), 0), p.last_used_at
+        "SELECT p.id, p.name, p.folder_id, p.position, p.pinned, COUNT(i.id), COALESCE(SUM(t.duration_ms), 0), p.last_used_at, p.rules
          FROM playlists p
          LEFT JOIN playlist_items i ON i.playlist_id = p.id
          LEFT JOIN tracks t ON t.id = i.track_id
          GROUP BY p.id ORDER BY p.position, p.name COLLATE NOCASE",
     )?;
-    let playlists = stmt
+    let rows = stmt
         .query_map([], |r| {
-            Ok(PlaylistInfo {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                folder_id: r.get(2)?,
-                position: r.get(3)?,
-                pinned: r.get(4)?,
-                track_count: r.get(5)?,
-                duration_ms: r.get(6)?,
-                last_used_at: r.get(7)?,
-            })
+            Ok((
+                PlaylistInfo {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    folder_id: r.get(2)?,
+                    position: r.get(3)?,
+                    pinned: r.get(4)?,
+                    track_count: r.get(5)?,
+                    duration_ms: r.get(6)?,
+                    last_used_at: r.get(7)?,
+                    smart: false,
+                },
+                r.get::<_, Option<String>>(8)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut playlists = Vec::with_capacity(rows.len());
+    for (mut info, rules) in rows {
+        // Smart playlists: count what the rules match right now.
+        if let Some(rules) = rules.as_deref().and_then(|j| serde_json::from_str::<SmartRules>(j).ok()) {
+            let p = smart::preview(conn, &rules, now())?;
+            info.smart = true;
+            info.track_count = p.count as i64;
+            info.duration_ms = p.duration_ms as i64;
+        }
+        playlists.push(info);
+    }
     Ok(PlaylistTree { folders, playlists })
 }
 
@@ -150,21 +168,31 @@ pub fn move_playlist(conn: &Connection, id: i64, folder_id: Option<i64>, before_
 pub struct PlaylistDetail {
     pub id: i64,
     pub name: String,
+    pub rules: Option<SmartRules>,
     pub tracks: Vec<PlaylistTrack>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaylistTrack {
-    pub item_id: i64,
+    /// Entry id in a normal playlist; smart playlists have no entries.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<i64>,
     #[serde(flatten)]
     pub track: TrackRow,
 }
 
 pub fn detail(conn: &Connection, id: i64) -> rusqlite::Result<Option<PlaylistDetail>> {
-    let Some(name) = conn.query_row("SELECT name FROM playlists WHERE id = ?1", [id], |r| r.get(0)).optional()? else {
+    let Some((name, rules)) = conn
+        .query_row("SELECT name, rules FROM playlists WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get::<_, Option<String>>(1)?)))
+        .optional()?
+    else {
         return Ok(None);
     };
+    if let Some(rules) = rules.as_deref().and_then(|j| serde_json::from_str::<SmartRules>(j).ok()) {
+        let tracks = smart::tracks(conn, &rules, now())?.into_iter().map(|track| PlaylistTrack { item_id: None, track }).collect();
+        return Ok(Some(PlaylistDetail { id, name, rules: Some(rules), tracks }));
+    }
     let cols: String = TRACK_COLUMNS.split(',').map(|c| format!("t.{}", c.trim())).collect::<Vec<_>>().join(", ");
     let mut stmt = conn.prepare_cached(&format!(
         "SELECT i.id, {cols} FROM playlist_items i JOIN tracks t ON t.id = i.track_id
@@ -172,12 +200,12 @@ pub fn detail(conn: &Connection, id: i64) -> rusqlite::Result<Option<PlaylistDet
     ))?;
     let tracks = stmt
         .query_map([id], |r| {
-            let item_id: i64 = r.get(0)?;
+            let item_id: Option<i64> = r.get(0)?;
             let track = track_from_row_at(r, 1)?;
             Ok(PlaylistTrack { item_id, track })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(Some(PlaylistDetail { id, name, tracks }))
+    Ok(Some(PlaylistDetail { id, name, rules: None, tracks }))
 }
 
 /// How many of `track_ids` are already in the playlist.
@@ -202,6 +230,11 @@ pub struct AddResult {
 /// Appends tracks. With `skip_duplicates`, tracks already in the playlist (or repeated in the
 /// input) are left out.
 pub fn add(conn: &Connection, playlist_id: i64, track_ids: &[i64], skip_duplicates: bool) -> rusqlite::Result<AddResult> {
+    let is_smart: bool = conn.query_row("SELECT rules IS NOT NULL FROM playlists WHERE id = ?1", [playlist_id], |r| r.get(0))?;
+    if is_smart {
+        // The UI never offers this; refuse quietly instead of storing entries nobody sees.
+        return Ok(AddResult { added: 0, skipped: track_ids.len() });
+    }
     let mut present = if skip_duplicates { present_ids(conn, playlist_id)? } else { HashSet::new() };
     let mut position: i64 =
         conn.query_row("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_items WHERE playlist_id = ?1", [playlist_id], |r| r.get(0))?;
@@ -272,6 +305,18 @@ fn write_order(conn: &Connection, order: &[i64]) -> rusqlite::Result<()> {
 fn renumber(conn: &Connection, playlist_id: i64) -> rusqlite::Result<()> {
     let order = item_order(conn, playlist_id)?;
     write_order(conn, &order)
+}
+
+pub fn create_smart(conn: &Connection, name: &str, rules: &SmartRules, folder_id: Option<i64>) -> rusqlite::Result<i64> {
+    let id = create(conn, name, folder_id)?;
+    save_rules(conn, id, rules)?;
+    Ok(id)
+}
+
+pub fn save_rules(conn: &Connection, id: i64, rules: &SmartRules) -> rusqlite::Result<()> {
+    let json = serde_json::to_string(rules).expect("rules serialize");
+    conn.execute("UPDATE playlists SET rules = ?2 WHERE id = ?1", params![id, json])?;
+    Ok(())
 }
 
 // ---- Tauri commands ----
@@ -371,6 +416,24 @@ pub fn album_track_ids(album_id: i64, lib: State<'_, Library>) -> Result<Vec<i64
         .and_then(|mut s| s.query_map([album_id], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()))
 }
 
+#[tauri::command]
+pub fn smart_preview(rules: SmartRules, lib: State<'_, Library>) -> Result<smart::Preview, String> {
+    with_conn!(lib, |c| smart::preview(&c, &rules, now()))
+}
+
+#[tauri::command]
+pub fn smart_create(name: String, rules: SmartRules, folder_id: Option<i64>, lib: State<'_, Library>) -> Result<i64, String> {
+    with_conn!(lib, |c| create_smart(&c, &name, &rules, folder_id))
+}
+
+#[tauri::command]
+pub fn smart_update(id: i64, name: String, rules: SmartRules, lib: State<'_, Library>) -> Result<(), String> {
+    with_conn!(lib, |c| {
+        c.execute("UPDATE playlists SET name = ?2 WHERE id = ?1", params![id, clean_name(&name, "Smart-Playlist")])
+            .and_then(|_| save_rules(&c, id, &rules))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,7 +481,7 @@ mod tests {
         let conn = setup();
         let pl = create(&conn, "P", None).unwrap();
         add(&conn, pl, &[1, 2, 3, 4], false).unwrap();
-        let items: Vec<i64> = detail(&conn, pl).unwrap().unwrap().tracks.iter().map(|t| t.item_id).collect();
+        let items: Vec<i64> = detail(&conn, pl).unwrap().unwrap().tracks.iter().map(|t| t.item_id.unwrap()).collect();
         move_items(&conn, pl, &[items[3]], Some(items[0])).unwrap();
         assert_eq!(track_ids(&conn, pl), vec![4, 1, 2, 3]);
         remove_items(&conn, pl, &[items[1]]).unwrap();
@@ -453,5 +516,25 @@ mod tests {
         let in_f: Vec<i64> = t.playlists.iter().filter(|p| p.folder_id == Some(f)).map(|p| p.id).collect();
         assert_eq!(in_f, vec![b, c]);
         assert_eq!(t.playlists.iter().find(|p| p.id == a).unwrap().folder_id, None);
+    }
+
+    #[test]
+    fn smart_playlists_list_matching_tracks_and_refuse_items() {
+        use crate::library::smart::{Field, Group, Node, Op, Rule};
+        let conn = setup();
+        conn.execute("UPDATE tracks SET rating = 5 WHERE id IN (2, 4)", []).unwrap();
+        let rules = SmartRules {
+            root: Group { rules: vec![Node::Rule(Rule { field: Field::Rating, op: Op::Greater, value: "3".into(), value2: String::new() })], ..Default::default() },
+            ..Default::default()
+        };
+        let id = create_smart(&conn, "Top", &rules, None).unwrap();
+        let d = detail(&conn, id).unwrap().unwrap();
+        assert!(d.rules.is_some());
+        assert_eq!(d.tracks.iter().map(|t| t.track.id).collect::<Vec<_>>(), vec![2, 4]);
+        assert_eq!(tree(&conn).unwrap().playlists[0].track_count, 2);
+        assert_eq!(add(&conn, id, &[1], false).unwrap(), AddResult { added: 0, skipped: 1 });
+        // Live: a new rating shows up without touching the playlist.
+        conn.execute("UPDATE tracks SET rating = 4 WHERE id = 1", []).unwrap();
+        assert_eq!(detail(&conn, id).unwrap().unwrap().tracks.len(), 3);
     }
 }

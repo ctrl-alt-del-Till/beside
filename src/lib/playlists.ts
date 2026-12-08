@@ -10,6 +10,7 @@ export interface PlaylistInfo {
   trackCount: number;
   durationMs: number;
   lastUsedAt: number | null;
+  smart: boolean;
 }
 
 export interface FolderInfo {
@@ -28,6 +29,7 @@ export interface PlaylistTree {
 export interface PlaylistDetail {
   id: number;
   name: string;
+  rules: import("./smart").SmartRules | null;
   tracks: TrackRow[];
 }
 

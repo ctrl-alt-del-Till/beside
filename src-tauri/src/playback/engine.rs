@@ -7,13 +7,14 @@
 use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
 use super::decoder::TrackDecoder;
 use super::output::{Output, Shared};
+use super::tracker::PlayTracker;
 use super::{Command, PlayableTrack, PlayerEvent, PlayerState, Status};
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const POSITION_INTERVAL: Duration = Duration::from_millis(250);
 /// "Previous" restarts the current track when it has played longer than this.
@@ -116,6 +117,13 @@ pub struct Engine {
     /// Set when the queue is fully decoded: playback ends when this frame is consumed.
     end_at: Option<u64>,
     last_position: Instant,
+    tracker: PlayTracker,
+    /// `Shared::consumed` at the last tick, to measure listening time.
+    last_consumed: u64,
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 impl Engine {
@@ -147,6 +155,8 @@ impl Engine {
             segments: VecDeque::new(),
             end_at: None,
             last_position: Instant::now(),
+            tracker: PlayTracker::default(),
+            last_consumed: 0,
         }
     }
 
@@ -200,11 +210,10 @@ impl Engine {
             Command::JumpTo(_) => {}
             Command::Seek(ms) => {
                 if let Some(i) = self.current {
-                    if self.status == Status::Stopped {
-                        self.start_at(i, ms, true);
-                    } else {
-                        self.start_at(i, ms, self.status == Status::Paused);
-                    }
+                    // A seek continues the same listen (unless playback had ended).
+                    let fresh = self.status == Status::Stopped;
+                    let paused = self.status != Status::Playing;
+                    self.start_at_keep(i, ms, paused, !fresh);
                 }
             }
             Command::Volume(v) => {
@@ -247,7 +256,7 @@ impl Engine {
         let position = self.position();
         self.output = None;
         if let Some(i) = self.current {
-            self.start_at(i, position, false);
+            self.start_at_keep(i, position, false, true);
         }
     }
 
@@ -259,6 +268,11 @@ impl Engine {
 
     /// Starts playing `index` at `ms`, discarding everything buffered.
     fn start_at(&mut self, index: usize, ms: u64, paused: bool) {
+        self.start_at_keep(index, ms, paused, false);
+    }
+
+    /// Like `start_at`; with `keep_listen` the play-count tracker continues (seek within a track).
+    fn start_at_keep(&mut self, index: usize, ms: u64, paused: bool, keep_listen: bool) {
         self.error = None;
         if !self.ensure_output() {
             self.status = Status::Stopped;
@@ -301,6 +315,11 @@ impl Engine {
         self.source = Some(src);
         self.segments.push_back(Segment { at: self.written, index, offset_ms });
         self.current = Some(index);
+        self.last_consumed = self.written;
+        let track = &self.queue[index];
+        if !(keep_listen && self.tracker.track_id() == Some(track.id)) {
+            self.tracker.start(track.id, track.duration_ms, unix_now());
+        }
         self.preopen_next();
         self.set_paused(paused);
         self.fill();
@@ -412,11 +431,24 @@ impl Engine {
 
     fn tick(&mut self) {
         let consumed = self.shared.consumed.load(Ordering::SeqCst);
+        let rate = self.output.as_ref().map(|o| o.sample_rate).unwrap_or(44_100).max(1) as u64;
+        let delta = consumed.saturating_sub(self.last_consumed);
+        self.last_consumed = consumed;
+
         if let Some(seg) = advance_segments(&mut self.segments, consumed)
             && self.current != Some(seg.index)
         {
+            // Gapless switch to the next track: the frames since its start belong to it.
             self.current = Some(seg.index);
+            let track = &self.queue[seg.index];
+            self.tracker.start(track.id, track.duration_ms, unix_now());
+            let into_new = consumed.saturating_sub(seg.at);
+            if let Some(id) = self.tracker.listened(into_new * 1000 / rate) {
+                (self.emit)(PlayerEvent::Played { track_id: id, at: self.tracker.started_at });
+            }
             self.publish();
+        } else if let Some(id) = self.tracker.listened(delta * 1000 / rate) {
+            (self.emit)(PlayerEvent::Played { track_id: id, at: self.tracker.started_at });
         }
         if self.end_at.is_some_and(|end| consumed >= end) {
             self.end_at = None;

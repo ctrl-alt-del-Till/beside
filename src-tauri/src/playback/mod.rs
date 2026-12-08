@@ -5,6 +5,7 @@ pub mod convert;
 mod decoder;
 mod engine;
 mod output;
+pub mod tracker;
 
 use convert::{ReplayGain, ReplayGainMode};
 use serde::Serialize;
@@ -13,6 +14,7 @@ use std::sync::{Arc, Mutex};
 
 pub const EVENT_STATE: &str = "player://state";
 pub const EVENT_POSITION: &str = "player://position";
+pub const EVENT_PLAYED: &str = "player://played";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +73,8 @@ pub enum Command {
 pub enum PlayerEvent {
     State(Box<PlayerState>),
     Position(u64),
+    /// A track counts as played (see `tracker`); `at` is the unix time it started.
+    Played { track_id: i64, at: i64 },
 }
 
 pub struct Player {

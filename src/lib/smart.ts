@@ -1,0 +1,158 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { SearchFilters } from "./search";
+
+export type Field =
+  | "search" | "title" | "artist" | "album" | "genre" | "comment" | "key" | "format"
+  | "year" | "bpm" | "rating" | "playCount" | "duration" | "lastPlayed" | "addedAt";
+export type Op =
+  | "is" | "isNot" | "contains" | "notContains" | "startsWith"
+  | "greater" | "less" | "between" | "inLastDays" | "notInLastDays" | "never";
+
+export interface Rule {
+  type: "rule";
+  field: Field;
+  op: Op;
+  value: string;
+  value2: string;
+}
+export interface Group {
+  type: "group";
+  match: "all" | "any";
+  rules: Node[];
+}
+export type Node = Rule | Group;
+
+export type LimitUnit = "songs" | "minutes" | "hours";
+export type Sort =
+  | "artist" | "title" | "album" | "random" | "addedDesc" | "playsDesc"
+  | "ratingDesc" | "lastPlayedDesc" | "yearDesc" | "bpmAsc";
+
+export interface SmartRules {
+  root: Group;
+  limit: { value: number; unit: LimitUnit } | null;
+  sort: Sort;
+  seed: number;
+}
+
+export interface Preview {
+  count: number;
+  durationMs: number;
+}
+
+export const smartPreview = (rules: SmartRules) => invoke<Preview>("smart_preview", { rules });
+export const smartCreate = (name: string, rules: SmartRules, folderId: number | null = null) =>
+  invoke<number>("smart_create", { name, rules, folderId });
+export const smartUpdate = (id: number, name: string, rules: SmartRules) => invoke("smart_update", { id, name, rules });
+
+type Kind = "search" | "text" | "number" | "rating" | "date";
+
+export const FIELDS: { id: Field; label: string; kind: Kind }[] = [
+  { id: "search", label: "Beliebiges Feld", kind: "search" },
+  { id: "title", label: "Titel", kind: "text" },
+  { id: "artist", label: "Künstler", kind: "text" },
+  { id: "album", label: "Album", kind: "text" },
+  { id: "genre", label: "Genre", kind: "text" },
+  { id: "comment", label: "Kommentar", kind: "text" },
+  { id: "year", label: "Jahr", kind: "number" },
+  { id: "bpm", label: "BPM", kind: "number" },
+  { id: "key", label: "Tonart", kind: "text" },
+  { id: "rating", label: "Bewertung", kind: "rating" },
+  { id: "playCount", label: "Wiedergaben", kind: "number" },
+  { id: "lastPlayed", label: "Zuletzt gespielt", kind: "date" },
+  { id: "addedAt", label: "Hinzugefügt", kind: "date" },
+  { id: "format", label: "Format", kind: "text" },
+  { id: "duration", label: "Dauer (Minuten)", kind: "number" },
+];
+
+export const OP_LABELS: Record<Op, string> = {
+  is: "ist",
+  isNot: "ist nicht",
+  contains: "enthält",
+  notContains: "enthält nicht",
+  startsWith: "beginnt mit",
+  greater: "größer als",
+  less: "kleiner als",
+  between: "zwischen",
+  inLastDays: "in den letzten",
+  notInLastDays: "nicht in den letzten",
+  never: "nie",
+};
+
+export function opsFor(field: Field): Op[] {
+  const kind = FIELDS.find((f) => f.id === field)!.kind;
+  switch (kind) {
+    case "search":
+      return ["contains", "notContains"];
+    case "text":
+      return ["contains", "notContains", "is", "isNot", "startsWith"];
+    case "rating":
+      return ["is", "isNot", "greater", "less", "between"];
+    case "number":
+      return field === "playCount" ? ["is", "isNot", "greater", "less", "between", "never"] : ["is", "isNot", "greater", "less", "between"];
+    case "date":
+      return field === "lastPlayed" ? ["inLastDays", "notInLastDays", "never"] : ["inLastDays", "notInLastDays"];
+  }
+}
+
+export const fieldKind = (field: Field): Kind => FIELDS.find((f) => f.id === field)!.kind;
+
+export const SORTS: { id: Sort; label: string }[] = [
+  { id: "artist", label: "Künstler" },
+  { id: "title", label: "Titel" },
+  { id: "album", label: "Album" },
+  { id: "random", label: "Zufällig" },
+  { id: "addedDesc", label: "Zuletzt hinzugefügt" },
+  { id: "playsDesc", label: "Meistgespielt" },
+  { id: "ratingDesc", label: "Beste Bewertung" },
+  { id: "lastPlayedDesc", label: "Zuletzt gespielt" },
+  { id: "yearDesc", label: "Neueste zuerst (Jahr)" },
+  { id: "bpmAsc", label: "BPM aufsteigend" },
+];
+
+export const rule = (field: Field, op: Op, value = "", value2 = ""): Rule => ({ type: "rule", field, op, value, value2 });
+export const group = (match: "all" | "any", rules: Node[]): Group => ({ type: "group", match, rules });
+export const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+export function emptyRules(): SmartRules {
+  return { root: group("all", [rule("rating", "greater", "3")]), limit: null, sort: "artist", seed: newSeed() };
+}
+
+export const TEMPLATES: { name: string; rules: () => SmartRules }[] = [
+  { name: "4+ Sterne", rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: null, sort: "ratingDesc", seed: newSeed() }) },
+  { name: "Nie gespielt", rules: () => ({ root: group("all", [rule("lastPlayed", "never")]), limit: null, sort: "addedDesc", seed: newSeed() }) },
+  { name: "Kommentar enthält …", rules: () => ({ root: group("all", [rule("comment", "contains", "")]), limit: null, sort: "artist", seed: newSeed() }) },
+  {
+    name: "BPM 120–128 + House + nie gespielt",
+    rules: () => ({
+      root: group("all", [rule("bpm", "between", "120", "128"), rule("genre", "is", "House"), rule("lastPlayed", "never")]),
+      limit: null,
+      sort: "bpmAsc",
+      seed: newSeed(),
+    }),
+  },
+  { name: "Zuletzt hinzugefügt", rules: () => ({ root: group("all", [rule("addedAt", "inLastDays", "30")]), limit: { value: 100, unit: "songs" }, sort: "addedDesc", seed: newSeed() }) },
+  { name: "Meistgespielt", rules: () => ({ root: group("all", [rule("playCount", "greater", "0")]), limit: { value: 50, unit: "songs" }, sort: "playsDesc", seed: newSeed() }) },
+  { name: "Zufällige 2 Stunden aus 4+ Sternen", rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: { value: 2, unit: "hours" }, sort: "random", seed: newSeed() }) },
+];
+
+/** The current search (text + chips) as rules, for "Als Smart-Playlist speichern". */
+export function rulesFromSearch(query: string, f: SearchFilters): SmartRules {
+  const rules: Node[] = [];
+  if (query.trim()) rules.push(rule("search", "contains", query.trim()));
+  const anyOf = (field: Field, values: string[]) => {
+    if (values.length === 1) rules.push(rule(field, "is", values[0]));
+    else if (values.length > 1) rules.push(group("any", values.map((v) => rule(field, "is", v))));
+  };
+  anyOf("genre", f.genres);
+  anyOf("format", f.formats);
+  if (f.minRating !== null) rules.push(rule("rating", "greater", String(f.minRating - 1)));
+  if (f.bpmMin !== null || f.bpmMax !== null) rules.push(rule("bpm", "between", String(f.bpmMin ?? 0), String(f.bpmMax ?? 999)));
+  return { root: group("all", rules), limit: null, sort: "artist", seed: newSeed() };
+}
+
+export function nameFromSearch(query: string, f: SearchFilters): string {
+  const parts = [query.trim(), ...f.genres, ...f.formats];
+  if (f.minRating) parts.push(`${f.minRating}+ Sterne`);
+  if (f.bpmMin !== null || f.bpmMax !== null) parts.push(`${f.bpmMin ?? ""}–${f.bpmMax ?? ""} BPM`);
+  return parts.filter(Boolean).join(" · ") || "Smart-Playlist";
+}

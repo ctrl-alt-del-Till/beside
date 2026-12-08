@@ -10,6 +10,10 @@ export interface AppActions {
   /** Adds directly to a known playlist (asks about duplicates first). */
   addToPlaylistDirect: (playlistId: number, trackIds: number[]) => void;
   toast: (message: string) => void;
+  /** Opens the smart playlist editor: for a new one (optionally prefilled) or to edit `id`. */
+  editSmart: (init?: { id?: number; name?: string; rules?: import("./smart").SmartRules }) => void;
+  /** Ratings, comments or play counts changed: smart playlists may need to update. */
+  dataChanged: () => void;
 }
 
 export const AppContext = createContext<AppActions | null>(null);

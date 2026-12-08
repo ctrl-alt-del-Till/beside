@@ -6,6 +6,10 @@ import { EmptyView } from "./components/EmptyView";
 import { ArtistsView, ArtistView, FoldersView, GenresView, GenreView, TracksView } from "./components/LibraryViews";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlaylistView } from "./components/PlaylistView";
+import { SmartEditor } from "./components/SmartEditor";
+import { emptyRules, smartCreate, smartUpdate, type SmartRules } from "./lib/smart";
+import { getPlaylist } from "./lib/playlists";
+import { listen } from "@tauri-apps/api/event";
 import { AppContext, type AppActions } from "./lib/app";
 import { usePlaylistFlows } from "./lib/usePlaylistFlows";
 import { ScanIndicator } from "./components/ScanIndicator";
@@ -79,6 +83,25 @@ export default function App() {
   const player = usePlayer();
   const status = library.status;
   const playlists = usePlaylistFlows();
+  const [smartEdit, setSmartEdit] = useState<{ id?: number; name: string; rules: SmartRules } | null>(null);
+  const [dataRevision, setDataRevision] = useState(0);
+  const dataChanged = () => setDataRevision((n) => n + 1);
+
+  // Play counts change when a track counts as played.
+  useEffect(() => {
+    const un = listen("player://played", () => setDataRevision((n) => n + 1));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  // Smart playlist counts in the sidebar follow ratings and play counts.
+  const refreshPlaylists = playlists.refresh;
+  useEffect(() => {
+    if (dataRevision === 0) return;
+    const t = window.setTimeout(refreshPlaylists, 800);
+    return () => clearTimeout(t);
+  }, [dataRevision, refreshPlaylists]);
 
   const navigate = (next: Route) => {
     const search = searching ? { query, filters } : undefined;
@@ -151,6 +174,30 @@ export default function App() {
     addToPlaylist: playlists.openPicker,
     addToPlaylistDirect: playlists.addDirect,
     toast: playlists.toast,
+    editSmart: async (init) => {
+      if (init?.id !== undefined && !init.rules) {
+        const p = await getPlaylist(init.id);
+        if (p?.rules) setSmartEdit({ id: p.id, name: p.name, rules: p.rules });
+        return;
+      }
+      setSmartEdit({ id: init?.id, name: init?.name ?? "Neue Smart-Playlist", rules: init?.rules ?? emptyRules() });
+    },
+    dataChanged,
+  };
+
+  const saveSmart = async (name: string, rules: SmartRules) => {
+    const edit = smartEdit;
+    setSmartEdit(null);
+    if (!edit) return;
+    if (edit.id !== undefined) {
+      await smartUpdate(edit.id, name, rules);
+      await playlists.refresh();
+      playlists.toast("Smart-Playlist gespeichert.");
+    } else {
+      const id = await smartCreate(name, rules);
+      await playlists.refresh();
+      navigate({ view: "playlist", id });
+    }
   };
 
   let page;
@@ -208,6 +255,7 @@ export default function App() {
             playingTrackId={playingTrackId}
             revision={library.revision}
             playlistsRevision={playlists.revision}
+            dataRevision={dataRevision}
             onChanged={playlists.refresh}
           />
         );
@@ -254,6 +302,15 @@ export default function App() {
       <PlayerBar player={player} />
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
       {playlists.ui}
+      {smartEdit && (
+        <SmartEditor
+          title={smartEdit.id !== undefined ? "Smart-Playlist bearbeiten" : "Neue Smart-Playlist"}
+          initialName={smartEdit.name}
+          initialRules={smartEdit.rules}
+          onSave={saveSmart}
+          onCancel={() => setSmartEdit(null)}
+        />
+      )}
     </div>
     </AppContext.Provider>
   );

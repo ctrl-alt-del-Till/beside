@@ -1,6 +1,8 @@
 import { ListPlus, Mic2, Play, SearchX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useApp } from "../lib/app";
 import { coverUrl } from "../lib/library";
+import { nameFromSearch, rulesFromSearch } from "../lib/smart";
 import { playTracks } from "../lib/player";
 import { hasFilters, searchLibrary, type SearchFilters, type SearchResults } from "../lib/search";
 import type { TrackRow } from "../lib/views";
@@ -22,6 +24,7 @@ interface Props {
 const DEBOUNCE_MS = 60;
 
 export function SearchView({ query, filters, onFilters, revision, playingTrackId, playingAlbumId, onOpenAlbum, onOpenArtist }: Props) {
+  const app = useApp();
   const [results, setResults] = useState<SearchResults | null>(null);
   const [tracks, setTracks] = useState<TrackRow[]>([]);
   const request = useRef(0);
@@ -46,7 +49,12 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
     <section className="view search-view">
       <div className="search-toolbar">
         <FilterChips filters={filters} onChange={onFilters} revision={revision} />
-        <button className="btn" disabled title="Kommt mit den Smart-Playlists (Meilenstein 7)">
+        <button
+          className="btn"
+          disabled={!active}
+          onClick={() => app.editSmart({ name: nameFromSearch(query, filters), rules: rulesFromSearch(query, filters) })}
+          title="Suche und Filter als Smart-Playlist speichern, die sich selbst aktualisiert"
+        >
           <ListPlus size={16} /> Als Smart-Playlist speichern
         </button>
       </div>

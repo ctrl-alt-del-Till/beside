@@ -1,4 +1,4 @@
-import { ListMusic, Play, Shuffle } from "lucide-react";
+import { ListMusic, Pencil, Play, Shuffle, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../lib/app";
 import { playTracks } from "../lib/player";
@@ -12,6 +12,8 @@ interface Props {
   revision: number;
   /** Changes when playlists changed elsewhere (e.g. tracks added from another view). */
   playlistsRevision: number;
+  /** Changes when ratings, comments or play counts changed (smart playlists follow). */
+  dataRevision: number;
   onChanged: () => void;
 }
 
@@ -24,7 +26,7 @@ function shuffled<T>(items: T[]): T[] {
   return out;
 }
 
-export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRevision, onChanged }: Props) {
+export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRevision, dataRevision, onChanged }: Props) {
   const app = useApp();
   const [playlist, setPlaylist] = useState<PlaylistDetail | null>(null);
   const [tracks, setTracks] = useState<TrackRow[]>([]);
@@ -39,6 +41,13 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
     }, console.error);
   }, [playlistId]);
   useEffect(load, [load, revision, playlistsRevision]);
+  // Smart playlists are live: re-run the rules when ratings or play counts change.
+  const isSmart = !!playlist?.rules;
+  useEffect(() => {
+    if (!isSmart) return;
+    const t = window.setTimeout(load, 400);
+    return () => clearTimeout(t);
+  }, [dataRevision, isSmart, load]);
 
   const remove = useCallback(
     async (rows: TrackRow[]) => {
@@ -76,11 +85,11 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
   return (
     <section className="view">
       <header className="playlist-header">
-        <div className="playlist-icon">
-          <ListMusic size={56} strokeWidth={1.25} />
+        <div className={`playlist-icon${playlist.rules ? " smart" : ""}`}>
+          {playlist.rules ? <Sparkles size={56} strokeWidth={1.25} /> : <ListMusic size={56} strokeWidth={1.25} />}
         </div>
         <div className="album-header-text">
-          <div className="eyebrow">Playlist</div>
+          <div className="eyebrow">{playlist.rules ? "Smart-Playlist · aktualisiert sich selbst" : "Playlist"}</div>
           {editingName ? (
             <input
               className="playlist-name-input"
@@ -116,13 +125,28 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
             <button className="btn large" disabled={!tracks.length} onClick={() => playTracks(shuffled(ids), 0)}>
               <Shuffle size={16} /> Zufall
             </button>
+            {playlist.rules && (
+              <button className="btn large" onClick={() => app.editSmart({ id: playlist.id, name: playlist.name, rules: playlist.rules! })}>
+                <Pencil size={16} /> Regeln bearbeiten
+              </button>
+            )}
           </div>
         </div>
       </header>
       {tracks.length === 0 ? (
         <p className="muted">
-          Noch leer. Füge Titel per Rechtsklick „Zu Playlist hinzufügen“, mit Strg+P oder über „+ Playlist“ im Album hinzu.
+          {playlist.rules
+            ? "Gerade passt kein Titel zu den Regeln."
+            : "Noch leer. Füge Titel per Rechtsklick „Zu Playlist hinzufügen“, mit Strg+P oder über „+ Playlist“ im Album hinzu."}
         </p>
+      ) : playlist.rules ? (
+        <TrackList
+          tracks={tracks}
+          setTracks={setTracks}
+          storageKey="smart"
+          playingTrackId={playingTrackId}
+          defaultHidden={["year", "bpm", "key", "comment"]}
+        />
       ) : (
         <TrackList
           tracks={tracks}
