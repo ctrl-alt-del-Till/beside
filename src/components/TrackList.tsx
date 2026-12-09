@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { PanelRightOpen } from "lucide-react";
@@ -75,7 +76,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: t.menu.addToPlaylistKey, onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
     { label: t.menu.editTagsKey, onClick: (rows) => app.editTags(rows) },
     { label: t.menu.findLyrics, onClick: (rows) => app.findLyrics(rows) },
-    { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch(console.error) },
+    { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) },
     ...(extraActions ?? []),
   ];
 

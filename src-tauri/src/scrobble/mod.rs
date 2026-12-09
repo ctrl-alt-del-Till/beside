@@ -205,7 +205,7 @@ impl Scrobbler {
             .expect("scrobble state")
             .lfm_creds
             .clone()
-            .ok_or_else(|| "Last.fm ist nicht eingerichtet (lastfm.json fehlt).".into())
+            .ok_or_else(|| crate::errors::err0("lastfm.not_configured"))
     }
 
     fn with_db<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
@@ -241,14 +241,14 @@ fn worker(conn: Connection, rx: Receiver<Msg>, shared: Arc<Mutex<Shared>>) {
                     if let Err(e) = &result {
                         eprintln!("last.fm now playing failed: {e}");
                     }
-                    shared.lock().expect("scrobble state").lfm_error = result.err().map(|e| format!("„Läuft gerade“: {e}"));
+                    shared.lock().expect("scrobble state").lfm_error = result.err().map(|e| crate::errors::err("scrobble.now_playing", e));
                 }
                 if let Some(a) = &lb {
                     let result = ListenBrainz { token: a.token.clone(), http: UreqHttp::new() }.playing_now(&t);
                     if let Err(e) = &result {
                         eprintln!("listenbrainz playing now failed: {e:?}");
                     }
-                    shared.lock().expect("scrobble state").lb_error = result.err().map(|e| format!("„Läuft gerade“: {}", e.message()));
+                    shared.lock().expect("scrobble state").lb_error = result.err().map(|e| crate::errors::err("scrobble.now_playing", e.message()));
                 }
                 continue;
             }
@@ -341,7 +341,7 @@ pub fn listenbrainz_status(sc: State<'_, Scrobbler>) -> ListenBrainzStatus {
 pub async fn listenbrainz_connect(token: String, sc: State<'_, Scrobbler>) -> Result<ListenBrainzStatus, String> {
     let token = token.trim().to_string();
     if token.is_empty() {
-        return Err("Bitte den Token einfügen.".into());
+        return Err(crate::errors::err0("listenbrainz.token_missing"));
     }
     let t = token.clone();
     let user = tauri::async_runtime::spawn_blocking(move || ListenBrainz { token: t, http: UreqHttp::new() }.validate())
@@ -377,7 +377,7 @@ pub fn listenbrainz_set_scrobbling(scrobbling: bool, sc: State<'_, Scrobbler>) -
 pub fn open_external(url: String, app: AppHandle) -> Result<(), String> {
     const ALLOWED: [&str; 3] = ["https://listenbrainz.org/", "https://www.last.fm/", "https://musicbrainz.org/"];
     if !ALLOWED.iter().any(|p| url.starts_with(p)) {
-        return Err("Diese Adresse wird nicht geöffnet.".into());
+        return Err(crate::errors::err0("scrobble.url_refused"));
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
@@ -461,7 +461,7 @@ pub fn lastfm_set_options(scrobbling: bool, love_sync: bool, sc: State<'_, Scrob
 /// Opens the folder that holds `lastfm.json`.
 #[tauri::command]
 pub fn lastfm_open_config_folder(app: AppHandle, sc: State<'_, Scrobbler>) -> Result<(), String> {
-    let dir = sc.lfm_config_path.parent().ok_or("kein Ordner")?;
+    let dir = sc.lfm_config_path.parent().ok_or("no parent folder")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }

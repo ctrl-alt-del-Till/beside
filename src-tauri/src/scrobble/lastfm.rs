@@ -52,7 +52,7 @@ impl std::fmt::Display for ApiError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ApiError::Network(e) => write!(f, "Keine Verbindung zu Last.fm ({e})"),
-            ApiError::Api { code, message } => write!(f, "Last.fm-Fehler {code}: {message}"),
+            ApiError::Api { code, message } => f.write_str(&crate::errors::err2("lastfm.api", code, message)),
         }
     }
 }
@@ -133,7 +133,7 @@ impl<T: Transport> Api<T> {
         params.push(("api_sig".into(), sig));
         params.push(("format".into(), "json".into()));
         let body = self.transport.post(&params)?;
-        let json: Value = serde_json::from_str(&body).map_err(|e| ApiError::Network(format!("unerwartete Antwort: {e}")))?;
+        let json: Value = serde_json::from_str(&body).map_err(|e| ApiError::Network(format!("unexpected response: {e}")))?;
         if let Some(code) = json.get("error").and_then(Value::as_i64) {
             let message = json.get("message").and_then(Value::as_str).unwrap_or("").to_string();
             return Err(ApiError::Api { code, message });
@@ -143,7 +143,7 @@ impl<T: Transport> Api<T> {
 
     pub fn get_token(&self) -> Result<String, ApiError> {
         let json = self.call("auth.getToken", Vec::new(), None)?;
-        json.get("token").and_then(Value::as_str).map(str::to_string).ok_or_else(|| ApiError::Network("kein Token".into()))
+        json.get("token").and_then(Value::as_str).map(str::to_string).ok_or_else(|| ApiError::Network("no token in response".into()))
     }
 
     pub fn get_session(&self, token: &str) -> Result<Session, ApiError> {
@@ -151,7 +151,7 @@ impl<T: Transport> Api<T> {
         let s = &json["session"];
         match (s["name"].as_str(), s["key"].as_str()) {
             (Some(name), Some(key)) => Ok(Session { name: name.into(), key: key.into() }),
-            _ => Err(ApiError::Network("keine Sitzung in der Antwort".into())),
+            _ => Err(ApiError::Network("no session in response".into())),
         }
     }
 

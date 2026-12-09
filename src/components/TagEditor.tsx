@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ImageMinus, ImagePlus, Tags } from "lucide-react";
@@ -76,7 +77,7 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
       setRemoveCover(false);
       setError(null);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     }
   };
 
@@ -92,7 +93,7 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
     try {
       onDone(await editTags(tracks.map((t) => t.id), changes, coverPath, removeCover));
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
       setSaving(false);
     }
   };

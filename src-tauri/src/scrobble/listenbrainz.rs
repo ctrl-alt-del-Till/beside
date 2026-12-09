@@ -111,7 +111,7 @@ impl<H: Http> ListenBrainz<H> {
         let v: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
         match (v["valid"].as_bool(), v["user_name"].as_str()) {
             (Some(true), Some(name)) => Ok(name.to_string()),
-            _ => Err("Dieser Token ist ungültig. Kopiere ihn neu von listenbrainz.org/settings.".into()),
+            _ => Err(crate::errors::err0("listenbrainz.invalid_token")),
         }
     }
 

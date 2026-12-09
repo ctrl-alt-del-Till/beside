@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { Disc3, Play } from "lucide-react";
 import { useState } from "react";
@@ -74,7 +75,7 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findLyrics(d.tracks); }}>
             {t.menu.findLyricsMany}
           </button>
-          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d?.tracks.length) revealTracks(d.tracks.map((t) => t.id)).catch(console.error); }}>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d?.tracks.length) revealTracks(d.tracks.map((tr) => tr.id)).catch((e) => app.toast(errorText(e))); }}>
             {t.menu.reveal}
           </button>
           <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); app.openArtist(a.artist); }}>

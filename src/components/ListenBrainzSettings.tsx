@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { ExternalLink, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -20,7 +21,7 @@ export function ListenBrainzSettings() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    listenbrainzStatus().then(setStatus, (e) => setError(String(e)));
+    listenbrainzStatus().then(setStatus, (e) => setError(errorText(e)));
     const t = window.setInterval(() => listenbrainzStatus().then(setStatus, () => {}), 5000);
     return () => clearInterval(t);
   }, []);
@@ -39,7 +40,7 @@ export function ListenBrainzSettings() {
             setStatus(await listenbrainzConnect(token));
             setToken("");
           } catch (err) {
-            setError(String(err));
+            setError(errorText(err));
           } finally {
             setBusy(false);
           }
@@ -66,7 +67,7 @@ export function ListenBrainzSettings() {
             <LogIn size={16} /> {busy ? t.scrobble.checking : t.scrobble.connect}
           </button>
         </div>
-        {(error || status.lastError) && <p className="error">{error ?? status.lastError}</p>}
+        {(error || status.lastError) && <p className="error">{error ?? errorText(status.lastError)}</p>}
       </form>
     );
   }
@@ -98,7 +99,7 @@ export function ListenBrainzSettings() {
         </span>
         <input type="checkbox" checked={status.scrobbling} onChange={async (e) => setStatus(await listenbrainzSetScrobbling(e.target.checked))} />
       </label>
-      {status.lastError && <p className="error">{status.lastError}</p>}
+      {status.lastError && <p className="error">{errorText(status.lastError)}</p>}
     </div>
   );
 }

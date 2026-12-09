@@ -47,13 +47,13 @@ fn with_tag(path: &Path, edit: impl FnOnce(&mut Tag) -> Result<(), String>) -> R
         let tag_type = file.primary_tag_type();
         file.insert_tag(Tag::new(tag_type));
     }
-    let tag = file.primary_tag_mut().ok_or("Datei hat keinen beschreibbaren Tag")?;
+    let tag = file.primary_tag_mut().ok_or_else(|| crate::errors::err0("tags.no_writable_tag"))?;
     edit(tag)?;
     file.save_to_path(path, WriteOptions::default()).map_err(|e| e.to_string())
 }
 
 fn number(field: &str, value: &str) -> Result<u32, String> {
-    value.trim().parse::<u32>().map_err(|_| format!("{field}: „{value}“ ist keine Zahl"))
+    value.trim().parse::<u32>().map_err(|_| crate::errors::err2("tags.not_a_number", field, value))
 }
 
 pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<(), String> {
@@ -80,19 +80,19 @@ pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<()
                 tag.remove_key(ItemKey::Year);
             }
             Some(v) => {
-                let year = number("Jahr", v)?;
+                let year = number("year", v)?;
                 tag.set_date(Timestamp { year: year as u16, ..Timestamp::default() });
             }
         }
         match c.track_no.as_deref().map(str::trim) {
             None => {}
             Some("") => tag.remove_track(),
-            Some(v) => tag.set_track(number("Tracknummer", v)?),
+            Some(v) => tag.set_track(number("track", v)?),
         }
         match c.disc_no.as_deref().map(str::trim) {
             None => {}
             Some("") => tag.remove_disk(),
-            Some(v) => tag.set_disk(number("Disc", v)?),
+            Some(v) => tag.set_disk(number("disc", v)?),
         }
         match c.bpm.as_deref().map(str::trim) {
             None => {}
@@ -101,7 +101,7 @@ pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<()
                 tag.remove_key(ItemKey::Bpm);
             }
             Some(v) => {
-                let bpm: f64 = v.replace(',', ".").parse().map_err(|_| format!("BPM: „{v}“ ist keine Zahl"))?;
+                let bpm: f64 = v.replace(',', ".").parse().map_err(|_| crate::errors::err2("tags.not_a_number", "bpm", v))?;
                 let text = (bpm.round() as u32).to_string();
                 tag.remove_key(ItemKey::Bpm);
                 tag.remove_key(ItemKey::IntegerBpm);
@@ -201,7 +201,7 @@ pub fn write_lyrics(path: &Path, lyrics: Option<&str>) -> Result<(), String> {
         if let Some(text) = lyrics.map(str::trim).filter(|t| !t.is_empty()) {
             // ID3v2 only knows UnsyncLyrics (USLT), the other formats use Lyrics.
             if !tag.insert_text(ItemKey::Lyrics, text.to_string()) && !tag.insert_text(ItemKey::UnsyncLyrics, text.to_string()) {
-                return Err("Dieses Dateiformat kann keine Songtexte speichern".into());
+                return Err(crate::errors::err0("tags.lyrics_unsupported"));
             }
         }
         Ok(())
@@ -285,7 +285,7 @@ mod tests {
         write_wav(&path);
         let before = std::fs::read(&path).unwrap();
         let err = write_tags(&path, &TagChanges { title: set("X"), year: set("neunzehn"), ..Default::default() }, &CoverChange::Keep);
-        assert!(err.unwrap_err().contains("Jahr"));
+        assert!(err.unwrap_err().starts_with("err:tags.not_a_number:year"));
         assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 

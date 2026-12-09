@@ -154,7 +154,7 @@ impl Http for UreqHttp {
         for (k, v) in query {
             req = req.query(*k, v);
         }
-        let mut r = req.call().map_err(|e| format!("LRCLIB nicht erreichbar: {e}"))?;
+        let mut r = req.call().map_err(|e| crate::errors::err("lyrics.unreachable", e))?;
         let status = r.status().as_u16();
         Ok((status, r.body_mut().read_to_string().map_err(|e| e.to_string())?))
     }
@@ -215,11 +215,11 @@ pub fn lookup(http: &dyn Http, q: &Query) -> Result<Option<Found>, String> {
             return Ok(Some(found_from(&v)));
         }
         404 => {}
-        s => return Err(format!("LRCLIB antwortet mit Status {s}")),
+        s => return Err(crate::errors::err("lyrics.http_status", s)),
     }
     let (status, body) = http.get("/search", &[("artist_name", q.artist.to_string()), ("track_name", q.title.to_string())])?;
     if status != 200 {
-        return Err(format!("LRCLIB antwortet mit Status {status}"));
+        return Err(crate::errors::err("lyrics.http_status", status));
     }
     let hits: Vec<Value> = serde_json::from_str(&body).map_err(|e| e.to_string())?;
     Ok(best_hit(&hits, q.duration_s).map(found_from))
@@ -325,7 +325,7 @@ pub struct SaveItem {
 pub fn save_one(path: &Path, item: &SaveItem, write_lrc: bool) -> Result<(), String> {
     super::tag_writer::write_lyrics(path, Some(&item.plain))?;
     if write_lrc && let Some(s) = item.synced.as_deref().filter(|s| looks_like_lrc(s)) {
-        std::fs::write(lrc_path(path), s).map_err(|e| format!(".lrc-Datei: {e}"))?;
+        std::fs::write(lrc_path(path), s).map_err(|e| crate::errors::err("lyrics.lrc_write", e))?;
     }
     Ok(())
 }

@@ -34,7 +34,7 @@ pub async fn edit_tags(
 ) -> Result<EditResult, String> {
     let paths = paths_for(&lib, &track_ids)?;
     let cover = match (cover_path, remove_cover) {
-        (Some(p), _) => CoverChange::Set(std::fs::read(&p).map_err(|e| format!("Cover-Datei: {e}"))?),
+        (Some(p), _) => CoverChange::Set(std::fs::read(&p).map_err(|e| crate::errors::err("tags.cover_read", e))?),
         (None, true) => CoverChange::Remove,
         (None, false) => CoverChange::Keep,
     };
@@ -80,14 +80,14 @@ pub fn reveal_tracks(track_ids: Vec<i64>, lib: State<'_, Library>) -> Result<(),
     } else {
         tauri_plugin_opener::reveal_items_in_dir(same_dir)
     };
-    result.map_err(|e| format!("Speicherort kann nicht geöffnet werden: {e}"))
+    result.map_err(|e| crate::errors::err("files.reveal", e))
 }
 
 /// Small JPEG of an image file, for the cover preview in the tag editor.
 #[tauri::command]
 pub async fn image_preview(path: String) -> Result<Response, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let img = image::open(&path).map_err(|e| format!("Bild kann nicht gelesen werden: {e}"))?;
+        let img = image::open(&path).map_err(|e| crate::errors::err("tags.image_read", e))?;
         let thumb = img.thumbnail(400, 400).to_rgb8();
         let mut out = std::io::Cursor::new(Vec::new());
         thumb.write_to(&mut out, image::ImageFormat::Jpeg).map_err(|e| e.to_string())?;
@@ -103,7 +103,7 @@ const UI_SETTINGS: [&str; 2] = [SETTING_WRITE_BACK, super::lyrics::SETTING_WRITE
 #[tauri::command]
 pub fn app_setting_get(key: String, lib: State<'_, Library>) -> Result<Option<String>, String> {
     if !UI_SETTINGS.contains(&key.as_str()) {
-        return Err(format!("unbekannte Einstellung {key}"));
+        return Err(crate::errors::err("settings.unknown", key));
     }
     Ok(lib.setting(&key))
 }
@@ -111,7 +111,7 @@ pub fn app_setting_get(key: String, lib: State<'_, Library>) -> Result<Option<St
 #[tauri::command]
 pub fn app_setting_set(key: String, value: String, lib: State<'_, Library>) -> Result<(), String> {
     if !UI_SETTINGS.contains(&key.as_str()) {
-        return Err(format!("unbekannte Einstellung {key}"));
+        return Err(crate::errors::err("settings.unknown", key));
     }
     lib.set_setting(&key, &value)
 }

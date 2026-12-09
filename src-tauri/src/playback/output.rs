@@ -42,7 +42,7 @@ impl Output {
     /// Opens the default output device with its default format.
     pub fn open(shared: Arc<Shared>) -> Result<Self, String> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("Kein Audioausgabegerät gefunden")?;
+        let device = host.default_output_device().ok_or_else(|| crate::errors::err0("playback.no_device"))?;
         let supported = device.default_output_config().map_err(|e| e.to_string())?;
         let format = supported.sample_format();
         let config: StreamConfig = supported.config();
@@ -56,7 +56,7 @@ impl Output {
             SampleFormat::I16 => build::<i16>(&device, config, consumer, shared.clone()),
             SampleFormat::I32 => build::<i32>(&device, config, consumer, shared.clone()),
             SampleFormat::U16 => build::<u16>(&device, config, consumer, shared.clone()),
-            other => return Err(format!("Nicht unterstütztes Ausgabeformat: {other}")),
+            other => return Err(crate::errors::err("playback.unsupported_format", other)),
         }?;
         stream.play().map_err(|e| e.to_string())?;
         Ok(Self { _stream: stream, producer, shared, sample_rate, channels })

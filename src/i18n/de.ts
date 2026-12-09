@@ -447,6 +447,32 @@ export const de = {
     somePresent: (present: number, n: number, name: string) =>
       `${present} von ${n} Titeln sind schon in „${name}“. Die doppelten überspringen oder trotzdem hinzufügen?`,
   },
+
+
+  /** Error codes from the backend ("err:<code>:<detail>"), see src/lib/errors.ts. */
+  errors: {
+    "library.folder_not_found": (path: string) => `Ordner nicht gefunden: ${path}`,
+    "library.folder_inside": (parent: string) => `Der Ordner ist bereits enthalten in ${parent}`,
+    "lyrics.unreachable": (detail: string) => `LRCLIB nicht erreichbar: ${detail}`,
+    "lyrics.http_status": (status: string) => `LRCLIB antwortet mit Status ${status}`,
+    "lyrics.lrc_write": (detail: string) => `.lrc-Datei: ${detail}`,
+    "tags.cover_read": (detail: string) => `Cover-Datei: ${detail}`,
+    "tags.image_read": (detail: string) => `Bild kann nicht gelesen werden: ${detail}`,
+    "tags.no_writable_tag": () => "Die Datei hat keinen beschreibbaren Tag",
+    "tags.not_a_number": (field: string, value: string) =>
+      `${({ year: "Jahr", track: "Tracknummer", disc: "Disc", bpm: "BPM" } as Record<string, string>)[field] ?? field}: „${value}“ ist keine Zahl`,
+    "tags.lyrics_unsupported": () => "Dieses Dateiformat kann keine Songtexte speichern",
+    "files.reveal": (detail: string) => `Speicherort kann nicht geöffnet werden: ${detail}`,
+    "settings.unknown": (key: string) => `Unbekannte Einstellung ${key}`,
+    "playback.no_device": () => "Kein Audioausgabegerät gefunden",
+    "playback.unsupported_format": (fmt: string) => `Nicht unterstütztes Ausgabeformat: ${fmt}`,
+    "scrobble.now_playing": (detail: string) => `„Läuft gerade“: ${detail}`,
+    "scrobble.url_refused": () => "Diese Adresse wird nicht geöffnet.",
+    "listenbrainz.token_missing": () => "Bitte den Token einfügen.",
+    "listenbrainz.invalid_token": () => "Dieser Token ist ungültig. Kopiere ihn neu von listenbrainz.org/settings.",
+    "lastfm.not_configured": () => "Last.fm ist nicht eingerichtet (lastfm.json fehlt).",
+    "lastfm.api": (code: string, message: string) => `Last.fm-Fehler ${code}: ${message}`,
+  },
 };
 
 export type Messages = typeof de;

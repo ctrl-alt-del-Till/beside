@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { Music, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -53,8 +54,8 @@ export function PlayerBar({ player }: Props) {
         </div>
         <div className="now-playing-text">
           {player?.error && !track ? (
-            <div className="np-title error-text" title={player.error}>
-              {player.error}
+            <div className="np-title error-text" title={errorText(player.error)}>
+              {errorText(player.error)}
             </div>
           ) : (
             <>

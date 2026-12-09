@@ -1,3 +1,4 @@
+import { errorText } from "./errors";
 import { useCallback, useEffect, useState } from "react";
 import {
   addMusicFolder,
@@ -32,7 +33,7 @@ export function useLibrary(): LibraryState {
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
-  const refresh = useCallback(() => libraryStatus().then(setStatus, (e) => setError(String(e))), []);
+  const refresh = useCallback(() => libraryStatus().then(setStatus, (e) => setError(errorText(e))), []);
 
   useEffect(() => {
     refresh();
@@ -57,7 +58,7 @@ export function useLibrary(): LibraryState {
       setError(null);
       setStatus(await action());
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     }
   }, []);
 

@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { FolderOpen, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ export function LastFmSettings() {
   const poll = useRef<number>(undefined);
 
   useEffect(() => {
-    lastfmStatus().then(setStatus, (e) => setError(String(e)));
+    lastfmStatus().then(setStatus, (e) => setError(errorText(e)));
     return () => clearInterval(poll.current);
   }, []);
 
@@ -57,11 +58,11 @@ export function LastFmSettings() {
         } catch (e) {
           clearInterval(poll.current);
           setWaiting(false);
-          setError(String(e));
+          setError(errorText(e));
         }
       }, POLL_MS);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     }
   };
 
@@ -80,7 +81,7 @@ export function LastFmSettings() {
         <code className="code-block">{status.configPath}</code>
         <pre className="code-block">{`{\n  "api_key": "…",\n  "api_secret": "…"\n}`}</pre>
         <div className="button-row">
-          <button className="btn" onClick={() => lastfmOpenConfigFolder().catch((e) => setError(String(e)))}>
+          <button className="btn" onClick={() => lastfmOpenConfigFolder().catch((e) => setError(errorText(e)))}>
             <FolderOpen size={16} /> {t.scrobble.openFolder}
           </button>
           <button className="btn primary" onClick={async () => setStatus(await lastfmReload())}>
@@ -107,7 +108,7 @@ export function LastFmSettings() {
             <LogIn size={16} /> {waiting ? t.scrobble.lfmWaitingShort : t.scrobble.lfmConnect}
           </button>
         </div>
-        {(error || status.lastError) && <p className="error">{error ?? status.lastError}</p>}
+        {(error || status.lastError) && <p className="error">{error ?? errorText(status.lastError)}</p>}
       </div>
     );
   }
@@ -148,7 +149,7 @@ export function LastFmSettings() {
         </span>
         <input type="checkbox" checked={status.loveSync} onChange={(e) => setOptions(status.scrobbling, e.target.checked)} />
       </label>
-      {status.lastError && <p className="error">{status.lastError}</p>}
+      {status.lastError && <p className="error">{errorText(status.lastError)}</p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { Mic2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -32,7 +33,7 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
         setChosen(new Set(r.filter((c) => c.status === "found").map((c) => c.trackId)));
         setPreviewId((r.find((c) => c.status === "found") ?? r[0])?.trackId ?? null);
       },
-      (e) => alive && setError(String(e)),
+      (e) => alive && setError(errorText(e)),
     );
     return () => {
       alive = false;
@@ -72,7 +73,7 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
       window.dispatchEvent(new Event(LYRICS_SAVED_EVENT));
       onDone(r);
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
       setSaving(false);
     }
   };
@@ -135,7 +136,7 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
               )}
               {preview?.status === "instrumental" && <p className="muted">{t.lyrics.instrumental}</p>}
               {preview?.status === "notFound" && <p className="muted">{t.lyrics.notFound}</p>}
-              {preview?.status === "error" && <p className="error">{preview.error}</p>}
+              {preview?.status === "error" && <p className="error">{errorText(preview.error)}</p>}
             </div>
           </div>
         )}

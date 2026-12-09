@@ -1,3 +1,4 @@
+import { errorText } from "./lib/errors";
 import { t } from "./i18n";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -317,7 +318,7 @@ export default function App() {
           onCancel={() => setTagEdit(null)}
           onDone={(r) => {
             setTagEdit(null);
-            if (r.failed.length) setTagFailures(r.failed);
+            if (r.failed.length) setTagFailures(r.failed.map(errorText));
             if (r.written) playlists.toast(t.app.tagsSaved(r.written));
           }}
         />
@@ -328,7 +329,7 @@ export default function App() {
           onCancel={() => setLyricsFor(null)}
           onDone={(r) => {
             setLyricsFor(null);
-            if (r.failed.length) setTagFailures(r.failed);
+            if (r.failed.length) setTagFailures(r.failed.map(errorText));
             if (r.written) playlists.toast(t.app.lyricsSaved(r.written));
           }}
         />

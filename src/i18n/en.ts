@@ -444,4 +444,29 @@ export const en: Messages = {
     allPresent: (n, name) => `${n === 1 ? "This track is" : `All ${n} tracks are`} already in “${name}”.`,
     somePresent: (present, n, name) => `${present} of ${n} tracks are already in “${name}”. Skip the duplicates or add them anyway?`,
   },
+
+
+  errors: {
+    "library.folder_not_found": (path) => `Folder not found: ${path}`,
+    "library.folder_inside": (parent) => `The folder is already included in ${parent}`,
+    "lyrics.unreachable": (detail) => `LRCLIB unreachable: ${detail}`,
+    "lyrics.http_status": (status) => `LRCLIB responded with status ${status}`,
+    "lyrics.lrc_write": (detail) => `.lrc file: ${detail}`,
+    "tags.cover_read": (detail) => `Cover file: ${detail}`,
+    "tags.image_read": (detail) => `Cannot read image: ${detail}`,
+    "tags.no_writable_tag": () => "The file has no writable tag",
+    "tags.not_a_number": (field, value) =>
+      `${({ year: "Year", track: "Track number", disc: "Disc", bpm: "BPM" } as Record<string, string>)[field] ?? field}: “${value}” is not a number`,
+    "tags.lyrics_unsupported": () => "This file format cannot store lyrics",
+    "files.reveal": (detail) => `Cannot open the location: ${detail}`,
+    "settings.unknown": (key) => `Unknown setting ${key}`,
+    "playback.no_device": () => "No audio output device found",
+    "playback.unsupported_format": (fmt) => `Unsupported output format: ${fmt}`,
+    "scrobble.now_playing": (detail) => `“Now playing”: ${detail}`,
+    "scrobble.url_refused": () => "This address will not be opened.",
+    "listenbrainz.token_missing": () => "Please paste the token.",
+    "listenbrainz.invalid_token": () => "This token is invalid. Copy it again from listenbrainz.org/settings.",
+    "lastfm.not_configured": () => "Last.fm is not set up (lastfm.json is missing).",
+    "lastfm.api": (code, message) => `Last.fm error ${code}: ${message}`,
+  },
 };

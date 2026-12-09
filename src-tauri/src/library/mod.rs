@@ -186,11 +186,11 @@ pub(crate) fn folders(conn: &Connection) -> rusqlite::Result<Vec<String>> {
 /// Adds a folder unless it is already covered. Folders inside the new one are replaced by it.
 fn add_folder(conn: &Connection, path: &Path) -> Result<(), String> {
     if !path.is_dir() {
-        return Err(format!("Ordner nicht gefunden: {}", path.display()));
+        return Err(crate::errors::err("library.folder_not_found", path.display()));
     }
     let existing = folders(conn).map_err(|e| e.to_string())?;
     if let Some(parent) = existing.iter().find(|f| path.starts_with(f)) {
-        return Err(format!("Ordner ist bereits enthalten in {parent}"));
+        return Err(crate::errors::err("library.folder_inside", parent));
     }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     for child in existing.iter().filter(|f| Path::new(f).starts_with(path)) {

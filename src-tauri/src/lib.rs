@@ -1,4 +1,5 @@
 mod db;
+pub mod errors;
 mod scrobble;
 mod library;
 mod media_keys;
