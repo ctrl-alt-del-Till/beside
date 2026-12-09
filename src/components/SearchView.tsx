@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { ListPlus, Mic2, Play, SearchX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
@@ -107,8 +108,8 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
                 <h2 className="section-title">Titel</h2>
                 <span className="view-count">
                   {results.trackTotal > tracks.length
-                    ? `${tracks.length.toLocaleString("de-DE")} von ${results.trackTotal.toLocaleString("de-DE")}`
-                    : results.trackTotal.toLocaleString("de-DE")}
+                    ? `${tracks.length.toLocaleString(locale)} von ${results.trackTotal.toLocaleString(locale)}`
+                    : results.trackTotal.toLocaleString(locale)}
                 </span>
                 <button className="btn primary small-btn" onClick={() => playTracks(tracks.map((t) => t.id), 0)}>
                   <Play size={14} fill="currentColor" /> Abspielen
@@ -123,7 +124,7 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
               />
             </>
           )}
-          <p className="search-timing">{results.tookMs.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ms</p>
+          <p className="search-timing">{results.tookMs.toLocaleString(locale, { maximumFractionDigits: 1 })} ms</p>
         </>
       )}
     </section>

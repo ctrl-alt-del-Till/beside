@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface TrackRow {
@@ -59,8 +60,8 @@ export const setTrackComment = (trackId: number, comment: string) =>
 const LOSSLESS = new Set(["FLAC", "ALAC", "WAV"]);
 export const isLossless = (format: string) => LOSSLESS.has(format);
 
-const nf = new Intl.NumberFormat("de-DE");
-const khz = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+const nf = new Intl.NumberFormat(locale);
+const khz = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
 /** e.g. "912 kbps · 44,1 kHz" (format shown separately as badge). */
 export function qualityText(t: Pick<TrackRow, "bitrate" | "sampleRate">): string {
@@ -78,7 +79,7 @@ export function formatLongDuration(ms: number): string {
 }
 
 export function formatRating(avg: number): string {
-  return avg.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return avg.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 export interface ArtistSummary {
@@ -122,7 +123,7 @@ export const getGenreTracks = (name: string) => invoke<TrackRow[]>("get_genre_tr
 export const getFolder = (path: string | null) => invoke<FolderListing>("get_folder", { path });
 
 export function countLabel(n: number, one: string, many: string): string {
-  return `${n.toLocaleString("de-DE")} ${n === 1 ? one : many}`;
+  return `${n.toLocaleString(locale)} ${n === 1 ? one : many}`;
 }
 
 export interface EditResult {
@@ -153,7 +154,7 @@ export const imagePreview = (path: string) => invoke<ArrayBuffer>("image_preview
 export const appSettingGet = (key: string) => invoke<string | null>("app_setting_get", { key });
 export const appSettingSet = (key: string, value: string) => invoke("app_setting_set", { key, value });
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const dateFmt = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /** "heute", "gestern", "vor 5 Tagen" or a date, from unix seconds. */
 export function formatWhen(unix: number | null): string {

@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { t } from "../i18n";
 import { formatCount, type ScanProgress } from "../lib/library";
 
 interface Props {
@@ -7,16 +8,16 @@ interface Props {
 }
 
 export function scanLabel(progress: ScanProgress | null): string {
-  if (!progress) return "Bibliothek wird geprüft …";
+  if (!progress) return t.scan.checking;
   switch (progress.phase) {
     case "discovering":
-      return `Suche Dateien … ${formatCount(progress.done)}`;
+      return t.scan.discovering(formatCount(progress.done));
     case "reading":
-      return `Lese Tags … ${formatCount(progress.done)} / ${formatCount(progress.total)}`;
+      return t.scan.reading(formatCount(progress.done), formatCount(progress.total));
     case "finishing":
-      return "Räume auf …";
+      return t.scan.finishing;
     case "covers":
-      return `Lade Cover … ${formatCount(progress.done)} / ${formatCount(progress.total)}`;
+      return t.scan.covers(formatCount(progress.done), formatCount(progress.total));
   }
 }
 

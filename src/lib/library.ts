@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -58,5 +59,5 @@ export const onScanProgress = (cb: (p: ScanProgress) => void): Promise<UnlistenF
 export const onScanFinished = (cb: (r: ScanResult) => void): Promise<UnlistenFn> =>
   listen<ScanResult>("library://scan-finished", (e) => cb(e.payload));
 
-const nf = new Intl.NumberFormat("de-DE");
+const nf = new Intl.NumberFormat(locale);
 export const formatCount = (n: number) => nf.format(n);

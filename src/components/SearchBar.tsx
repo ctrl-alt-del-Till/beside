@@ -1,4 +1,5 @@
 import { Search, Settings, X } from "lucide-react";
+import { t } from "../i18n";
 
 interface Props {
   value: string;
@@ -15,19 +16,19 @@ export function SearchBar({ value, onChange, onOpenSettings }: Props) {
         <input
           id="search-input"
           type="search"
-          placeholder="Künstler, Alben, Titel, Genres, Kommentare …  (Strg+F)"
+          placeholder={t.topbar.searchPlaceholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onChange("")}
           spellCheck={false}
         />
         {value && (
-          <button className="icon-btn search-clear" onClick={() => onChange("")} aria-label="Suche leeren">
+          <button className="icon-btn search-clear" onClick={() => onChange("")} aria-label={t.topbar.clearSearch}>
             <X size={14} />
           </button>
         )}
       </label>
-      <button className="icon-btn" aria-label="Einstellungen" title="Einstellungen" onClick={onOpenSettings}>
+      <button className="icon-btn" aria-label={t.topbar.settings} title={t.topbar.settings} onClick={onOpenSettings}>
         <Settings size={18} />
       </button>
     </header>

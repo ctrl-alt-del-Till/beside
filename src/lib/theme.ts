@@ -1,10 +1,10 @@
 /** Color schemes: only the accent color changes. The CSS lives in styles.css (:root[data-theme]). */
 export type Theme = "amber" | "pink" | "turquoise";
 
-export const THEMES: { id: Theme; label: string; color: string }[] = [
-  { id: "amber", label: "Bernstein", color: "#f5a524" },
-  { id: "pink", label: "Pink", color: "#ff2e88" },
-  { id: "turquoise", label: "Türkis", color: "#3bd6c6" },
+export const THEMES: { id: Theme; color: string }[] = [
+  { id: "amber", color: "#f5a524" },
+  { id: "pink", color: "#ff2e88" },
+  { id: "turquoise", color: "#3bd6c6" },
 ];
 
 const KEY = "ui.theme";

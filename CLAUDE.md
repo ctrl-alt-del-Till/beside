@@ -4,6 +4,8 @@ Ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar20
 
 Antworte und kommentiere auf Deutsch. Code, Bezeichner und Commit-Messages auf Englisch.
 
+Texte in der Oberfläche immer gendern, mit Doppelpunkt: „Künstler:in“, „Künstler:innen“, „Albumkünstler:in“. Wo es geht, neutrale Formen nehmen („Mitwirkende“).
+
 ## Arbeitsweise
 
 - Arbeite die Meilensteine unten der Reihe nach ab. Ein Meilenstein ist erst fertig, wenn seine Abnahmekriterien erfüllt sind und die App startet.
@@ -138,4 +140,7 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.
+- Sprachumschalter in den Einstellungen: Deutsch und Englisch, alle Texte der Oberfläche in beiden Sprachen. Entschieden: kommt als Nächstes; Rust liefert Fehlercodes, übersetzt wird nur im Frontend.
+- Infos zu Künstler:innen (Biografie, Herkunft, Mitglieder, Links). Entschieden: MusicBrainz/Wikipedia als Standard, Discogs zusätzlich (Bilder, Profil), wenn ein Token da ist.
+- Empfehlungen „Das könnte dich auch interessieren“ unter Album und Künstler:in. Entschieden: zwei Reihen, „In deiner Bibliothek“ (lokal per SQL berechnet: Genres/Stile, Jahre, BPM, gemeinsame Playlists, Hörfolge) und „Entdecken“ (ähnliche Künstler:innen über ListenBrainz, auch solche, die nicht in der Bibliothek sind).
 - Tags von Discogs holen: Felder per Checkbox wählen, Vorschlag manuell bestätigen, dann übernehmen. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz). Details vor dem Start klären.

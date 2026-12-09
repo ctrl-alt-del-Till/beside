@@ -1,3 +1,4 @@
+import { lang, LANGS, locale, setLang, t, type Lang } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -25,21 +26,21 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   }, []);
 
   const pickFolder = async () => {
-    const path = await open({ directory: true, multiple: false, title: "Musikordner wählen" });
+    const path = await open({ directory: true, multiple: false, title: t.settings.pickFolder });
     if (typeof path === "string") await library.addFolder(path);
   };
 
   return (
     <dialog ref={ref} className="dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-header">
-        <h2>Einstellungen</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Schließen">
+        <h2>{t.settings.title}</h2>
+        <button className="icon-btn" onClick={onClose} aria-label={t.common.close}>
           <X size={18} />
         </button>
       </div>
 
       <section className="settings-section">
-        <h3>Musikordner</h3>
+        <h3>{t.settings.folders}</h3>
         {status && status.folders.length > 0 ? (
           <ul className="folder-list">
             {status.folders.map((f) => (
@@ -48,8 +49,8 @@ export function SettingsDialog({ library, player, onClose }: Props) {
                 <button
                   className="icon-btn small"
                   onClick={() => library.removeFolder(f)}
-                  aria-label={`${f} entfernen`}
-                  title="Entfernen"
+                  aria-label={t.settings.removeFolder(f)}
+                  title={t.common.remove}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -57,59 +58,60 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             ))}
           </ul>
         ) : (
-          <p className="muted">Noch kein Ordner ausgewählt.</p>
+          <p className="muted">{t.settings.noFolder}</p>
         )}
         <div className="button-row">
           <button className="btn primary" onClick={pickFolder}>
-            <FolderPlus size={16} /> Ordner hinzufügen
+            <FolderPlus size={16} /> {t.settings.addFolder}
           </button>
           <button className="btn" onClick={library.rescan} disabled={!status?.folders.length}>
-            <RefreshCw size={16} /> Neu einlesen
+            <RefreshCw size={16} /> {t.settings.rescan}
           </button>
           <button
             className="btn"
             onClick={library.rescanFull}
             disabled={!status?.folders.length}
-            title="Liest auch unveränderte Dateien neu, z. B. um Bewertungen aus MusicBee zu übernehmen. Bewertungen aus der App bleiben erhalten."
+            title={t.settings.rescanFullHint}
           >
-            Alle Dateien neu lesen
+            {t.settings.rescanFull}
           </button>
         </div>
         {error && <p className="error">{error}</p>}
       </section>
 
       <section className="settings-section">
-        <h3>Wiedergabe</h3>
+        <h3>{t.settings.playback}</h3>
         <label className="setting-row">
           <span>
             ReplayGain
-            <small>Gleicht die Lautstärke über die Werte aus den Tags an.</small>
+            <small>{t.settings.replayGainHint}</small>
           </span>
           <select
             value={player?.replayGain ?? "track"}
             onChange={(e) => setReplayGain(e.target.value as ReplayGainMode)}
           >
-            <option value="off">Aus</option>
-            <option value="track">Track</option>
-            <option value="album">Album</option>
+            <option value="off">{t.common.off}</option>
+            <option value="track">{t.settings.replayGainTrack}</option>
+            <option value="album">{t.settings.replayGainAlbum}</option>
           </select>
         </label>
       </section>
 
       <section className="settings-section">
-        <h3>Darstellung</h3>
+        <h3>{t.settings.appearance}</h3>
+        <LanguageSetting />
         <ThemeSetting />
       </section>
 
       <section className="settings-section">
-        <h3>Dateien</h3>
-        <SwitchSetting settingKey="tags.write_back" label="Sterne und Kommentare aus der Trackliste auch in die Dateien schreiben">
-          Sonst liegen sie nur in der Bibliothek. Bewertungen im MusicBee-Format, das auch foobar2000 und die meisten Tagger lesen. Der Tag-Editor schreibt immer in die Dateien.
+        <h3>{t.settings.files}</h3>
+        <SwitchSetting settingKey="tags.write_back" label={t.settings.writeBack}>
+          {t.settings.writeBackHint}
           <br />
-          Gilt ab dem Einschalten: Was vorher nur in der Bibliothek geändert wurde, landet in der Datei, sobald du es noch einmal änderst.
+          {t.settings.writeBackHint2}
         </SwitchSetting>
-        <SwitchSetting settingKey="lyrics.write_lrc" label="Synchronisierte Songtexte zusätzlich als .lrc-Datei speichern">
-          Liegt dann neben dem Song (gleicher Name, Endung .lrc). Der normale Text kommt immer in den Tag der Datei.
+        <SwitchSetting settingKey="lyrics.write_lrc" label={t.settings.writeLrc}>
+          {t.settings.writeLrcHint}
         </SwitchSetting>
       </section>
 
@@ -124,24 +126,28 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       </section>
 
       <section className="settings-section">
-        <h3>Bibliothek</h3>
+        <h3>{t.settings.library}</h3>
         {status && (
           <p className="muted">
-            {formatCount(status.trackCount)} Titel · {formatCount(status.albumCount)} Alben
+            {t.settings.libraryCounts(formatCount(status.trackCount), formatCount(status.albumCount))}
             {status.scanning && ` · ${scanLabel(progress)}`}
           </p>
         )}
         {lastScan && !status?.scanning && (
           <p className="muted">
-            Letzter Scan: {formatCount(lastScan.added)} neu, {formatCount(lastScan.updated)} geändert,{" "}
-            {formatCount(lastScan.removed)} entfernt, {formatCount(lastScan.unchanged)} unverändert in{" "}
-            {(lastScan.elapsedMs / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} s
-            {lastScan.failed > 0 && `, ${formatCount(lastScan.failed)} nicht lesbar`}.
+            {t.settings.lastScan(
+              formatCount(lastScan.added),
+              formatCount(lastScan.updated),
+              formatCount(lastScan.removed),
+              formatCount(lastScan.unchanged),
+              (lastScan.elapsedMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }),
+            )}
+            {lastScan.failed > 0 && t.settings.lastScanFailed(formatCount(lastScan.failed))}.
           </p>
         )}
         {lastScan && lastScan.failedPaths.length > 0 && (
           <details className="failed-files">
-            <summary>Nicht lesbare Dateien</summary>
+            <summary>{t.settings.unreadableFiles}</summary>
             <ul>
               {lastScan.failedPaths.map((p) => (
                 <li key={p}>{p}</li>
@@ -182,24 +188,42 @@ function ThemeSetting() {
   const [theme, setTheme] = useState(loadTheme);
   return (
     <div className="setting-row">
-      <span>Akzentfarbe</span>
-      <div className="theme-options" role="radiogroup" aria-label="Akzentfarbe">
-        {THEMES.map((t) => (
+      <span>{t.settings.accent}</span>
+      <div className="theme-options" role="radiogroup" aria-label={t.settings.accent}>
+        {THEMES.map((th) => (
           <button
-            key={t.id}
+            key={th.id}
             role="radio"
-            aria-checked={theme === t.id}
-            className={`theme-option${theme === t.id ? " active" : ""}`}
+            aria-checked={theme === th.id}
+            className={`theme-option${theme === th.id ? " active" : ""}`}
             onClick={() => {
-              applyTheme(t.id);
-              setTheme(t.id);
+              applyTheme(th.id);
+              setTheme(th.id);
             }}
           >
-            <span className="theme-swatch" style={{ background: t.color }} />
-            {t.label}
+            <span className="theme-swatch" style={{ background: th.color }} />
+            {t.settings.themes[th.id]}
           </button>
         ))}
       </div>
     </div>
+  );
+}
+
+function LanguageSetting() {
+  return (
+    <label className="setting-row">
+      <span>
+        {t.settings.language}
+        <small>{t.settings.languageHint}</small>
+      </span>
+      <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+        {LANGS.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

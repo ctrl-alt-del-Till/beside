@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { ListMusic, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,7 +48,7 @@ export function PlaylistPicker({ playlists, count, onPick, onCreate, onClose }: 
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="picker" role="dialog" aria-label="Zu Playlist hinzufügen" onMouseDown={(e) => e.stopPropagation()}>
         <div className="picker-head">
-          {count === 1 ? "1 Titel" : `${count.toLocaleString("de-DE")} Titel`} zu Playlist hinzufügen
+          {count === 1 ? "1 Titel" : `${count.toLocaleString(locale)} Titel`} zu Playlist hinzufügen
         </div>
         <input
           className="picker-input"

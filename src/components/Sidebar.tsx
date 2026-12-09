@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { ChevronDown, ChevronRight, Folder, FolderPlus, ListMusic, Pin, Plus, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -120,7 +121,7 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
       {p.smart ? <Sparkles size={16} /> : <ListMusic size={16} />}
       <span className="nav-label">{p.name}</span>
       <span className="count-badge" aria-label={`${p.trackCount} Titel`}>
-        {p.trackCount.toLocaleString("de-DE")}
+        {p.trackCount.toLocaleString(locale)}
       </span>
       {p.pinned && <Pin size={12} className="pin-mark" />}
     </button>

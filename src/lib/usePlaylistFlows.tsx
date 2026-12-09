@@ -1,3 +1,4 @@
+import { locale } from "../i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, Toast } from "../components/Dialogs";
 import { PlaylistPicker } from "../components/PlaylistPicker";
@@ -6,7 +7,7 @@ import { addToPlaylist, countPresent, createPlaylist, playlistTree, type Playlis
 const TOAST_MS = 2600;
 
 function titles(n: number) {
-  return n === 1 ? "1 Titel" : `${n.toLocaleString("de-DE")} Titel`;
+  return n === 1 ? "1 Titel" : `${n.toLocaleString(locale)} Titel`;
 }
 
 /**
