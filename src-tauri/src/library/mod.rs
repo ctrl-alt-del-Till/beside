@@ -2,6 +2,7 @@
 
 pub mod covers;
 pub mod edit;
+pub mod lyrics;
 pub mod playlists;
 pub mod rating;
 pub mod scanner;

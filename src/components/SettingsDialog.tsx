@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
 import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
@@ -103,7 +103,14 @@ export function SettingsDialog({ library, player, onClose }: Props) {
 
       <section className="settings-section">
         <h3>Dateien</h3>
-        <WriteBackSetting />
+        <SwitchSetting settingKey="tags.write_back" label="Sterne und Kommentare aus der Trackliste auch in die Dateien schreiben">
+          Sonst liegen sie nur in der Bibliothek. Bewertungen im MusicBee-Format, das auch foobar2000 und die meisten Tagger lesen. Der Tag-Editor schreibt immer in die Dateien.
+          <br />
+          Gilt ab dem Einschalten: Was vorher nur in der Bibliothek geändert wurde, landet in der Datei, sobald du es noch einmal änderst.
+        </SwitchSetting>
+        <SwitchSetting settingKey="lyrics.write_lrc" label="Synchronisierte Songtexte zusätzlich als .lrc-Datei speichern">
+          Liegt dann neben dem Song (gleicher Name, Endung .lrc). Der normale Text kommt immer in den Tag der Datei.
+        </SwitchSetting>
       </section>
 
       <section className="settings-section">
@@ -147,23 +154,24 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   );
 }
 
-function WriteBackSetting() {
+/** Checkbox for an on/off setting stored in the library ("1" / "0"). */
+function SwitchSetting({ settingKey, label, children }: { settingKey: string; label: string; children: ReactNode }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    appSettingGet("tags.write_back").then((v) => setOn(v === "1"), console.error);
-  }, []);
+    appSettingGet(settingKey).then((v) => setOn(v === "1"), console.error);
+  }, [settingKey]);
   return (
     <label className="setting-row check">
       <span>
-        Sterne und Kommentare aus der Trackliste auch in die Dateien schreiben
-        <small>Sonst liegen sie nur in der Bibliothek. Bewertungen im MusicBee-Format, das auch foobar2000 und die meisten Tagger lesen. Der Tag-Editor schreibt immer in die Dateien.<br />Gilt ab dem Einschalten: Was vorher nur in der Bibliothek geändert wurde, landet in der Datei, sobald du es noch einmal änderst.</small>
+        {label}
+        <small>{children}</small>
       </span>
       <input
         type="checkbox"
         checked={on}
         onChange={async (e) => {
           setOn(e.target.checked);
-          await appSettingSet("tags.write_back", e.target.checked ? "1" : "0");
+          await appSettingSet(settingKey, e.target.checked ? "1" : "0");
         }}
       />
     </label>

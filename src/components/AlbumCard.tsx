@@ -70,6 +70,9 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.editTags(d.tracks); }}>
             Tags bearbeiten …
           </button>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findLyrics(d.tracks); }}>
+            Songtexte suchen …
+          </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d?.tracks.length) revealTracks(d.tracks.map((t) => t.id)).catch(console.error); }}>
             {revealLabel}
           </button>

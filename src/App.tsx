@@ -8,6 +8,7 @@ import { PlayerBar } from "./components/PlayerBar";
 import { PlaylistView } from "./components/PlaylistView";
 import { SmartEditor } from "./components/SmartEditor";
 import { TagEditor } from "./components/TagEditor";
+import { LyricsDialog } from "./components/LyricsDialog";
 import { ConfirmDialog } from "./components/Dialogs";
 import type { TrackRow } from "./lib/views";
 import { emptyRules, smartCreate, smartUpdate, type SmartRules } from "./lib/smart";
@@ -90,6 +91,7 @@ export default function App() {
   const [dataRevision, setDataRevision] = useState(0);
   const [tagEdit, setTagEdit] = useState<TrackRow[] | null>(null);
   const [tagFailures, setTagFailures] = useState<string[] | null>(null);
+  const [lyricsFor, setLyricsFor] = useState<TrackRow[] | null>(null);
   const dataChanged = () => setDataRevision((n) => n + 1);
 
   // Play counts change when a track counts as played.
@@ -189,6 +191,7 @@ export default function App() {
     },
     dataChanged,
     editTags: (tracks) => tracks.length && setTagEdit(tracks),
+    findLyrics: (tracks) => tracks.length && setLyricsFor(tracks),
   };
 
   const saveSmart = async (name: string, rules: SmartRules) => {
@@ -316,6 +319,17 @@ export default function App() {
             setTagEdit(null);
             if (r.failed.length) setTagFailures(r.failed);
             if (r.written) playlists.toast(`${r.written === 1 ? "1 Datei" : `${r.written} Dateien`} gespeichert. Die Bibliothek aktualisiert sich …`);
+          }}
+        />
+      )}
+      {lyricsFor && (
+        <LyricsDialog
+          tracks={lyricsFor}
+          onCancel={() => setLyricsFor(null)}
+          onDone={(r) => {
+            setLyricsFor(null);
+            if (r.failed.length) setTagFailures(r.failed);
+            if (r.written) playlists.toast(`Songtext in ${r.written === 1 ? "1 Datei" : `${r.written} Dateien`} gespeichert.`);
           }}
         />
       )}

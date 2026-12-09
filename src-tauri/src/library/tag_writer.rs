@@ -193,6 +193,21 @@ fn sync_txxx_rating(path: &Path, stars: u8) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes unsynced lyrics (`None` or empty removes them): USLT in ID3v2, LYRICS in Vorbis comments, ©lyr in MP4.
+pub fn write_lyrics(path: &Path, lyrics: Option<&str>) -> Result<(), String> {
+    with_tag(path, |tag| {
+        tag.remove_key(ItemKey::Lyrics);
+        tag.remove_key(ItemKey::UnsyncLyrics);
+        if let Some(text) = lyrics.map(str::trim).filter(|t| !t.is_empty()) {
+            // ID3v2 only knows UnsyncLyrics (USLT), the other formats use Lyrics.
+            if !tag.insert_text(ItemKey::Lyrics, text.to_string()) && !tag.insert_text(ItemKey::UnsyncLyrics, text.to_string()) {
+                return Err("Dieses Dateiformat kann keine Songtexte speichern".into());
+            }
+        }
+        Ok(())
+    })
+}
+
 pub fn write_comment(path: &Path, comment: Option<&str>) -> Result<(), String> {
     let changes = TagChanges { comment: Some(comment.unwrap_or("").to_string()), ..Default::default() };
     write_tags(path, &changes, &CoverChange::Keep)

@@ -240,6 +240,7 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 /* Settings rows */
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .setting-row small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 12px; }
+.setting-row + .setting-row { margin-top: 16px; }
 .setting-row select {
   height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); color: var(--text); font: inherit;
@@ -620,7 +621,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .tag-field.wide { grid-column: span 2; }
 .tag-field:last-child { grid-column: 1 / -1; }
 .tag-field .smart-input { min-width: 0; width: 100%; }
-.tag-field.dirty .smart-input { border-color: #7a5a1c; }
+.tag-field.dirty .smart-input { border-color: color-mix(in srgb, var(--accent) 50%, #111113); }
 .tag-comment { height: auto; padding: 8px 10px; resize: vertical; line-height: 1.45; font: inherit; }
 .tag-cover { display: flex; flex-direction: column; gap: 8px; }
 .tag-cover-box {
@@ -640,3 +641,63 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .theme-option:hover { background: var(--surface-hover); }
 .theme-option.active { border-color: var(--accent); }
 .theme-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+
+/* ---------- Lyrics ---------- */
+.lyrics-dialog {
+  width: min(860px, calc(100vw - 48px)); max-height: 86vh; display: flex; flex-direction: column; gap: 14px; padding: 20px;
+  border-radius: 12px; background: #1c1c20; border: 1px solid #2e2e34; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.lyrics-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; min-height: 0; flex: 1; }
+.lyrics-body.single { grid-template-columns: 1fr; }
+.lyrics-results { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 56vh; border: 1px solid var(--line); border-radius: 8px; }
+.lyrics-result { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.lyrics-result:last-child { border-bottom: 0; }
+.lyrics-result:hover { background: var(--surface-hover); }
+.lyrics-result.active { background: var(--accent-tint-weak); }
+.lyrics-result input { accent-color: var(--accent); margin: 0; flex: none; }
+.lyrics-result-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyrics-status { flex: none; font-size: 12px; color: var(--text-muted); }
+.lyrics-status.found { color: var(--accent); }
+.lyrics-status.error { color: #f87171; }
+.lyrics-tag {
+  flex: none; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 16px;
+  background: var(--accent-tint); color: var(--accent-soft); vertical-align: 1px;
+}
+.lyrics-preview { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.lyrics-preview-meta { font-size: 12px; }
+.lyrics-text {
+  margin: 0; padding: 12px; max-height: 56vh; overflow-y: auto; border-radius: 8px; background: var(--bg); border: 1px solid var(--line);
+  font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.lyrics-box {
+  max-height: 40vh; overflow-y: auto; margin-bottom: 16px; padding-right: 4px; position: relative;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; user-select: text;
+}
+.lyrics-box.synced { display: flex; flex-direction: column; white-space: normal; }
+.lyrics-line {
+  display: block; width: 100%; padding: 2px 0; border: 0; background: none; text-align: left; cursor: pointer;
+  color: var(--text-muted); font: inherit; line-height: 1.5; transition: color 0.2s;
+}
+.lyrics-line:hover { color: var(--text); }
+.lyrics-line.past { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
+.lyrics-line.current { color: var(--accent); font-weight: 600; }
+
+/* Detail panel: tabs, hide button and the collapsed rail */
+.track-list.with-rail { grid-template-columns: minmax(0, 1fr) 32px; }
+.track-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px -6px 12px 0; }
+.detail-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--bg); }
+.detail-tabs button {
+  padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.detail-tabs button:hover { color: var(--text); }
+.detail-tabs button.active { background: var(--surface-hover); color: var(--text); }
+.track-detail.tab-lyrics { display: flex; flex-direction: column; overflow: hidden; }
+.track-detail.tab-lyrics .lyrics-box { flex: 1; max-height: none; margin-bottom: 0; min-height: 0; }
+.track-detail-label .lyrics-tag { margin-left: 0; }
+.detail-rail {
+  position: sticky; top: 48px; width: 32px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text-muted); cursor: pointer;
+}
+.detail-rail:hover { color: var(--text); background: var(--surface-hover); }
+/* Start below the table's header row and stay above a table wider than its column. */
+.track-detail, .detail-rail { margin-top: 44px; z-index: 3; }

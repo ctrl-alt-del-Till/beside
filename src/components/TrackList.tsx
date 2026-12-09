@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { PanelRightOpen } from "lucide-react";
 import { useApp } from "../lib/app";
+import { usePersistentState } from "../lib/persist";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
 import { revealLabel, revealTracks, type AlbumRating, type TrackRow } from "../lib/views";
@@ -42,6 +44,8 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
 
   const selectedRows = useMemo(() => tracks.filter((t) => selected.has(rowKey(t))), [tracks, selected]);
   const detail = selectedRows.length === 1 ? selectedRows[0] : null;
+  const [detailOpen, setDetailOpen] = usePersistentState("ui.detail.open", "1", ["1", "0"]);
+  const showDetail = detail !== null && detailOpen === "1";
 
   // Ctrl/Cmd+P: add the selection to a playlist. Delete: remove from playlist.
   useEffect(() => {
@@ -69,12 +73,13 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: "Zur Warteschlange hinzufügen", onClick: (rows) => enqueue(rows.map((r) => r.id)) },
     { label: "Zu Playlist hinzufügen …   Strg+P", onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
     { label: "Tags bearbeiten …   Strg+I", onClick: (rows) => app.editTags(rows) },
+    { label: "Songtext suchen …", onClick: (rows) => app.findLyrics(rows) },
     { label: revealLabel, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch(console.error) },
     ...(extraActions ?? []),
   ];
 
   return (
-    <div className={`track-list${detail ? " with-detail" : ""}`}>
+    <div className={`track-list${showDetail ? " with-detail" : detail ? " with-rail" : ""}`}>
       <div className="track-list-main">
         <TrackTable
           tracks={tracks}
@@ -100,7 +105,12 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           onReorder={onReorder}
         />
       </div>
-      {detail && <TrackDetail track={detail} />}
+      {detail && showDetail && <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} />}
+      {detail && !showDetail && (
+        <button className="detail-rail" aria-label="Detailbereich einblenden" title="Details und Songtext einblenden" onClick={() => setDetailOpen("1")}>
+          <PanelRightOpen size={16} />
+        </button>
+      )}
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           <div className="menu-heading">{menu.rows.length === 1 ? menu.rows[0].title : `${menu.rows.length} Titel`}</div>

@@ -98,7 +98,7 @@ pub async fn image_preview(path: String) -> Result<Response, String> {
 }
 
 /// Settings the frontend may read and change.
-const UI_SETTINGS: [&str; 1] = [SETTING_WRITE_BACK];
+const UI_SETTINGS: [&str; 2] = [SETTING_WRITE_BACK, super::lyrics::SETTING_WRITE_LRC];
 
 #[tauri::command]
 pub fn app_setting_get(key: String, lib: State<'_, Library>) -> Result<Option<String>, String> {

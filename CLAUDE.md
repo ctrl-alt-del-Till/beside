@@ -43,6 +43,7 @@ Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans la
   - `scrobble_queue`: noch nicht übertragene Scrobbles, je Dienst getrennt
   - FTS5-Index über Titel, Künstler, Album, Genre, Kommentar
 - Bewertungen und Kommentare werden in der Datenbank gespeichert und optional in die Datei-Tags zurückgeschrieben (Einstellung).
+- Songtexte kommen von LRCLIB (ohne Schlüssel), werden erst nach Bestätigung in den Datei-Tag geschrieben (nicht in die DB), synchronisierte optional als `.lrc` neben den Song (Einstellung, Standard aus).
 
 ## Oberfläche
 
@@ -137,4 +138,4 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.
-- Ideen, noch nicht entschieden: Tags von Discogs holen (Felder per Checkbox wählen, Vorschlag manuell bestätigen, dann übernehmen) und Songtexte abfragen und in die Datei schreiben.
+- Tags von Discogs holen: Felder per Checkbox wählen, Vorschlag manuell bestätigen, dann übernehmen. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz). Details vor dem Start klären.
