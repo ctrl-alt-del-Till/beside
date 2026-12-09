@@ -146,6 +146,9 @@ export interface TagChanges {
 
 export const editTags = (trackIds: number[], changes: TagChanges, coverPath: string | null, removeCover: boolean) =>
   invoke<EditResult>("edit_tags", { trackIds, changes, coverPath, removeCover });
+/** Context menu label for showing a file in the system file manager. */
+export const revealLabel = navigator.userAgent.includes("Mac") ? "Im Finder zeigen" : "Speicherort im Explorer öffnen";
+export const revealTracks = (trackIds: number[]) => invoke("reveal_tracks", { trackIds });
 export const imagePreview = (path: string) => invoke<ArrayBuffer>("image_preview", { path });
 export const appSettingGet = (key: string) => invoke<string | null>("app_setting_get", { key });
 export const appSettingSet = (key: string, value: string) => invoke("app_setting_set", { key, value });

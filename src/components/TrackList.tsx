@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from
 import { useApp } from "../lib/app";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
-import type { AlbumRating, TrackRow } from "../lib/views";
+import { revealLabel, revealTracks, type AlbumRating, type TrackRow } from "../lib/views";
 import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
 import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
@@ -69,6 +69,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: "Zur Warteschlange hinzufügen", onClick: (rows) => enqueue(rows.map((r) => r.id)) },
     { label: "Zu Playlist hinzufügen …   Strg+P", onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
     { label: "Tags bearbeiten …   Strg+I", onClick: (rows) => app.editTags(rows) },
+    { label: revealLabel, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch(console.error) },
     ...(extraActions ?? []),
   ];
 

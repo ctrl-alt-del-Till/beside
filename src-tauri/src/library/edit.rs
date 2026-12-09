@@ -68,6 +68,21 @@ fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string())
 }
 
+/// Shows the files in Explorer (Windows) or Finder (macOS), selected. Tracks from several folders:
+/// only the folder of the first one is opened.
+#[tauri::command]
+pub fn reveal_tracks(track_ids: Vec<i64>, lib: State<'_, Library>) -> Result<(), String> {
+    let paths = paths_for(&lib, &track_ids)?;
+    let Some(first) = paths.first() else { return Ok(()) };
+    let same_dir: Vec<&PathBuf> = paths.iter().filter(|p| p.parent() == first.parent()).collect();
+    let result = if same_dir.len() == 1 {
+        tauri_plugin_opener::reveal_item_in_dir(first)
+    } else {
+        tauri_plugin_opener::reveal_items_in_dir(same_dir)
+    };
+    result.map_err(|e| format!("Speicherort kann nicht geöffnet werden: {e}"))
+}
+
 /// Small JPEG of an image file, for the cover preview in the tag editor.
 #[tauri::command]
 pub async fn image_preview(path: String) -> Result<Response, String> {

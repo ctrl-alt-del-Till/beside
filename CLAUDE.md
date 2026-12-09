@@ -46,7 +46,7 @@ Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans la
 
 ## Oberfläche
 
-Dunkles Design, angelehnt an Spotify, Tidal und Apple Music. Akzentfarbe Bernstein `#F5A524`, Hintergrund `#111113`, Flächen `#18181B`, Linien `#26262B`, Text `#EDEDEF`, gedämpfter Text `#A1A1AA`. Schrift Inter. Es gibt einen Design-Entwurf der Albumansicht mit Suche, an dem sich Layout und Verhalten orientieren.
+Dunkles Design, angelehnt an Spotify, Tidal und Apple Music. Akzentfarbe Bernstein `#F5A524` (umschaltbar: Pink `#FF2E88`, Türkis `#3BD6C6`), Hintergrund `#111113`, Flächen `#18181B`, Linien `#26262B`, Text `#EDEDEF`, gedämpfter Text `#A1A1AA`. Schrift Inter. Es gibt einen Design-Entwurf der Albumansicht mit Suche, an dem sich Layout und Verhalten orientieren.
 
 Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke).
 
@@ -137,6 +137,4 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.
-- Rechtsklick auf einen Song: „Speicherort im Explorer öffnen“ (macOS: „Im Finder zeigen“), Datei dabei markiert.
-- Zwei weitere Farbschemata, umschaltbar in den Einstellungen: Akzentfarbe 80er-Jahre-Pink und Akzentfarbe Türkis (statt Bernstein).
 - Ideen, noch nicht entschieden: Tags von Discogs holen (Felder per Checkbox wählen, Vorschlag manuell bestätigen, dann übernehmen) und Songtexte abfragen und in die Datei schreiben.

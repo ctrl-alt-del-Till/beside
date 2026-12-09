@@ -1,5 +1,9 @@
 :root {
   --accent: #f5a524;
+  /* Derived from the accent, so every color scheme only sets --accent. */
+  --accent-soft: color-mix(in srgb, var(--accent) 60%, white);
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, #111113);
+  --accent-tint-weak: color-mix(in srgb, var(--accent) 14%, #111113);
   --bg: #111113;
   --surface: #18181b;
   --surface-hover: #202024;
@@ -18,6 +22,10 @@
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Color schemes, chosen in the settings (html[data-theme]). */
+:root[data-theme="pink"] { --accent: #ff2e88; }
+:root[data-theme="turquoise"] { --accent: #3bd6c6; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -326,14 +334,14 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   display: flex; align-items: center; justify-content: center;
 }
 .star.on { color: var(--accent); }
-.stars:hover .star { color: #f5a52499; }
+.stars:hover .star { color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .stars:hover .star:hover ~ .star { color: #4a4a52; }
 .star:hover { transform: scale(1.12); }
 
 .quality { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); font-size: 12px; }
 .format-badge { flex: none; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--line); color: #c9c9cf; }
-.format-badge.lossless { background: #3a2e14; color: #f5c062; }
-.lossless-text { color: #f5c062; }
+.format-badge.lossless { background: var(--accent-tint); color: var(--accent-soft); }
+.lossless-text { color: var(--accent-soft); }
 
 .comment-cell {
   width: 100%; padding: 8px 0; border: 0; background: transparent; color: #c9c9cf; font: inherit; text-align: left;
@@ -428,7 +436,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   display: inline-flex; align-items: center; height: 32px; border-radius: 16px; border: 1px solid #2e2e34;
   background: var(--surface); color: var(--text); overflow: hidden;
 }
-.chip.active { border-color: var(--accent); background: #2a2214; }
+.chip.active { border-color: var(--accent); background: var(--accent-tint-weak); }
 .chip-main {
   display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px; border: 0; background: transparent;
   color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
@@ -528,7 +536,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .playlist-header { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 28px; }
 .playlist-icon {
   width: 180px; height: 180px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #3a2e14, #1c1c21); color: var(--accent); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(135deg, var(--accent-tint), #1c1c21); color: var(--accent); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 .playlist-title { margin: 0; font-size: 40px; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; cursor: text; }
 .playlist-name-input {
@@ -542,7 +550,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   background: var(--accent); color: #111113; font: 600 13px "Inter Variable", Inter, sans-serif;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.nav-item.drop-target, .sidebar-heading.drop-target { background: #3a2e14; color: var(--text); outline: 1px solid var(--accent); }
+.nav-item.drop-target, .sidebar-heading.drop-target { background: var(--accent-tint); color: var(--text); outline: 1px solid var(--accent); }
 .track-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .track-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .track-row[draggable="true"] { cursor: default; }
@@ -585,7 +593,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   flex: none; padding: 1px 6px; border-radius: 5px; font-size: 11px; font-weight: 700; line-height: 16px;
   background: var(--line); color: #c9c9cf; font-variant-numeric: tabular-nums;
 }
-.nav-item.active .count-badge { background: #3a2e14; color: #f5c062; }
+.nav-item.active .count-badge { background: var(--accent-tint); color: var(--accent-soft); }
 
 /* ---------- Milestone 8: Last.fm ---------- */
 .dialog { max-height: calc(100vh - 48px); overflow-y: auto; }
@@ -622,3 +630,13 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .tag-cover-box img { width: 100%; height: 100%; object-fit: cover; }
 .tag-cover .btn { justify-content: center; }
 .failed-list { max-height: 200px; overflow-y: auto; padding-left: 18px; font-size: 13px; user-select: text; word-break: break-all; }
+
+/* Color scheme picker */
+.theme-options { display: flex; gap: 8px; }
+.theme-option {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer;
+}
+.theme-option:hover { background: var(--surface-hover); }
+.theme-option.active { border-color: var(--accent); }
+.theme-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }

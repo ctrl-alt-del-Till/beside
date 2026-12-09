@@ -8,6 +8,7 @@ import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { scanLabel } from "./ScanIndicator";
 import { appSettingGet, appSettingSet } from "../lib/views";
+import { applyTheme, loadTheme, THEMES } from "../lib/theme";
 
 interface Props {
   library: LibraryState;
@@ -96,6 +97,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       </section>
 
       <section className="settings-section">
+        <h3>Darstellung</h3>
+        <ThemeSetting />
+      </section>
+
+      <section className="settings-section">
         <h3>Dateien</h3>
         <WriteBackSetting />
       </section>
@@ -161,5 +167,31 @@ function WriteBackSetting() {
         }}
       />
     </label>
+  );
+}
+
+function ThemeSetting() {
+  const [theme, setTheme] = useState(loadTheme);
+  return (
+    <div className="setting-row">
+      <span>Akzentfarbe</span>
+      <div className="theme-options" role="radiogroup" aria-label="Akzentfarbe">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={theme === t.id}
+            className={`theme-option${theme === t.id ? " active" : ""}`}
+            onClick={() => {
+              applyTheme(t.id);
+              setTheme(t.id);
+            }}
+          >
+            <span className="theme-swatch" style={{ background: t.color }} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

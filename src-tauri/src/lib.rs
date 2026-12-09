@@ -100,6 +100,7 @@ pub fn run() {
             library::views::list_all_tracks,
             library::edit::edit_tags,
             library::edit::image_preview,
+            library::edit::reveal_tracks,
             library::edit::app_setting_get,
             library::edit::app_setting_set,
             library::views::get_artists,
