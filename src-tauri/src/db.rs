@@ -148,6 +148,16 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE scrobble_queue ADD COLUMN service TEXT NOT NULL DEFAULT 'lastfm';
     CREATE INDEX scrobble_queue_service ON scrobble_queue(service, timestamp);
     "#,
+    // v8: cached artist information (MusicBrainz, Wikipedia, Discogs), per UI language.
+    r#"
+    CREATE TABLE artist_info (
+        name_key    TEXT NOT NULL,
+        lang        TEXT NOT NULL,
+        json        TEXT NOT NULL,
+        fetched_at  INTEGER NOT NULL,
+        PRIMARY KEY (name_key, lang)
+    );
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

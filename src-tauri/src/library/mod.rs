@@ -1,5 +1,6 @@
 //! Music library: folders, background scanning and Tauri commands.
 
+pub mod artist_info;
 pub mod covers;
 pub mod discogs;
 pub mod edit;

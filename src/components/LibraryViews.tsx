@@ -1,3 +1,4 @@
+import { ArtistInfoPanel } from "./ArtistInfoPanel";
 import { t } from "../i18n";
 import { ChevronRight, Folder, FolderOpen, Mic2, Play, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -138,6 +139,7 @@ export function ArtistView({
           <PlayAllButton tracks={tracks} />
         </div>
       </div>
+      <ArtistInfoPanel name={artist.name} />
       {artist.albums.length > 0 && (
         <>
           <h2 className="section-title">{t.views.albums.label}</h2>

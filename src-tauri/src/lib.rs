@@ -105,6 +105,8 @@ pub fn run() {
             library::lyrics::lyrics_lookup,
             library::lyrics::lyrics_save,
             library::lyrics::get_lyrics,
+            library::artist_info::artist_info,
+            library::artist_info::artist_open_link,
             library::discogs::discogs_status,
             library::discogs::discogs_connect,
             library::discogs::discogs_disconnect,

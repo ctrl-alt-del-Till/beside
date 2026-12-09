@@ -142,7 +142,8 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.
-- Infos zu Künstler:innen (Biografie, Herkunft, Mitglieder, Links). Entschieden: MusicBrainz/Wikipedia als Standard, Discogs zusätzlich (Bilder, Profil), wenn ein Token da ist.
+- Veröffentlichung auf GitHub, Spenden über Ko-fi: Lizenz wählen, README, Hinweisseite (Lizenzen der Abhängigkeiten, Quellen: Discogs, Wikipedia CC BY-SA, MusicBrainz, LRCLIB), GitHub Actions für Windows-/macOS-Installer, `FUNDING.yml`.
+- Infos zu Künstler:innen (fertig): MusicBrainz (Art, Land, Daten, Genres, Mitglieder, Links), Wikipedia-Auszug über Wikidata in UI-Sprache, Discogs-Bild/-Profil nur über den MusicBrainz-Link. Cache 30 Tage in `artist_info`.
 - Empfehlungen „Das könnte dich auch interessieren“ unter Album und Künstler:in. Entschieden: zwei Reihen, „In deiner Bibliothek“ (lokal per SQL berechnet: Genres/Stile, Jahre, BPM, gemeinsame Playlists, Hörfolge) und „Entdecken“ (ähnliche Künstler:innen über ListenBrainz, auch solche, die nicht in der Bibliothek sind).
 - Tags von Discogs holen (fertig): Rechtsklick „Bei Discogs suchen“ → Release wählen (vorhandene `DISCOGS_RELEASE_ID` lädt direkt) → Felder per Checkbox → Vergleich alt/neu je Track → erst dann schreiben. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz).
   - Felder: Genre/Stil, Jahr, Cover; Titel, Künstler:in, Album, Tracknummern; Label, Katalognummer, Land. Release-ID wird nicht zurückgeschrieben.

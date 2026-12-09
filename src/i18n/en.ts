@@ -447,6 +447,29 @@ export const en: Messages = {
   },
 
 
+  artist: {
+    loading: "Loading artist info …",
+    none: "No info found.",
+    refresh: "Reload info",
+    since: (y) => `since ${y}`,
+    kinds: { Person: "Person", Group: "Group", Orchestra: "Orchestra", Choir: "Choir", Character: "Character", Other: "Other" },
+    more: "More",
+    less: "Less",
+    sourceWikipedia: "Source: Wikipedia (CC BY-SA 4.0).",
+    sourceDiscogs: "Source: Discogs.",
+    readOn: (site) => `Read on ${site}`,
+    members: "Members",
+    links: {
+      homepage: "Website",
+      bandcamp: "Bandcamp",
+      discogs: "Discogs",
+      wikipedia: "Wikipedia",
+      soundcloud: "SoundCloud",
+      youtube: "YouTube",
+      musicbrainz: "MusicBrainz",
+    },
+  },
+
   errors: {
     "library.folder_not_found": (path) => `Folder not found: ${path}`,
     "library.folder_inside": (parent) => `The folder is already included in ${parent}`,
@@ -478,6 +501,9 @@ export const en: Messages = {
     "discogs.rate_limited": () => "Too many requests to Discogs. Wait a minute and try again.",
     "discogs.bad_response": () => "Unexpected response from Discogs.",
     "discogs.bad_image": () => "The cover has no valid address.",
+    "artist.unreachable": (detail) => `Artist info unreachable: ${detail}`,
+    "artist.http_status": (status) => `The info service responded with status ${status}`,
+    "artist.rate_limited": () => "MusicBrainz is busy right now. Try again in a moment.",
   },
 
 

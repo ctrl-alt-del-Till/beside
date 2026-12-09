@@ -450,6 +450,29 @@ export const de = {
   },
 
 
+  artist: {
+    loading: "Lade Infos zu Künstler:in …",
+    none: "Keine Infos gefunden.",
+    refresh: "Infos neu laden",
+    since: (y: string) => `seit ${y}`,
+    kinds: { Person: "Person", Group: "Gruppe", Orchestra: "Orchester", Choir: "Chor", Character: "Figur", Other: "Sonstiges" },
+    more: "Mehr",
+    less: "Weniger",
+    sourceWikipedia: "Quelle: Wikipedia (CC BY-SA 4.0).",
+    sourceDiscogs: "Quelle: Discogs.",
+    readOn: (site: string) => `Auf ${site} lesen`,
+    members: "Mitglieder",
+    links: {
+      homepage: "Website",
+      bandcamp: "Bandcamp",
+      discogs: "Discogs",
+      wikipedia: "Wikipedia",
+      soundcloud: "SoundCloud",
+      youtube: "YouTube",
+      musicbrainz: "MusicBrainz",
+    },
+  },
+
   /** Error codes from the backend ("err:<code>:<detail>"), see src/lib/errors.ts. */
   errors: {
     "library.folder_not_found": (path: string) => `Ordner nicht gefunden: ${path}`,
@@ -482,6 +505,9 @@ export const de = {
     "discogs.rate_limited": () => "Zu viele Anfragen an Discogs. Warte eine Minute und versuche es noch einmal.",
     "discogs.bad_response": () => "Unerwartete Antwort von Discogs.",
     "discogs.bad_image": () => "Das Cover hat keine gültige Adresse.",
+    "artist.unreachable": (detail: string) => `Infos zu Künstler:in nicht erreichbar: ${detail}`,
+    "artist.http_status": (status: string) => `Der Infodienst antwortet mit Status ${status}`,
+    "artist.rate_limited": () => "MusicBrainz ist gerade ausgelastet. Versuche es gleich noch einmal.",
   },
 
 
