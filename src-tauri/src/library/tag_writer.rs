@@ -25,6 +25,9 @@ pub struct TagChanges {
     pub bpm: Option<String>,
     pub musical_key: Option<String>,
     pub comment: Option<String>,
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    pub country: Option<String>,
 }
 
 impl TagChanges {
@@ -72,6 +75,9 @@ pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<()
         text(tag, &c.comment, |t, v| t.set_comment(v), |t| t.remove_comment());
         text(tag, &c.album_artist, |t, v| { t.insert_text(ItemKey::AlbumArtist, v); }, |t| t.remove_key(ItemKey::AlbumArtist));
         text(tag, &c.musical_key, |t, v| { t.insert_text(ItemKey::InitialKey, v); }, |t| t.remove_key(ItemKey::InitialKey));
+        text(tag, &c.label, |t, v| { t.insert_text(ItemKey::Label, v); }, |t| t.remove_key(ItemKey::Label));
+        text(tag, &c.catalog_number, |t, v| { t.insert_text(ItemKey::CatalogNumber, v); }, |t| t.remove_key(ItemKey::CatalogNumber));
+        text(tag, &c.country, |t, v| { t.insert_text(ItemKey::ReleaseCountry, v); }, |t| t.remove_key(ItemKey::ReleaseCountry));
 
         match c.year.as_deref().map(str::trim) {
             None => {}

@@ -144,7 +144,7 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - Equalizer, Themes.
 - Infos zu Künstler:innen (Biografie, Herkunft, Mitglieder, Links). Entschieden: MusicBrainz/Wikipedia als Standard, Discogs zusätzlich (Bilder, Profil), wenn ein Token da ist.
 - Empfehlungen „Das könnte dich auch interessieren“ unter Album und Künstler:in. Entschieden: zwei Reihen, „In deiner Bibliothek“ (lokal per SQL berechnet: Genres/Stile, Jahre, BPM, gemeinsame Playlists, Hörfolge) und „Entdecken“ (ähnliche Künstler:innen über ListenBrainz, auch solche, die nicht in der Bibliothek sind).
-- Tags von Discogs holen (entschieden, in Arbeit): Rechtsklick „Bei Discogs suchen“ → Release wählen (vorhandene `DISCOGS_RELEASE_ID` lädt direkt) → Felder per Checkbox → Vergleich alt/neu je Track → erst dann schreiben. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz).
+- Tags von Discogs holen (fertig): Rechtsklick „Bei Discogs suchen“ → Release wählen (vorhandene `DISCOGS_RELEASE_ID` lädt direkt) → Felder per Checkbox → Vergleich alt/neu je Track → erst dann schreiben. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz).
   - Felder: Genre/Stil, Jahr, Cover; Titel, Künstler:in, Album, Tracknummern; Label, Katalognummer, Land. Release-ID wird nicht zurückgeschrieben.
   - Genre: nur **ein** Wert, der erste Discogs-Stil (Eversolo liest nur ein Genre). Weitere Stile werden an den Kommentar angehängt, getrennt mit „; “ und mit „;“ am Ende, ohne Dubletten: „DJ; Label XY; tanzbar“ → „DJ; Label XY; tanzbar; Synth-pop;“.
-  - Vorhandene Werte: im Vergleich entscheiden. Leere Felder sind vorausgewählt, abweichende gefüllte nicht.
+  - Vorhandene Werte: im Vergleich entscheiden. Leere Felder sind vorausgewählt, abweichende gefüllte nicht. Ausnahme: das Anhängen an den Kommentar ist vorausgewählt (überschreibt nichts).

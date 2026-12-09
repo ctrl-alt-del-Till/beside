@@ -143,6 +143,9 @@ export interface TagChanges {
   bpm?: string;
   musicalKey?: string;
   comment?: string;
+  label?: string;
+  catalogNumber?: string;
+  country?: string;
 }
 
 export const editTags = (trackIds: number[], changes: TagChanges, coverPath: string | null, removeCover: boolean) =>

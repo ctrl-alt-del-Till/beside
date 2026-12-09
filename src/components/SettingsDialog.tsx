@@ -7,6 +7,7 @@ import type { LibraryState } from "../lib/useLibrary";
 import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
+import { DiscogsSettings } from "./DiscogsSettings";
 import { scanLabel } from "./ScanIndicator";
 import { appSettingGet, appSettingSet } from "../lib/views";
 import { applyTheme, loadTheme, THEMES } from "../lib/theme";
@@ -123,6 +124,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       <section className="settings-section">
         <h3>Last.fm</h3>
         <LastFmSettings />
+      </section>
+
+      <section className="settings-section">
+        <h3>Discogs</h3>
+        <DiscogsSettings />
       </section>
 
       <section className="settings-section">

@@ -11,6 +11,7 @@ import { PlaylistView } from "./components/PlaylistView";
 import { SmartEditor } from "./components/SmartEditor";
 import { TagEditor } from "./components/TagEditor";
 import { LyricsDialog } from "./components/LyricsDialog";
+import { DiscogsDialog } from "./components/DiscogsDialog";
 import { ConfirmDialog } from "./components/Dialogs";
 import type { TrackRow } from "./lib/views";
 import { emptyRules, smartCreate, smartUpdate, type SmartRules } from "./lib/smart";
@@ -93,6 +94,7 @@ export default function App() {
   const [tagEdit, setTagEdit] = useState<TrackRow[] | null>(null);
   const [tagFailures, setTagFailures] = useState<string[] | null>(null);
   const [lyricsFor, setLyricsFor] = useState<TrackRow[] | null>(null);
+  const [discogsFor, setDiscogsFor] = useState<TrackRow[] | null>(null);
   const dataChanged = () => setDataRevision((n) => n + 1);
 
   // Play counts change when a track counts as played.
@@ -193,6 +195,7 @@ export default function App() {
     dataChanged,
     editTags: (tracks) => tracks.length && setTagEdit(tracks),
     findLyrics: (tracks) => tracks.length && setLyricsFor(tracks),
+    findDiscogs: (tracks) => tracks.length && setDiscogsFor(tracks),
   };
 
   const saveSmart = async (name: string, rules: SmartRules) => {
@@ -331,6 +334,17 @@ export default function App() {
             setLyricsFor(null);
             if (r.failed.length) setTagFailures(r.failed.map(errorText));
             if (r.written) playlists.toast(t.app.lyricsSaved(r.written));
+          }}
+        />
+      )}
+      {discogsFor && (
+        <DiscogsDialog
+          tracks={discogsFor}
+          onCancel={() => setDiscogsFor(null)}
+          onDone={(r) => {
+            setDiscogsFor(null);
+            if (r.failed.length) setTagFailures(r.failed.map(errorText));
+            if (r.written) playlists.toast(t.app.tagsSaved(r.written));
           }}
         />
       )}

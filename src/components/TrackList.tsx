@@ -76,6 +76,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: t.menu.addToPlaylistKey, onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
     { label: t.menu.editTagsKey, onClick: (rows) => app.editTags(rows) },
     { label: t.menu.findLyrics, onClick: (rows) => app.findLyrics(rows) },
+    { label: t.menu.discogs, onClick: (rows) => app.findDiscogs(rows) },
     { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) },
     ...(extraActions ?? []),
   ];
