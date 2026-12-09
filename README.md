@@ -1,0 +1,146 @@
+<p align="center">
+  <img src="src-tauri/icons/source/beside.svg" width="240" height="240" alt="BeSide logo">
+</p>
+
+<h1 align="center">BeSide</h1>
+<h3 align="center">Music player · Beta 0.9</h3>
+
+<p align="center">
+  A desktop music player for your own collection: as powerful as foobar2000 or MusicBee,<br>
+  as easy to use as Spotify, Tidal or Apple Music.
+</p>
+
+---
+
+**BeSide** takes its name from the B-side of a record, where the gems away from the hits live, and from
+*beside*: the music at your side. It plays your local files, keeps your library fast with tens of
+thousands of tracks, and adds the things a collector and DJ wants: a search you understand at once,
+a beautiful album view, quick playlists, smart playlists, scrobbling and harmonic mixing helpers.
+
+> **Beta:** BeSide is feature-complete for daily use but still being polished. Expect rough edges,
+> and keep a backup of your music files if you let it write tags.
+
+## Features
+
+**Library**
+- Pick your music folders; the scan runs in the background and never blocks the UI.
+- Folders are watched: new, changed and removed files show up automatically.
+- Tags and covers are read with [lofty](https://github.com/Serial-ATA/lofty-rs) into SQLite; covers are cached as thumbnails.
+- Views: albums (cover grid), album detail, artists, tracks, genres, folders.
+- Stays responsive with 50,000+ tracks (virtualised lists, search under 50 ms).
+
+**Playback**
+- FLAC, MP3, WAV, AAC/M4A and ALAC, decoded with [symphonia](https://github.com/pdeljanov/Symphonia).
+- Gapless playback: the next track is decoded ahead and joined seamlessly.
+- ReplayGain from tags, track or album mode.
+- Queue panel, media keys, volume, seeking.
+- Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust.
+- The play button is a little record that turns at 33⅓ rpm.
+
+**Album view and editing**
+- Album header with large cover, year, track count, total length and an album rating averaged from the rated tracks (half stars, e.g. "4.2 · from 6 of 10 tracks").
+- Rate tracks with five stars right in the row; click the set star again to clear it.
+- Comments: truncated in the list, full text in a popover on hover or focus, edit with a double-click.
+- Quality badge per track (e.g. "FLAC · 912 kbps · 44.1 kHz"), lossless formats highlighted.
+- Columns can be shown/hidden, resized and sorted; multi-select with Ctrl/Cmd and Shift.
+- Tag editor for one or many files at once, including covers. Ratings and comments can be written back into the files (optional).
+
+**Search**
+- One field for everything: artists, albums, titles, genres and comments, with results while you type, grouped into albums, artists and tracks.
+- Typo-tolerant ("Beatels" finds "Beatles") and umlaut-aware (ä = ae).
+- Filter chips for genre, rating, format, BPM range and key.
+- Save the current search with its chips as a smart playlist.
+
+**Playlists and smart playlists**
+- Add a song, a selection or a whole album in one move: drag & drop onto a playlist, right-click "Add to playlist" with search and recently used lists on top, keyboard shortcut (Ctrl/Cmd+P), or the "+ Playlist" button in the album header. Duplicates are pointed out.
+- Folders, pinned favourites and a search in the sidebar; reorder by drag & drop.
+- Smart playlists with rules like Apple Music: field + condition + value, "all" or "any", nested groups, limits and sorting. Rules are translated to SQL and update live; the match count shows while you edit. Templates included.
+
+**Scrobbling**
+- [ListenBrainz](https://listenbrainz.org) (free, sign in with your personal token) and [Last.fm](https://www.last.fm), each on its own.
+- "Now playing", the usual scrobble rule (track longer than 30 s, played for half its length or 4 minutes) and an offline queue that is sent later in batches.
+- Optional: love tracks on Last.fm when you give them 5 stars.
+
+**Enrichment**
+- Lyrics from [LRCLIB](https://lrclib.net): written into the file tag only after you confirm; synced lyrics optionally as a `.lrc` next to the song.
+- Tags from [Discogs](https://www.discogs.com): search a release, pick fields, compare old and new per track, then write.
+- Artist info from [MusicBrainz](https://musicbrainz.org), an excerpt from Wikipedia (via Wikidata, in the UI language) and a Discogs image/profile.
+- Recommendations under albums and artists: "In your library" (computed locally from genres, years, BPM, shared playlists and listening history) and "Discover" (similar artists via ListenBrainz).
+
+**DJ tools**
+- Keys shown as Camelot plus note name ("3A · Bbm"), switchable; Camelot, Open Key and note names are recognised.
+- "Matching tracks" for a track: same key, ±1 on the Camelot wheel or relative major/minor, BPM within ±6 % (half/double tempo included).
+- Detect missing BPM and keys from the audio, in the background; fills only empty fields, writing to tags is optional.
+
+**Interface**
+- Dark design with an amber accent (switchable to pink or turquoise).
+- English and German.
+
+## Download
+
+There are no prebuilt installers yet. For now, build BeSide from source (see below).
+
+## Building from source
+
+Requirements:
+- [Rust](https://www.rust-lang.org/tools/install) (stable, edition 2024)
+- [Node.js](https://nodejs.org) 20 or newer
+- The [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system (on Windows: Microsoft C++ Build Tools and WebView2; on macOS: Xcode Command Line Tools)
+
+```sh
+git clone https://github.com/ctrl-alt-del-Till/beside.git
+cd beside
+npm install
+npm run tauri dev      # run in development mode
+npm run tauri build    # build an installer for your platform
+```
+
+Run the Rust tests with:
+
+```sh
+cd src-tauri
+cargo test
+```
+
+## Setting up the online services
+
+All services are optional. Everything else works offline.
+
+| Service | What it is used for | How to sign in |
+| --- | --- | --- |
+| ListenBrainz | Scrobbling, "Discover" recommendations | Personal token from [listenbrainz.org/settings](https://listenbrainz.org/settings/), in Settings |
+| Last.fm | Scrobbling, loved tracks | Desktop sign-in in Settings; needs your own API key (see below) |
+| Discogs | Tag import, artist images | Personal token from [discogs.com/settings/developers](https://www.discogs.com/settings/developers), in Settings |
+| LRCLIB, MusicBrainz, Wikipedia | Lyrics, artist info | No sign-in needed |
+
+**Last.fm API key:** Since December 2026, Last.fm only issues API keys to Pro subscribers. BeSide does not ship
+a key. If you have one, create `lastfm.json` in the app's config folder:
+
+```json
+{ "api_key": "your key", "api_secret": "your secret" }
+```
+
+- Windows: `%APPDATA%\dev.musikplayer.app\lastfm.json`
+- macOS: `~/Library/Application Support/dev.musikplayer.app/lastfm.json`
+
+Without this file, Last.fm stays switched off. Never commit this file.
+
+## Built with
+
+[Tauri 2](https://tauri.app), Rust, React, TypeScript, Vite, SQLite (rusqlite, FTS5), symphonia, cpal, lofty,
+notify, rustfft and TanStack Virtual.
+
+Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and LRCLIB.
+
+## Status and roadmap
+
+BeSide 0.9 is a beta. Planned before 1.0 and after:
+- Prebuilt installers for Windows and macOS (GitHub Actions)
+- Export playlists as Serato crates
+- DSD (DSF) playback
+- Navidrome / Subsonic as a second source
+- Equalizer and themes
+
+## License
+
+No license has been chosen yet. Until then, all rights are reserved by the author.
