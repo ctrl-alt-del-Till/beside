@@ -134,13 +134,14 @@ export function rulesFromSearch(query: string, f: SearchFilters): SmartRules {
   };
   anyOf("genre", f.genres);
   anyOf("format", f.formats);
+  anyOf("key", f.keys);
   if (f.minRating !== null) rules.push(rule("rating", "greater", String(f.minRating - 1)));
   if (f.bpmMin !== null || f.bpmMax !== null) rules.push(rule("bpm", "between", String(f.bpmMin ?? 0), String(f.bpmMax ?? 999)));
   return { root: group("all", rules), limit: null, sort: "artist", seed: newSeed() };
 }
 
 export function nameFromSearch(query: string, f: SearchFilters): string {
-  const parts = [query.trim(), ...f.genres, ...f.formats];
+  const parts = [query.trim(), ...f.genres, ...f.formats, ...f.keys];
   if (f.minRating) parts.push(t.smart.minStars(f.minRating));
   if (f.bpmMin !== null || f.bpmMax !== null) parts.push(`${f.bpmMin ?? ""}–${f.bpmMax ?? ""} BPM`);
   return parts.filter(Boolean).join(" · ") || t.smart.defaultName;

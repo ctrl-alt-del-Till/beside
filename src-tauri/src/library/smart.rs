@@ -208,6 +208,14 @@ fn rule_sql(r: &Rule, now: i64, params: &mut Vec<Value>) -> Option<String> {
                 _ => inner.to_string(),
             })
         }
+        (Kind::Text, op @ (Op::Is | Op::IsNot)) if r.field == Field::Key && super::camelot::code(&r.value).is_some() => {
+            // "8A", "Am" and "A minor" are the same key.
+            params.push(Value::Text(r.value.trim().to_string()));
+            Some(match op {
+                Op::Is => format!("camelot({col}) = camelot(?)"),
+                _ => format!("COALESCE(camelot({col}), '') <> camelot(?)"),
+            })
+        }
         (Kind::Text, op) => {
             if r.value.trim().is_empty() && !matches!(op, Op::Is | Op::IsNot) {
                 return None;

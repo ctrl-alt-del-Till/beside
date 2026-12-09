@@ -3,6 +3,8 @@ import { t } from "../i18n";
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { PanelRightOpen } from "lucide-react";
 import { useApp } from "../lib/app";
+import { DETAIL_TABS } from "../lib/dj";
+import { analysisStart } from "../lib/analysis";
 import { usePersistentState } from "../lib/persist";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
@@ -48,6 +50,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
   const detail = selectedRows.length === 1 ? selectedRows[0] : null;
   const [detailOpen, setDetailOpen] = usePersistentState("ui.detail.open", "1", ["1", "0"]);
   const showDetail = detail !== null && detailOpen === "1";
+  const [detailTab, setDetailTab] = usePersistentState("ui.detail.tab", "details", DETAIL_TABS);
 
   // Ctrl/Cmd+P: add the selection to a playlist. Delete: remove from playlist.
   useEffect(() => {
@@ -77,6 +80,18 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: t.menu.editTagsKey, onClick: (rows) => app.editTags(rows) },
     { label: t.menu.findLyrics, onClick: (rows) => app.findLyrics(rows) },
     { label: t.menu.discogs, onClick: (rows) => app.findDiscogs(rows) },
+    ...(menu?.rows.some((r) => !r.bpm || !r.musicalKey?.trim())
+      ? [
+          {
+            label: t.menu.analyse,
+            onClick: (rows: TrackRow[]) =>
+              analysisStart(rows.filter((r) => !r.bpm || !r.musicalKey?.trim()).map((r) => r.id)).then(
+                () => app.toast(t.menu.analyseStarted),
+                (e) => app.toast(errorText(e)),
+              ),
+          },
+        ]
+      : []),
     { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) },
     ...(extraActions ?? []),
   ];
@@ -108,7 +123,9 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           onReorder={onReorder}
         />
       </div>
-      {detail && showDetail && <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} />}
+      {detail && showDetail && (
+        <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} tab={detailTab} onTab={setDetailTab} />
+      )}
       {detail && !showDetail && (
         <button className="detail-rail" aria-label={t.detail.show} title={t.detail.showHint} onClick={() => setDetailOpen("1")}>
           <PanelRightOpen size={16} />
@@ -129,6 +146,19 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
               {a.label}
             </button>
           ))}
+          {menu.rows.length === 1 && (menu.rows[0].camelot || menu.rows[0].bpm) && (
+            <button
+              className="menu-item"
+              onClick={() => {
+                setSelected(new Set([rowKey(menu.rows[0])]));
+                setDetailTab("dj");
+                setDetailOpen("1");
+                setMenu(null);
+              }}
+            >
+              {t.menu.matching}
+            </button>
+          )}
           {menu.rows.length === 1 && menu.rows[0].albumId !== null && (
             <button className="menu-item" onClick={() => { app.openAlbum(menu.rows[0].albumId!); setMenu(null); }}>
               {t.menu.goToAlbum}

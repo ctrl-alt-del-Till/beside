@@ -173,6 +173,12 @@ const MIGRATIONS: &[&str] = &[
         fetched_at  INTEGER NOT NULL
     );
     "#,
+    // v10: BPM and key from the audio analysis, kept apart so rescans don't lose them.
+    r#"
+    ALTER TABLE tracks ADD COLUMN analyzed_at INTEGER;
+    ALTER TABLE tracks ADD COLUMN analyzed_bpm REAL;
+    ALTER TABLE tracks ADD COLUMN analyzed_key TEXT;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.
@@ -204,6 +210,13 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
         1,
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(crate::library::search::search_text(&ctx.get::<String>(0)?)),
+    )?;
+    // Camelot code of a key in any notation ("Bbm" → "3A"), NULL if it is not a key.
+    conn.create_scalar_function(
+        "camelot",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(ctx.get::<Option<String>>(0)?.and_then(|k| crate::library::camelot::code(&k))),
     )?;
     // Case- and umlaut-insensitive comparisons in smart playlist rules.
     conn.create_scalar_function(

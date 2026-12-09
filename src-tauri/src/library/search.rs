@@ -216,11 +216,14 @@ pub struct SearchFilters {
     pub formats: Vec<String>,
     pub bpm_min: Option<f64>,
     pub bpm_max: Option<f64>,
+    /// Camelot codes ("8A").
+    #[serde(default)]
+    pub keys: Vec<String>,
 }
 
 impl SearchFilters {
     pub fn is_empty(&self) -> bool {
-        self.genres.is_empty() && self.min_rating.is_none() && self.formats.is_empty() && self.bpm_min.is_none() && self.bpm_max.is_none()
+        self.genres.is_empty() && self.min_rating.is_none() && self.formats.is_empty() && self.bpm_min.is_none() && self.bpm_max.is_none() && self.keys.is_empty()
     }
 
     /// SQL condition on `t` (tracks) and its parameters.
@@ -247,6 +250,10 @@ impl SearchFilters {
         if let Some(max) = self.bpm_max {
             cond.push("t.bpm <= ?".into());
             params.push(Box::new(max));
+        }
+        if !self.keys.is_empty() {
+            cond.push(format!("camelot(t.musical_key) IN ({})", vec!["?"; self.keys.len()].join(", ")));
+            params.extend(self.keys.iter().map(|k| Box::new(k.to_uppercase()) as Box<dyn ToSql>));
         }
         (cond.join(" AND "), params)
     }
@@ -398,6 +405,8 @@ impl Library {
 pub struct FilterOptions {
     pub genres: Vec<String>,
     pub formats: Vec<String>,
+    /// Camelot codes present in the library.
+    pub keys: Vec<String>,
 }
 
 #[tauri::command]
@@ -421,6 +430,7 @@ pub fn search_filter_options(lib: State<'_, Library>) -> Result<FilterOptions, S
         )
         .map_err(|e| e.to_string())?,
         formats: list("SELECT format FROM tracks GROUP BY format ORDER BY COUNT(*) DESC").map_err(|e| e.to_string())?,
+        keys: list("SELECT DISTINCT camelot(musical_key) AS k FROM tracks WHERE k IS NOT NULL").map_err(|e| e.to_string())?,
     })
 }
 
@@ -542,6 +552,21 @@ mod tests {
         let f = SearchFilters { bpm_min: Some(120.0), bpm_max: Some(128.0), genres: vec!["electronic".into()], ..Default::default() };
         assert_eq!(titles(&run(&conn, "", &f)), vec!["Bachelorette", "Hunter"]);
         assert_eq!(run(&conn, "", &SearchFilters::default()).track_total, 0);
+    }
+
+    #[test]
+    fn key_filter_by_camelot_whatever_the_notation() {
+        let conn = library();
+        conn.execute("UPDATE tracks SET musical_key = 'Am' WHERE title = 'Hunter'", []).unwrap();
+        conn.execute("UPDATE tracks SET musical_key = '8A' WHERE title = 'Bachelorette'", []).unwrap();
+        conn.execute("UPDATE tracks SET musical_key = 'C major' WHERE title = 'Jóga'", []).unwrap();
+        let f = SearchFilters { keys: vec!["8a".into()], ..Default::default() };
+        let r = run(&conn, "", &f);
+        let mut t = titles(&r);
+        t.sort();
+        assert_eq!(t, vec!["Bachelorette", "Hunter"]);
+        let f = SearchFilters { keys: vec!["8A".into(), "8B".into()], ..Default::default() };
+        assert_eq!(run(&conn, "", &f).track_total, 3);
     }
 
     /// Timing check for milestone 5: `cargo test --release -- --ignored search_50k --nocapture`

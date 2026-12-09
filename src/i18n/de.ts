@@ -25,9 +25,21 @@ export const de = {
     reading: (done: string, total: string) => `Lese Tags … ${done} / ${total}`,
     finishing: "Räume auf …",
     covers: (done: string, total: string) => `Lade Cover … ${done} / ${total}`,
+    analysing: (done: string, total: string) => `Ermittle Tonart/BPM … ${done} / ${total}`,
   },
 
   settings: {
+    analysis: "Tonart & BPM",
+    analysisHint:
+      "Ermittelt fehlende Tonarten und BPM aus dem Audio, je Titel zwei Minuten aus der Mitte. Vorhandene Werte bleiben unverändert. Es ist eine Schätzung: BPM meist zuverlässig, die Tonart in etwa zwei von drei Fällen richtig.",
+    analysisMissing: (n: string) => `${n} Titel ohne Tonart oder BPM sind noch nicht analysiert.`,
+    analysisNone: "Alle Titel haben Tonart und BPM oder sind schon analysiert.",
+    analyse: "Fehlende ermitteln",
+    analysisCancel: "Abbrechen",
+    analysisLast: (done: string, bpm: string, key: string, failed: string, cancelled: boolean) =>
+      `Letzte Analyse: ${done} Titel, BPM für ${bpm} und Tonart für ${key} gefunden${failed !== "0" ? `, ${failed} nicht lesbar` : ""}${cancelled ? " (abgebrochen)" : ""}.`,
+    analysisWriteTags: "Erkannte Werte in die Datei-Tags schreiben",
+    analysisWriteTagsHint: "Dann sehen auch andere Programme (Serato, Rekordbox, Eversolo) BPM und Tonart. Sonst stehen sie nur in der Bibliothek.",
     title: "Einstellungen",
     folders: "Musikordner",
     pickFolder: "Musikordner wählen",
@@ -46,6 +58,8 @@ export const de = {
     language: "Sprache",
     languageHint: "Die Oberfläche lädt dabei kurz neu, die Wiedergabe läuft weiter.",
     accent: "Akzentfarbe",
+    keyFormat: "Tonart anzeigen als",
+    keyFormats: { both: "Camelot + Tonart (3A · Bbm)", camelot: "Nur Camelot (3A)", raw: "Wie im Tag" },
     themes: { amber: "Bernstein", pink: "Pink", turquoise: "Türkis" },
     files: "Dateien",
     writeBack: "Sterne und Kommentare aus der Trackliste auch in die Dateien schreiben",
@@ -157,6 +171,9 @@ export const de = {
     findLyrics: "Songtext suchen …",
     findLyricsMany: "Songtexte suchen …",
     discogs: "Bei Discogs suchen …",
+    matching: "Passende Titel",
+    analyse: "Tonart/BPM ermitteln",
+    analyseStarted: "Tonart/BPM werden im Hintergrund ermittelt.",
     goToAlbum: "Zum Album",
     goToArtist: "Zu Künstler:in",
     reveal: navigator.userAgent.includes("Mac") ? "Im Finder zeigen" : "Speicherort im Explorer öffnen",
@@ -223,6 +240,16 @@ export const de = {
     noLyrics: "Kein Songtext in der Datei.",
     search: "Suchen …",
     jumpTo: (time: string) => `Zu ${time} springen`,
+    dj: "DJ",
+    djRule: "Gleiche Tonart, ±1 auf dem Camelot-Rad oder Dur/Moll-Wechsel; BPM ±6 %, auch halbes oder doppeltes Tempo.",
+    djNothing: "Der Titel hat weder Tonart noch BPM im Tag. Ohne sie lässt sich nichts Passendes finden.",
+    djEmpty: "Nichts Passendes in der Bibliothek.",
+    djCount: (n: number, more: boolean) => (n === 1 ? "1 passender Titel" : `${more ? "Die besten " : ""}${n} passenden Titel`),
+    djSame: "gleiche Tonart",
+    djAdjacent: "±1 auf dem Rad",
+    djRelative: "Dur/Moll",
+    djHalf: "halbes Tempo",
+    djDouble: "doppeltes Tempo",
   },
 
   comment: {
@@ -335,6 +362,7 @@ export const de = {
     remove: (label: string) => `${label}-Filter entfernen`,
     from: "von",
     to: "bis",
+    addCompatible: "Passende Tonarten dazunehmen (±1, Dur/Moll)",
   },
 
   smart: {
@@ -495,6 +523,7 @@ export const de = {
 
   /** Error codes from the backend ("err:<code>:<detail>"), see src/lib/errors.ts. */
   errors: {
+    "analysis.running": () => "Es läuft bereits eine Analyse.",
     "library.folder_not_found": (path: string) => `Ordner nicht gefunden: ${path}`,
     "library.folder_inside": (parent: string) => `Der Ordner ist bereits enthalten in ${parent}`,
     "lyrics.unreachable": (detail: string) => `LRCLIB nicht erreichbar: ${detail}`,

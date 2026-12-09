@@ -24,9 +24,21 @@ export const en: Messages = {
     reading: (done, total) => `Reading tags … ${done} / ${total}`,
     finishing: "Cleaning up …",
     covers: (done, total) => `Loading covers … ${done} / ${total}`,
+    analysing: (done, total) => `Detecting key/BPM … ${done} / ${total}`,
   },
 
   settings: {
+    analysis: "Key & BPM",
+    analysisHint:
+      "Detects missing keys and BPM from the audio, two minutes from the middle of each track. Existing values stay as they are. It is an estimate: BPM is mostly reliable, the key is right in about two out of three cases.",
+    analysisMissing: (n) => `${n} tracks without key or BPM have not been analysed yet.`,
+    analysisNone: "All tracks have key and BPM or have already been analysed.",
+    analyse: "Detect missing",
+    analysisCancel: "Cancel",
+    analysisLast: (done, bpm, key, failed, cancelled) =>
+      `Last analysis: ${done} tracks, found BPM for ${bpm} and key for ${key}${failed !== "0" ? `, ${failed} unreadable` : ""}${cancelled ? " (cancelled)" : ""}.`,
+    analysisWriteTags: "Write detected values into the file tags",
+    analysisWriteTagsHint: "Then other programs (Serato, Rekordbox, Eversolo) see BPM and key too. Otherwise they are only in the library.",
     title: "Settings",
     folders: "Music folders",
     pickFolder: "Choose music folder",
@@ -45,6 +57,8 @@ export const en: Messages = {
     language: "Language",
     languageHint: "The interface reloads briefly; playback keeps going.",
     accent: "Accent color",
+    keyFormat: "Show keys as",
+    keyFormats: { both: "Camelot + key (3A · Bbm)", camelot: "Camelot only (3A)", raw: "As in the tag" },
     themes: { amber: "Amber", pink: "Pink", turquoise: "Turquoise" },
     files: "Files",
     writeBack: "Also write stars and comments from the track list into the files",
@@ -155,6 +169,9 @@ export const en: Messages = {
     findLyrics: "Find lyrics …",
     findLyricsMany: "Find lyrics …",
     discogs: "Search Discogs …",
+    matching: "Matching tracks",
+    analyse: "Detect key/BPM",
+    analyseStarted: "Detecting key/BPM in the background.",
     goToAlbum: "Go to album",
     goToArtist: "Go to artist",
     reveal: navigator.userAgent.includes("Mac") ? "Show in Finder" : "Show in Explorer",
@@ -221,6 +238,16 @@ export const en: Messages = {
     noLyrics: "No lyrics in the file.",
     search: "Search …",
     jumpTo: (time) => `Jump to ${time}`,
+    dj: "DJ",
+    djRule: "Same key, ±1 on the Camelot wheel or major/minor switch; BPM ±6 %, half or double tempo included.",
+    djNothing: "This track has neither key nor BPM in its tags. Without them nothing matching can be found.",
+    djEmpty: "Nothing matching in the library.",
+    djCount: (n, more) => (n === 1 ? "1 matching track" : `${more ? "Top " : ""}${n} matching tracks`),
+    djSame: "same key",
+    djAdjacent: "±1 on the wheel",
+    djRelative: "major/minor",
+    djHalf: "half tempo",
+    djDouble: "double tempo",
   },
 
   comment: {
@@ -333,6 +360,7 @@ export const en: Messages = {
     remove: (label) => `Remove ${label} filter`,
     from: "from",
     to: "to",
+    addCompatible: "Add compatible keys (±1, major/minor)",
   },
 
   smart: {
@@ -491,6 +519,7 @@ export const en: Messages = {
   },
 
   errors: {
+    "analysis.running": () => "An analysis is already running.",
     "library.folder_not_found": (path) => `Folder not found: ${path}`,
     "library.folder_inside": (parent) => `The folder is already included in ${parent}`,
     "lyrics.unreachable": (detail) => `LRCLIB unreachable: ${detail}`,

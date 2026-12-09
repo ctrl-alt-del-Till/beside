@@ -28,6 +28,8 @@ pub struct TrackRow {
     pub bit_depth: Option<u8>,
     pub bpm: Option<f64>,
     pub musical_key: Option<String>,
+    /// Camelot code of the key ("3A"), if it could be read.
+    pub camelot: Option<String>,
     pub play_count: u32,
     pub path: String,
     pub album_artist: String,
@@ -62,6 +64,7 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         sample_rate: r.get(o + 14)?,
         bit_depth: r.get(o + 15)?,
         bpm: r.get(o + 16)?,
+        camelot: r.get::<_, Option<String>>(o + 17)?.as_deref().and_then(super::camelot::code),
         musical_key: r.get(o + 17)?,
         play_count: r.get(o + 18)?,
         path: r.get(o + 19)?,

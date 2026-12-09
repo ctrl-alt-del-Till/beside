@@ -41,6 +41,19 @@ pub async fn edit_tags(
     if changes.is_empty() && cover == CoverChange::Keep {
         return Ok(EditResult { written: 0, failed: Vec::new() });
     }
+    // Edited by hand: the analysis result must not come back on the rescan.
+    if changes.bpm.is_some() || changes.musical_key.is_some() {
+        let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare_cached(
+                "UPDATE tracks SET analyzed_bpm = CASE WHEN ?2 THEN NULL ELSE analyzed_bpm END,
+                    analyzed_key = CASE WHEN ?3 THEN NULL ELSE analyzed_key END WHERE id = ?1",
+            )
+            .map_err(|e| e.to_string())?;
+        for id in &track_ids {
+            stmt.execute(rusqlite::params![id, changes.bpm.is_some(), changes.musical_key.is_some()]).map_err(|e| e.to_string())?;
+        }
+    }
     let (written, failed, dirs) = tauri::async_runtime::spawn_blocking(move || {
         let (mut written, mut failed, mut dirs) = (0, Vec::new(), Vec::new());
         for path in &paths {
@@ -98,7 +111,7 @@ pub async fn image_preview(path: String) -> Result<Response, String> {
 }
 
 /// Settings the frontend may read and change.
-const UI_SETTINGS: [&str; 2] = [SETTING_WRITE_BACK, super::lyrics::SETTING_WRITE_LRC];
+const UI_SETTINGS: [&str; 3] = [SETTING_WRITE_BACK, super::lyrics::SETTING_WRITE_LRC, super::analysis::SETTING_WRITE_TAGS];
 
 #[tauri::command]
 pub fn app_setting_get(key: String, lib: State<'_, Library>) -> Result<Option<String>, String> {

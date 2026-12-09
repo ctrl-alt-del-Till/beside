@@ -297,7 +297,14 @@ export default function App() {
         activePlaylistId={route.view === "playlist" ? route.id : null}
         onOpenPlaylist={(id) => (route.view === "playlist" ? setRoute({ view: "playlist", id }) : navigate({ view: "playlist", id }))}
         onPlaylistsChanged={playlists.refresh}
-        footer={<ScanIndicator scanning={status?.scanning ?? false} progress={library.progress} />}
+        footer={
+          <ScanIndicator
+            scanning={status?.scanning ?? false}
+            progress={library.progress}
+            analysing={library.analysis.running}
+            analysis={library.analysis.progress}
+          />
+        }
       />
       <main className="content" ref={setScrollEl}>
         <ScrollContext.Provider value={scrollEl}>

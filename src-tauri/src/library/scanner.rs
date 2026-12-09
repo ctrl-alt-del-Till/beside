@@ -283,8 +283,11 @@ fn upsert_track(
             album = excluded.album, album_id = excluded.album_id, track_no = excluded.track_no,
             disc_no = excluded.disc_no, year = excluded.year, genre = excluded.genre,
             duration_ms = excluded.duration_ms, format = excluded.format, bitrate = excluded.bitrate,
-            sample_rate = excluded.sample_rate, bit_depth = excluded.bit_depth, bpm = excluded.bpm,
-            musical_key = excluded.musical_key, comment = excluded.comment,
+            sample_rate = excluded.sample_rate, bit_depth = excluded.bit_depth,
+            -- Values from the audio analysis fill in where the tags have none.
+            bpm = COALESCE(NULLIF(excluded.bpm, 0), tracks.analyzed_bpm),
+            musical_key = COALESCE(NULLIF(TRIM(excluded.musical_key), ''), tracks.analyzed_key),
+            comment = excluded.comment,
             rg_track_gain = excluded.rg_track_gain, rg_track_peak = excluded.rg_track_peak,
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
             file_size = excluded.file_size, file_mtime = excluded.file_mtime,
@@ -348,10 +351,17 @@ fn unix_secs(t: SystemTime) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::db;
     use std::fs;
+
+    /// Updates an existing track as a rescan would, with these BPM/key tags.
+    pub(crate) fn rescan_with(conn: &Connection, path: &str, bpm: Option<f64>, key: Option<&str>) {
+        let file = FoundFile { path: path.into(), size: 1, mtime: 1 };
+        let meta = TrackMeta { title: "x".into(), format: "FLAC".into(), bpm, musical_key: key.map(str::to_string), ..Default::default() };
+        upsert_track(conn, &file, &meta, None, 0).unwrap();
+    }
 
     /// Writes a tiny valid PCM WAV file (mono, 8 kHz, 16 bit).
     fn write_wav(path: &Path, samples: usize) {

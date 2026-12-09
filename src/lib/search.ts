@@ -8,12 +8,14 @@ export interface SearchFilters {
   formats: string[];
   bpmMin: number | null;
   bpmMax: number | null;
+  /** Camelot codes ("8A"). */
+  keys: string[];
 }
 
-export const NO_FILTERS: SearchFilters = { genres: [], minRating: null, formats: [], bpmMin: null, bpmMax: null };
+export const NO_FILTERS: SearchFilters = { genres: [], minRating: null, formats: [], bpmMin: null, bpmMax: null, keys: [] };
 
 export const hasFilters = (f: SearchFilters) =>
-  f.genres.length > 0 || f.minRating !== null || f.formats.length > 0 || f.bpmMin !== null || f.bpmMax !== null;
+  f.genres.length > 0 || f.minRating !== null || f.formats.length > 0 || f.bpmMin !== null || f.bpmMax !== null || f.keys.length > 0;
 
 export interface ArtistHit {
   name: string;
@@ -33,6 +35,7 @@ export interface SearchResults {
 export interface FilterOptions {
   genres: string[];
   formats: string[];
+  keys: string[];
 }
 
 export const searchLibrary = (query: string, filters: SearchFilters) =>

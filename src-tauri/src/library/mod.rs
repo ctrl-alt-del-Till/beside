@@ -1,8 +1,11 @@
 //! Music library: folders, background scanning and Tauri commands.
 
+pub mod analysis;
 pub mod artist_info;
+pub mod camelot;
 pub mod covers;
 pub mod discogs;
+pub mod dj;
 pub mod edit;
 pub mod lyrics;
 pub mod playlists;
@@ -46,6 +49,7 @@ pub struct Library {
     watcher: Mutex<Option<FolderWatcher>>,
     /// Search word list, keyed by the database state it was built from.
     vocab: Mutex<search::VocabCache>,
+    analysis: analysis::AnalysisState,
 }
 
 /// Scan requests waiting for the scan thread. A full scan supersedes everything else.
@@ -89,6 +93,7 @@ impl Library {
             cancel: Arc::new(AtomicBool::new(false)),
             watcher: Mutex::new(None),
             vocab: Mutex::new(None),
+            analysis: Default::default(),
         })
     }
 

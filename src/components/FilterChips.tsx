@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { searchFilterOptions, type FilterOptions, type SearchFilters } from "../lib/search";
+import { CAMELOT_CODES, compatibleKeys, keyName } from "../lib/keys";
 import { Menu } from "./Menu";
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   revision: number;
 }
 
-type Open = { kind: "genre" | "rating" | "format" | "bpm"; x: number; y: number } | null;
+type Open = { kind: "genre" | "rating" | "format" | "bpm" | "key"; x: number; y: number } | null;
 
 const BPM_PRESETS: [number, number][] = [
   [70, 90],
@@ -22,7 +23,7 @@ const BPM_PRESETS: [number, number][] = [
 ];
 
 export function FilterChips({ filters, onChange, revision }: Props) {
-  const [options, setOptions] = useState<FilterOptions>({ genres: [], formats: [] });
+  const [options, setOptions] = useState<FilterOptions>({ genres: [], formats: [], keys: [] });
   const [open, setOpen] = useState<Open>(null);
   const [genreFilter, setGenreFilter] = useState("");
 
@@ -64,6 +65,12 @@ export function FilterChips({ filters, onChange, revision }: Props) {
         onClear={() => onChange({ ...filters, formats: [] })}
       />
       <Chip label="BPM" value={bpmLabel} onOpen={openAt("bpm")} onClear={() => onChange({ ...filters, bpmMin: null, bpmMax: null })} />
+      <Chip
+        label={t.columns.key}
+        value={filters.keys.length ? summarize(filters.keys) : null}
+        onOpen={openAt("key")}
+        onClear={() => onChange({ ...filters, keys: [] })}
+      />
 
       {open && (
         <Menu x={open.x} y={open.y} onClose={() => setOpen(null)}>
@@ -92,6 +99,29 @@ export function FilterChips({ filters, onChange, revision }: Props) {
                 {options.genres.length === 0 && <div className="menu-empty">{t.chips.noGenres}</div>}
               </div>
             </>
+          )}
+          {open.kind === "key" && (
+            <div className="key-picker">
+              <div className="key-grid">
+                {CAMELOT_CODES.map((k) => (
+                  <button
+                    key={k}
+                    className={`key-cell${filters.keys.includes(k) ? " on" : ""}${k.endsWith("B") ? " major" : ""}`}
+                    disabled={!options.keys.includes(k) && !filters.keys.includes(k)}
+                    title={`${k} · ${keyName(k)}`}
+                    onClick={() => onChange({ ...filters, keys: toggle(filters.keys, k) })}
+                  >
+                    <span className="key-code">{k}</span>
+                    <span className="key-name">{keyName(k)}</span>
+                  </button>
+                ))}
+              </div>
+              {filters.keys.length === 1 && (
+                <button className="menu-item" onClick={() => onChange({ ...filters, keys: compatibleKeys(filters.keys[0]) })}>
+                  {t.chips.addCompatible}
+                </button>
+              )}
+            </div>
           )}
           {open.kind === "rating" &&
             [5, 4, 3, 2, 1].map((r) => (

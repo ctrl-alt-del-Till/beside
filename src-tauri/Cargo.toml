@@ -36,6 +36,7 @@ rtrb = "0.4.1"
 ureq = "3.6.0"
 md5 = "0.8.1"
 tauri-plugin-opener = "2"
+rustfft = "6.4"
 
 
 [target.'cfg(windows)'.dependencies]

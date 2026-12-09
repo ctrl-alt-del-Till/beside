@@ -1,10 +1,14 @@
 import { Loader2 } from "lucide-react";
 import { t } from "../i18n";
+import type { AnalysisProgress } from "../lib/analysis";
 import { formatCount, type ScanProgress } from "../lib/library";
 
 interface Props {
   scanning: boolean;
   progress: ScanProgress | null;
+  /** BPM/key analysis, shown when no scan runs. */
+  analysing?: boolean;
+  analysis?: AnalysisProgress | null;
 }
 
 export function scanLabel(progress: ScanProgress | null): string {
@@ -21,14 +25,26 @@ export function scanLabel(progress: ScanProgress | null): string {
   }
 }
 
-export function ScanIndicator({ scanning, progress }: Props) {
+export function analysisLabel(p: AnalysisProgress | null | undefined): string {
+  return t.scan.analysing(formatCount(p?.done ?? 0), p ? formatCount(p.total) : "…");
+}
+
+export function ScanIndicator({ scanning, progress, analysing, analysis }: Props) {
+  if (!scanning && analysing) {
+    const pct = analysis && analysis.total > 0 ? (analysis.done / analysis.total) * 100 : null;
+    return <Indicator label={analysisLabel(analysis)} pct={pct} />;
+  }
   if (!scanning) return null;
   const pct = (progress?.phase === "reading" || progress?.phase === "covers") && progress.total > 0 ? (progress.done / progress.total) * 100 : null;
+  return <Indicator label={scanLabel(progress)} pct={pct} />;
+}
+
+function Indicator({ label, pct }: { label: string; pct: number | null }) {
   return (
     <div className="scan-indicator" role="status">
       <div className="scan-label">
         <Loader2 size={14} className="spin" />
-        <span>{scanLabel(progress)}</span>
+        <span>{label}</span>
       </div>
       <div className={`scan-bar${pct === null ? " indeterminate" : ""}`}>
         <div style={{ width: pct === null ? undefined : `${pct}%` }} />

@@ -22,6 +22,7 @@ export interface TrackRow {
   bitDepth: number | null;
   bpm: number | null;
   musicalKey: string | null;
+  camelot: string | null;
   playCount: number;
   path: string;
   albumArtist: string;

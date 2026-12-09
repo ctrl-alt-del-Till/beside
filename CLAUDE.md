@@ -138,7 +138,11 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 
 ## Später
 
-- DJ-Funktionen: BPM und Tonart anzeigen und filtern, kompatible Tonarten nach Camelot-Rad vorschlagen, Playlists als Serato-Crates exportieren.
+- DJ-Funktionen (in Arbeit): BPM und Tonart anzeigen und filtern, kompatible Tonarten nach Camelot-Rad vorschlagen, Playlists als Serato-Crates exportieren. Entschieden:
+  - Tonart-Anzeige „3A · Bbm“ (Camelot + Tonart), umschaltbar (nur Camelot / wie im Tag). Erkennt Camelot, Open Key und Notennamen.
+  - Passende Titel: Reiter „DJ“ im Detailbereich und Rechtsklick „Passende Titel“. Kompatibel = gleiche Tonart, ±1 auf dem Rad, Dur/Moll-Wechsel; BPM ±6 %, halbe/doppelte BPM zählen mit.
+  - Fehlende Tonart/BPM per eigener Audioanalyse in Rust (Onset-Autokorrelation, Chromagramm + Krumhansl-Profile; 2 min aus der Mitte). Nur manuell (Einstellungen „Fehlende ermitteln“, Rechtsklick „Tonart/BPM ermitteln“), füllt nur leere Felder. Ergebnis in die DB (`analyzed_*` übersteht Rescans), in die Datei-Tags nur per Einstellung (Standard aus).
+  - Spektrum-Analyzer (LED-Segmente) in der Player-Leiste, FFT in Rust, Klick wechselt Stil (LED / Balken / aus).
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.

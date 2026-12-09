@@ -769,3 +769,38 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .link-cell:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Camelot key picker in the filter chips */
+.key-picker { padding: 6px; }
+.key-grid { display: grid; grid-template-columns: repeat(12, 44px); gap: 4px; margin-bottom: 4px; }
+.key-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; cursor: pointer;
+}
+.key-cell.major { background: var(--surface); }
+.key-cell:hover:not(:disabled) { border-color: var(--accent); }
+.key-cell.on { border-color: var(--accent); background: var(--accent-tint); }
+.key-cell:disabled { opacity: 0.3; cursor: default; }
+.key-code { font-size: 12px; font-weight: 700; }
+.key-name { font-size: 10px; color: var(--text-muted); }
+
+/* DJ tab: matching tracks */
+.dj-basis { font-size: 13px; color: var(--accent); font-weight: 600; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.dj-rule { font-weight: 400; line-height: 1.45; margin-bottom: 14px; }
+.dj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dj-item {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 6px;
+  padding: 6px 4px 6px 8px; border-radius: 6px;
+}
+.dj-item:hover { background: var(--surface-hover); }
+.dj-play {
+  grid-column: 1; grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; min-width: 0;
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.dj-title, .dj-artist { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-play:hover .dj-title { color: var(--accent); }
+.dj-artist { font-size: 12px; color: var(--text-muted); }
+.dj-meta { grid-column: 1; grid-row: 2; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dj-key.same { color: var(--accent); }
+.dj-enqueue { grid-column: 2; grid-row: 1 / span 2; align-self: center; opacity: 0; }
+.dj-item:hover .dj-enqueue, .dj-enqueue:focus-visible { opacity: 1; }

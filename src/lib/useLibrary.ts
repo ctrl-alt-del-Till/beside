@@ -12,6 +12,7 @@ import {
   type ScanProgress,
   type ScanSummary,
 } from "./library";
+import { analysisCancel, analysisStart, analysisStatus, onAnalysisFinished, onAnalysisProgress, type AnalysisProgress, type AnalysisSummary } from "./analysis";
 
 export interface LibraryState {
   status: LibraryStatus | null;
@@ -24,6 +25,10 @@ export interface LibraryState {
   removeFolder: (path: string) => Promise<void>;
   rescan: () => Promise<void>;
   rescanFull: () => Promise<void>;
+  /** BPM/key analysis: progress while it runs (null otherwise), last result, tracks still missing values. */
+  analysis: { running: boolean; progress: AnalysisProgress | null; last: AnalysisSummary | null; missing: number | null };
+  analyze: (trackIds?: number[]) => Promise<void>;
+  cancelAnalysis: () => Promise<void>;
 }
 
 export function useLibrary(): LibraryState {
@@ -32,6 +37,12 @@ export function useLibrary(): LibraryState {
   const [lastScan, setLastScan] = useState<ScanSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [analysis, setAnalysis] = useState<LibraryState["analysis"]>({ running: false, progress: null, last: null, missing: null });
+
+  const refreshAnalysis = useCallback(
+    () => analysisStatus().then((s) => setAnalysis((a) => ({ ...a, running: s.running, missing: s.missing })), console.error),
+    [],
+  );
 
   const refresh = useCallback(() => libraryStatus().then(setStatus, (e) => setError(errorText(e))), []);
 
@@ -48,10 +59,19 @@ export function useLibrary(): LibraryState {
         else setError(r.Err);
         setRevision((n) => n + 1);
         refresh();
+        refreshAnalysis();
+      }),
+      onAnalysisProgress((p) => setAnalysis((a) => ({ ...a, running: true, progress: p }))),
+      onAnalysisFinished((r) => {
+        setAnalysis((a) => ({ ...a, running: false, progress: null, last: "Ok" in r ? r.Ok : a.last }));
+        if ("Err" in r) setError(errorText(r.Err));
+        setRevision((n) => n + 1);
+        refreshAnalysis();
       }),
     ];
+    refreshAnalysis();
     return () => unlisten.forEach((p) => p.then((f) => f()));
-  }, [refresh]);
+  }, [refresh, refreshAnalysis]);
 
   const run = useCallback(async (action: () => Promise<LibraryStatus>) => {
     try {
@@ -72,5 +92,11 @@ export function useLibrary(): LibraryState {
     removeFolder: (path) => run(() => removeMusicFolder(path)),
     rescan: () => run(rescanLibrary),
     rescanFull: () => run(rescanLibraryFull),
+    analysis,
+    analyze: async (trackIds) => {
+      await analysisStart(trackIds);
+      setAnalysis((a) => ({ ...a, running: true, progress: null }));
+    },
+    cancelAnalysis: () => analysisCancel().then(() => undefined),
   };
 }

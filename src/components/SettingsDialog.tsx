@@ -8,9 +8,12 @@ import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/pla
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
-import { scanLabel } from "./ScanIndicator";
+import { analysisLabel, scanLabel } from "./ScanIndicator";
+import { SETTING_ANALYSIS_WRITE_TAGS } from "../lib/analysis";
+import { errorText } from "../lib/errors";
 import { appSettingGet, appSettingSet } from "../lib/views";
 import { applyTheme, loadTheme, THEMES } from "../lib/theme";
+import { KEY_FORMATS, loadKeyFormat, saveKeyFormat, type KeyFormat } from "../lib/keys";
 
 interface Props {
   library: LibraryState;
@@ -102,6 +105,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         <h3>{t.settings.appearance}</h3>
         <LanguageSetting />
         <ThemeSetting />
+        <KeyFormatSetting />
       </section>
 
       <section className="settings-section">
@@ -114,6 +118,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         <SwitchSetting settingKey="lyrics.write_lrc" label={t.settings.writeLrc}>
           {t.settings.writeLrcHint}
         </SwitchSetting>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t.settings.analysis}</h3>
+        <AnalysisSetting library={library} />
       </section>
 
       <section className="settings-section">
@@ -163,6 +172,49 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         )}
       </section>
     </dialog>
+  );
+}
+
+/** Detect missing keys/BPM for the whole library, with progress and the last result. */
+function AnalysisSetting({ library }: { library: LibraryState }) {
+  const { running, progress, last, missing } = library.analysis;
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <p className="muted">{t.settings.analysisHint}</p>
+      <p className="muted">
+        {running
+          ? analysisLabel(progress)
+          : missing !== null && (missing > 0 ? t.settings.analysisMissing(formatCount(missing)) : t.settings.analysisNone)}
+      </p>
+      {last && !running && (
+        <p className="muted">
+          {t.settings.analysisLast(formatCount(last.done), formatCount(last.bpmFound), formatCount(last.keyFound), formatCount(last.failed), last.cancelled)}
+        </p>
+      )}
+      <div className="button-row">
+        {running ? (
+          <button className="btn" onClick={library.cancelAnalysis}>
+            {t.settings.analysisCancel}
+          </button>
+        ) : (
+          <button
+            className="btn"
+            disabled={!missing}
+            onClick={() => {
+              setError(null);
+              library.analyze().catch((e) => setError(errorText(e)));
+            }}
+          >
+            {t.settings.analyse}
+          </button>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
+      <SwitchSetting settingKey={SETTING_ANALYSIS_WRITE_TAGS} label={t.settings.analysisWriteTags}>
+        {t.settings.analysisWriteTagsHint}
+      </SwitchSetting>
+    </>
   );
 }
 
@@ -227,6 +279,33 @@ function LanguageSetting() {
         {LANGS.map((l) => (
           <option key={l.id} value={l.id}>
             {l.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function KeyFormatSetting() {
+  const [value, setValue] = useState(loadKeyFormat);
+  return (
+    <label className="setting-row">
+      <span>
+        {t.settings.keyFormat}
+        <small>{t.settings.languageHint}</small>
+      </span>
+      <select
+        value={value}
+        onChange={(e) => {
+          const f = e.target.value as KeyFormat;
+          saveKeyFormat(f);
+          setValue(f);
+          location.reload();
+        }}
+      >
+        {KEY_FORMATS.map((f) => (
+          <option key={f} value={f}>
+            {t.settings.keyFormats[f]}
           </option>
         ))}
       </select>

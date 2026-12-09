@@ -1,16 +1,25 @@
-import { t } from "../i18n";
-import { PanelRightClose } from "lucide-react";
+import { formatKey } from "../lib/keys";
+import { locale, t } from "../i18n";
+import { errorText } from "../lib/errors";
+import { ListPlus, PanelRightClose } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
+import { DETAIL_TABS, matchingTracks, type DetailTab, type Match } from "../lib/dj";
 import { currentLine, getLyrics, LYRICS_SAVED_EVENT, type TrackLyrics } from "../lib/lyrics";
-import { formatTime, onPlayerPosition, seek } from "../lib/player";
-import { usePersistentState } from "../lib/persist";
+import { enqueue, formatTime, onPlayerPosition, playTracks, seek } from "../lib/player";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 
-const TABS = ["details", "lyrics"] as const;
+const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
 
-export function TrackDetail({ track, playing, onClose }: { track: TrackRow; playing: boolean; onClose: () => void }) {
-  const [tab, setTab] = usePersistentState("ui.detail.tab", "details", TABS);
+interface Props {
+  track: TrackRow;
+  playing: boolean;
+  onClose: () => void;
+  tab: DetailTab;
+  onTab: (tab: DetailTab) => void;
+}
+
+export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
   const facts: [string, string][] = [
     [t.columns.artist, track.artist],
     [t.columns.album, track.album || "–"],
@@ -20,19 +29,18 @@ export function TrackDetail({ track, playing, onClose }: { track: TrackRow; play
   ];
   if (track.year) facts.push([t.columns.year, String(track.year)]);
   if (track.bpm) facts.push([t.columns.bpm, String(Math.round(track.bpm))]);
-  if (track.musicalKey) facts.push([t.columns.key, track.musicalKey]);
+  if (track.musicalKey) facts.push([t.columns.key, formatKey(track)]);
   facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
   facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
     <aside className={`track-detail tab-${tab}`} aria-label={t.detail.label}>
       <div className="track-detail-head">
         <div className="detail-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "details"} className={tab === "details" ? "active" : ""} onClick={() => setTab("details")}>
-            {t.detail.details}
-          </button>
-          <button role="tab" aria-selected={tab === "lyrics"} className={tab === "lyrics" ? "active" : ""} onClick={() => setTab("lyrics")}>
-            {t.detail.lyrics}
-          </button>
+          {DETAIL_TABS.map((id) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => onTab(id)}>
+              {TAB_LABELS[id]}
+            </button>
+          ))}
         </div>
         <button className="icon-btn small" aria-label={t.detail.hide} title={t.detail.hideShort} onClick={onClose}>
           <PanelRightClose size={16} />
@@ -41,6 +49,8 @@ export function TrackDetail({ track, playing, onClose }: { track: TrackRow; play
       <div className="track-detail-title">{track.title}</div>
       {tab === "lyrics" ? (
         <LyricsSection track={track} playing={playing} />
+      ) : tab === "dj" ? (
+        <DjSection track={track} />
       ) : (
         <>
       <dl>
@@ -60,6 +70,66 @@ export function TrackDetail({ track, playing, onClose }: { track: TrackRow; play
         </>
       )}
     </aside>
+  );
+}
+
+const LIMIT = 100;
+const pct = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const RELATION: Record<string, string> = { same: t.detail.djSame, adjacent: t.detail.djAdjacent, relative: t.detail.djRelative };
+
+/** Tracks that mix with this one: compatible key and tempo. */
+function DjSection({ track }: { track: TrackRow }) {
+  const app = useApp();
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const hasBasis = Boolean(track.camelot || (track.bpm && track.bpm > 0));
+
+  useEffect(() => {
+    let alive = true;
+    setMatches(null);
+    if (hasBasis) matchingTracks(track.id).then((m) => alive && setMatches(m), (e) => app.toast(errorText(e)));
+    return () => {
+      alive = false;
+    };
+    // `app` changes identity on every render of the app; the track decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track.id, track.camelot, track.bpm, hasBasis]);
+
+  const basis = [track.camelot && formatKey(track), track.bpm && `${Math.round(track.bpm)} BPM`].filter(Boolean).join(" · ");
+  return (
+    <>
+      {basis && <div className="dj-basis">{basis}</div>}
+      <div className="track-detail-label dj-rule">{t.detail.djRule}</div>
+      {!hasBasis && <div className="track-detail-comment empty">{t.detail.djNothing}</div>}
+      {matches && matches.length === 0 && <div className="track-detail-comment empty">{t.detail.djEmpty}</div>}
+      {matches && matches.length > 0 && (
+        <>
+          <div className="track-detail-label">{t.detail.djCount(matches.length, matches.length >= LIMIT)}</div>
+          <ul className="dj-list">
+            {matches.map((m) => (
+              <li key={m.track.id} className="dj-item">
+                <button className="dj-play" onClick={() => playTracks([m.track.id], 0)} title={t.menu.playItem(m.track.title)}>
+                  <span className="dj-title">{m.track.title}</span>
+                  <span className="dj-artist">{m.track.artist}</span>
+                </button>
+                <div className="dj-meta">
+                  {m.track.camelot && <span className={`dj-key${m.relation === "same" ? " same" : ""}`} title={m.relation ? RELATION[m.relation] : undefined}>{formatKey(m.track)}</span>}
+                  {m.track.bpm !== null && (
+                    <span className="dj-bpm" title={m.tempo === 2 ? t.detail.djHalf : m.tempo === 0.5 ? t.detail.djDouble : undefined}>
+                      {Math.round(m.track.bpm)} BPM
+                      {m.tempo === 2 ? " · ½×" : m.tempo === 0.5 ? " · 2×" : ""}
+                      {m.bpmDiff !== null && Math.abs(m.bpmDiff) >= 0.05 ? ` · ${pct.format(m.bpmDiff)} %` : ""}
+                    </span>
+                  )}
+                </div>
+                <button className="icon-btn small dj-enqueue" aria-label={`${m.track.title}: ${t.menu.enqueue}`} title={t.menu.enqueue} onClick={() => enqueue([m.track.id])}>
+                  <ListPlus size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
   );
 }
 

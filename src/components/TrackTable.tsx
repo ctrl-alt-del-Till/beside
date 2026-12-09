@@ -8,6 +8,7 @@ import { useScrollElement } from "../lib/scroll";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
 import { useApp } from "../lib/app";
+import { formatKey, keyOrder } from "../lib/keys";
 import { CommentCell } from "./CommentCell";
 import { Menu } from "./Menu";
 import { StarRating } from "./Stars";
@@ -44,7 +45,7 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
   quality: { label: t.columns.quality, width: 190, minWidth: 90, sort: (a, b) => num(a.bitrate, b.bitrate) },
   year: { label: t.columns.year, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
   bpm: { label: t.columns.bpm, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
-  key: { label: t.columns.key, width: 70, minWidth: 50, sort: (a, b) => text(a.musicalKey, b.musicalKey) },
+  key: { label: t.columns.key, width: 70, minWidth: 50, sort: (a, b) => keyOrder(a) - keyOrder(b) || text(a.musicalKey, b.musicalKey) },
   plays: { label: t.columns.plays, width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
   lastPlayed: { label: t.columns.lastPlayed, width: 120, minWidth: 80, sort: (a, b) => num(a.lastPlayed, b.lastPlayed) },
   added: { label: t.columns.added, width: 110, minWidth: 80, sort: (a, b) => a.addedAt - b.addedAt },
@@ -272,7 +273,7 @@ export function TrackTable(props: Props) {
       case "bpm":
         return t.bpm ? Math.round(t.bpm) : "";
       case "key":
-        return t.musicalKey ?? "";
+        return <span className="ellipsis" title={t.musicalKey ?? undefined}>{formatKey(t)}</span>;
       case "plays":
         return t.playCount || "";
       case "lastPlayed":
