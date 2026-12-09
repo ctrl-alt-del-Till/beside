@@ -247,6 +247,33 @@ pub fn discogs_plain(markup: &str) -> String {
 
 // ---------- Fetching ----------
 
+/// Time of the last MusicBrainz request, shared by all lookups (MusicBrainz allows one per second).
+static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+/// One artist lookup at a time; a second one for the same artist then finds it in the cache.
+static FETCH_LOCK: std::sync::OnceLock<tauri::async_runtime::Mutex<()>> = std::sync::OnceLock::new();
+
+/// MusicBrainz request: keeps the pause to the previous one and retries twice when busy.
+fn mb_json(src: &Sources, url: &str) -> Result<Option<Value>, String> {
+    let mut attempt = 0;
+    loop {
+        {
+            let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(at) = *last {
+                let wait = (at + src.pause).saturating_duration_since(std::time::Instant::now());
+                std::thread::sleep(wait);
+            }
+            *last = Some(std::time::Instant::now());
+        }
+        match json(src.http, url, &[]) {
+            Err(e) if e == err0("artist.rate_limited") && attempt < 2 => {
+                attempt += 1;
+                std::thread::sleep(src.pause * 2);
+            }
+            other => return other,
+        }
+    }
+}
+
 pub struct Sources<'a> {
     pub http: &'a dyn Http,
     pub discogs_token: Option<String>,
@@ -259,15 +286,14 @@ pub fn fetch(src: &Sources, name: &str, mbid: Option<String>, lang: &str) -> Res
         Some(id) => Some(id),
         None => {
             let q = format!("artist:\"{}\"", name.replace('"', ""));
-            let search = json(src.http, &format!("{MB}/artist?query={}&limit=8&fmt=json", enc(&q)), &[])?;
-            std::thread::sleep(src.pause);
+            let search = mb_json(src, &format!("{MB}/artist?query={}&limit=8&fmt=json", enc(&q)))?;
             search.and_then(|s| pick_artist(&s, name))
         }
     };
     let Some(mbid) = mbid else {
         return Ok(ArtistInfo::default());
     };
-    let Some(artist) = json(src.http, &format!("{MB}/artist/{}?inc=url-rels+artist-rels+genres&fmt=json", enc(&mbid)), &[])? else {
+    let Some(artist) = mb_json(src, &format!("{MB}/artist/{}?inc=url-rels+artist-rels+genres&fmt=json", enc(&mbid)))? else {
         return Ok(ArtistInfo::default());
     };
     let (mut info, qid) = parse_artist(&artist);
@@ -359,13 +385,17 @@ fn mbid_from_files(lib: &Library, name: &str) -> Option<String> {
 #[tauri::command]
 pub async fn artist_info(name: String, lang: String, refresh: bool, lib: State<'_, Library>) -> Result<ArtistInfo, String> {
     let lang = if lang == "de" { "de" } else { "en" }.to_string();
-    if !refresh {
+    let fresh_cached = || -> Result<Option<ArtistInfo>, String> {
         let conn = lib.conn.lock().map_err(|e| e.to_string())?;
-        if let Some(c) = cached(&conn, &name, &lang)
-            && now() - c.fetched_at < MAX_AGE_S
-        {
-            return Ok(c);
-        }
+        Ok(cached(&conn, &name, &lang).filter(|c| now() - c.fetched_at < MAX_AGE_S))
+    };
+    if !refresh && let Some(c) = fresh_cached()? {
+        return Ok(c);
+    }
+    let _guard = FETCH_LOCK.get_or_init(|| tauri::async_runtime::Mutex::new(())).lock().await;
+    // Someone else may have fetched it while we waited.
+    if !refresh && let Some(c) = fresh_cached()? {
+        return Ok(c);
     }
     let mbid = mbid_from_files(&lib, &name);
     let discogs_token = lib
@@ -487,6 +517,32 @@ mod tests {
         let bio = info.bio.unwrap();
         assert_eq!((bio.source.as_str(), bio.lang.as_str()), ("wikipedia", "de"));
         assert_eq!(info.image.as_deref(), Some("https://i.discogs.com/dm.jpg"));
+    }
+
+    struct Busy(std::sync::atomic::AtomicUsize);
+
+    impl Http for Busy {
+        fn get(&self, _: &str, _: &[(&str, String)]) -> Result<(u16, String), String> {
+            let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(if n < 2 { (503, String::new()) } else { (200, json!({"artists": []}).to_string()) })
+        }
+    }
+
+    #[test]
+    fn retries_when_musicbrainz_is_busy() {
+        let busy = Busy(Default::default());
+        let src = Sources { http: &busy, discogs_token: None, pause: Duration::ZERO };
+        assert_eq!(fetch(&src, "Nobody", None, "en").unwrap(), ArtistInfo::default());
+        assert_eq!(busy.0.load(std::sync::atomic::Ordering::SeqCst), 3, "two retries, then success");
+        // Busy every time: the error comes through after the retries.
+        struct AlwaysBusy;
+        impl Http for AlwaysBusy {
+            fn get(&self, _: &str, _: &[(&str, String)]) -> Result<(u16, String), String> {
+                Ok((503, String::new()))
+            }
+        }
+        let src = Sources { http: &AlwaysBusy, discogs_token: None, pause: Duration::ZERO };
+        assert_eq!(fetch(&src, "Nobody", None, "en").unwrap_err(), err0("artist.rate_limited"));
     }
 
     #[test]

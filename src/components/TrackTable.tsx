@@ -7,6 +7,7 @@ import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib
 import { useScrollElement } from "../lib/scroll";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
+import { useApp } from "../lib/app";
 import { CommentCell } from "./CommentCell";
 import { Menu } from "./Menu";
 import { StarRating } from "./Stars";
@@ -80,6 +81,7 @@ interface Props {
 type Item = { kind: "track"; track: TrackRow } | { kind: "disc"; disc: number };
 
 export function TrackTable(props: Props) {
+  const app = useApp();
   const { tracks, columns, storageKey, playingTrackId, selected, onSelect } = props;
   const scrollEl = useScrollElement();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -223,9 +225,33 @@ export function TrackTable(props: Props) {
           </button>
         );
       case "artist":
-        return <span className="ellipsis" title={t.artist}>{t.artist}</span>;
+        return t.artist ? (
+          <button
+            className="link-cell"
+            title={tr.tracks.openArtist(t.artist)}
+            onClick={(e) => {
+              e.stopPropagation();
+              app.openArtist(t.artist);
+            }}
+          >
+            {t.artist}
+          </button>
+        ) : null;
       case "album":
-        return <span className="ellipsis" title={t.album}>{t.album}</span>;
+        return t.albumId !== null && t.album ? (
+          <button
+            className="link-cell"
+            title={tr.tracks.openAlbum(t.album)}
+            onClick={(e) => {
+              e.stopPropagation();
+              app.openAlbum(t.albumId!);
+            }}
+          >
+            {t.album}
+          </button>
+        ) : (
+          <span className="ellipsis" title={t.album}>{t.album}</span>
+        );
       case "duration":
         return formatTime(t.durationMs);
       case "rating":

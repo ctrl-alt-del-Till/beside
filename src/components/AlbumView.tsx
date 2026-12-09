@@ -1,3 +1,4 @@
+import { Recommendations } from "./Recommendations";
 import { t } from "../i18n";
 import { Disc3, ListPlus, Play, Shuffle, Tags } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
@@ -104,6 +105,7 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
         discHeaders
         onAlbumRating={onAlbumRating}
       />
+      <Recommendations albumId={album.id} artist={album.artist} />
     </section>
   );
 }

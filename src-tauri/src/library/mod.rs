@@ -7,6 +7,7 @@ pub mod edit;
 pub mod lyrics;
 pub mod playlists;
 pub mod rating;
+pub mod recommend;
 pub mod scanner;
 pub mod search;
 pub mod smart;
@@ -226,7 +227,7 @@ impl ProgressThrottle {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AlbumSummary {
     pub id: i64,
@@ -290,6 +291,8 @@ impl Library {
             rusqlite::params![track_id, at],
         )
         .map_err(|e| e.to_string())?;
+        conn.execute("INSERT INTO play_history (track_id, played_at) VALUES (?1, ?2)", rusqlite::params![track_id, at])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 

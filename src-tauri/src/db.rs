@@ -158,6 +158,21 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (name_key, lang)
     );
     "#,
+    // v9: every counted play (for "listened together" recommendations) and cached similar artists.
+    r#"
+    CREATE TABLE play_history (
+        id          INTEGER PRIMARY KEY,
+        track_id    INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+        played_at   INTEGER NOT NULL
+    );
+    CREATE INDEX play_history_time ON play_history(played_at);
+    CREATE INDEX play_history_track ON play_history(track_id);
+    CREATE TABLE similar_artists (
+        mbid        TEXT PRIMARY KEY,
+        json        TEXT NOT NULL,
+        fetched_at  INTEGER NOT NULL
+    );
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

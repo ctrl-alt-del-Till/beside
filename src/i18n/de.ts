@@ -202,6 +202,8 @@ export const de = {
     columns: "Spalten",
     toggleColumns: "Spalten ein- und ausblenden",
     resetColumns: "Standard wiederherstellen",
+    openArtist: (name: string) => `${name} öffnen`,
+    openAlbum: (name: string) => `Album „${name}“ öffnen`,
   },
 
   detail: {
@@ -473,6 +475,24 @@ export const de = {
     },
   },
 
+  recommend: {
+    title: "Das könnte dich auch interessieren",
+    library: "In deiner Bibliothek",
+    discover: "Entdecken",
+    noLocal: "Noch nichts Passendes in der Bibliothek gefunden.",
+    noSimilar: "Keine ähnlichen Künstler:innen gefunden.",
+    inLibrary: "In deiner Bibliothek öffnen",
+    inLibraryShort: "in Bibliothek",
+    openListenBrainz: "Bei ListenBrainz ansehen",
+    source: "Ähnliche Künstler:innen: ListenBrainz.",
+    reasons: {
+      genre: (g: string) => `Genre: ${g}`,
+      style: (s: string) => `Stil: ${s}`,
+      playlists: (n: number) => (n === 1 ? "In einer gemeinsamen Playlist" : `In ${n} gemeinsamen Playlists`),
+      together: "Oft zusammen gehört",
+    },
+  },
+
   /** Error codes from the backend ("err:<code>:<detail>"), see src/lib/errors.ts. */
   errors: {
     "library.folder_not_found": (path: string) => `Ordner nicht gefunden: ${path}`,
@@ -508,6 +528,9 @@ export const de = {
     "artist.unreachable": (detail: string) => `Infos zu Künstler:in nicht erreichbar: ${detail}`,
     "artist.http_status": (status: string) => `Der Infodienst antwortet mit Status ${status}`,
     "artist.rate_limited": () => "MusicBrainz ist gerade ausgelastet. Versuche es gleich noch einmal.",
+    "recommend.unreachable": (detail: string) => `ListenBrainz nicht erreichbar: ${detail}`,
+    "recommend.http_status": (status: string) => `ListenBrainz antwortet mit Status ${status}`,
+    "recommend.bad_id": () => "Ungültige MusicBrainz-ID.",
   },
 
 

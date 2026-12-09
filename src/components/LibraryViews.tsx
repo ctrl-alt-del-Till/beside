@@ -1,3 +1,4 @@
+import { Recommendations } from "./Recommendations";
 import { ArtistInfoPanel } from "./ArtistInfoPanel";
 import { t } from "../i18n";
 import { ChevronRight, Folder, FolderOpen, Mic2, Play, Tags } from "lucide-react";
@@ -158,6 +159,7 @@ export function ArtistView({
         playingTrackId={playingTrackId}
         defaultHidden={["artist", "year", "bpm", "key", "plays"]}
       />
+      <Recommendations artist={artist.name} />
     </section>
   );
 }

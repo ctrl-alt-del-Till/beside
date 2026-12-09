@@ -200,6 +200,8 @@ export const en: Messages = {
     columns: "Columns",
     toggleColumns: "Show and hide columns",
     resetColumns: "Restore defaults",
+    openArtist: (name) => `Open ${name}`,
+    openAlbum: (name) => `Open album “${name}”`,
   },
 
   detail: {
@@ -470,6 +472,24 @@ export const en: Messages = {
     },
   },
 
+  recommend: {
+    title: "You might also like",
+    library: "In your library",
+    discover: "Discover",
+    noLocal: "Nothing fitting found in the library yet.",
+    noSimilar: "No similar artists found.",
+    inLibrary: "Open in your library",
+    inLibraryShort: "in library",
+    openListenBrainz: "View on ListenBrainz",
+    source: "Similar artists: ListenBrainz.",
+    reasons: {
+      genre: (g) => `Genre: ${g}`,
+      style: (s) => `Style: ${s}`,
+      playlists: (n) => (n === 1 ? "In a shared playlist" : `In ${n} shared playlists`),
+      together: "Often played together",
+    },
+  },
+
   errors: {
     "library.folder_not_found": (path) => `Folder not found: ${path}`,
     "library.folder_inside": (parent) => `The folder is already included in ${parent}`,
@@ -504,6 +524,9 @@ export const en: Messages = {
     "artist.unreachable": (detail) => `Artist info unreachable: ${detail}`,
     "artist.http_status": (status) => `The info service responded with status ${status}`,
     "artist.rate_limited": () => "MusicBrainz is busy right now. Try again in a moment.",
+    "recommend.unreachable": (detail) => `ListenBrainz unreachable: ${detail}`,
+    "recommend.http_status": (status) => `ListenBrainz responded with status ${status}`,
+    "recommend.bad_id": () => "Invalid MusicBrainz ID.",
   },
 
 

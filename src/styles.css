@@ -746,3 +746,26 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .artist-bio.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .artist-source { margin-top: -4px; }
 .artist-links { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Recommendations ---------- */
+.recommendations { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rec-subtitle { margin: 18px 0 10px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.rec-row { display: grid; grid-auto-flow: column; grid-auto-columns: 160px; gap: 20px; overflow-x: auto; padding-bottom: 8px; }
+.rec-item { min-width: 0; }
+.rec-reason { margin-top: 4px; font-size: 12px; color: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-artists { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec-artist {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.rec-artist:hover { background: var(--surface-hover); }
+.rec-artist.in-library { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.rec-artist.in-library svg { color: var(--accent); }
+.rec-badge { padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 16px; background: var(--accent-tint); color: var(--accent-soft); }
+.rec-source { margin-top: 10px; }
+/* Artist and album in track tables link to their pages. */
+.link-cell {
+  max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.link-cell:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
