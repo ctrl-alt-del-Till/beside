@@ -269,15 +269,15 @@ fn upsert_track(
     album_id: Option<i64>,
     now: i64,
 ) -> rusqlite::Result<()> {
-    // Rating, play count, last played and added_at belong to the library and survive rescans.
+    // Play count, last played and added_at belong to the library and survive rescans.
     tx.prepare_cached(
         "INSERT INTO tracks (
             path, title, artist, album_artist, album, album_id, track_no, disc_no, year, genre,
             duration_ms, format, bitrate, sample_rate, bit_depth, bpm, musical_key, comment,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak,
-            added_at, file_size, file_mtime
+            added_at, file_size, file_mtime, rating
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                  ?19, ?20, ?21, ?22, ?23, ?24, ?25)
+                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
         ON CONFLICT(path) DO UPDATE SET
             title = excluded.title, artist = excluded.artist, album_artist = excluded.album_artist,
             album = excluded.album, album_id = excluded.album_id, track_no = excluded.track_no,
@@ -287,13 +287,15 @@ fn upsert_track(
             musical_key = excluded.musical_key, comment = excluded.comment,
             rg_track_gain = excluded.rg_track_gain, rg_track_peak = excluded.rg_track_peak,
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
-            file_size = excluded.file_size, file_mtime = excluded.file_mtime",
+            file_size = excluded.file_size, file_mtime = excluded.file_mtime,
+            -- The library's rating wins; a rating from the file only fills an empty one.
+            rating = CASE WHEN tracks.rating = 0 THEN excluded.rating ELSE tracks.rating END",
     )?
     .execute(params![
         file.path, m.title, m.artist, m.album_artist, m.album, album_id, m.track_no, m.disc_no, m.year,
         m.genre, m.duration_ms as i64, m.format, m.bitrate, m.sample_rate, m.bit_depth, m.bpm,
         m.musical_key, m.comment, m.rg_track_gain, m.rg_track_peak, m.rg_album_gain, m.rg_album_peak,
-        now, file.size, file.mtime,
+        now, file.size, file.mtime, m.rating.unwrap_or(0),
     ])?;
     Ok(())
 }
@@ -559,5 +561,24 @@ mod tests {
         // Directories outside the music folders are ignored.
         let s = run_scoped(&mut conn, &folders, &Scope::Subtrees(vec![std::env::temp_dir()]));
         assert_eq!((s.added, s.removed), (0, 0));
+    }
+
+    #[test]
+    fn rating_from_file_fills_only_empty_ratings() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().to_path_buf();
+        let file = music.join("a.wav");
+        write_wav(&file, 8000);
+        crate::library::tag_writer::write_rating(&file, 4).unwrap();
+        let mut conn = db::open_in_memory().unwrap();
+        run(&mut conn, std::slice::from_ref(&music));
+        let rating = |c: &Connection| c.query_row("SELECT rating FROM tracks", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(rating(&conn), 4);
+        // A rating set in the app is kept when the file changes.
+        conn.execute("UPDATE tracks SET rating = 2", []).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        crate::library::tag_writer::write_rating(&file, 5).unwrap();
+        run(&mut conn, std::slice::from_ref(&music));
+        assert_eq!(rating(&conn), 2);
     }
 }

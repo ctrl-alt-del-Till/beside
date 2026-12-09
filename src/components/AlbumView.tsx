@@ -1,4 +1,4 @@
-import { Disc3, ListPlus, Play, Shuffle } from "lucide-react";
+import { Disc3, ListPlus, Play, Shuffle, Tags } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "../lib/app";
 import { coverUrl } from "../lib/library";
@@ -8,8 +8,8 @@ import { HalfStars } from "./Stars";
 import { TrackList } from "./TrackList";
 import type { ColumnId } from "./TrackTable";
 
-const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays"];
-const HIDDEN: ColumnId[] = ["artist", "year", "bpm", "key", "plays"];
+const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays", "lastPlayed", "added"];
+const HIDDEN: ColumnId[] = ["artist", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 
 interface Props {
   albumId: number;
@@ -85,6 +85,9 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
             </button>
             <button className="btn large" onClick={() => app.addToPlaylist(ids)} title="Ganzes Album zu einer Playlist hinzufügen">
               <ListPlus size={16} /> Playlist
+            </button>
+            <button className="btn large" onClick={() => app.editTags(album.tracks)} title="Tags aller Titel des Albums bearbeiten">
+              <Tags size={16} /> Tags
             </button>
           </div>
         </div>

@@ -1,12 +1,13 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
 import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { scanLabel } from "./ScanIndicator";
+import { appSettingGet, appSettingSet } from "../lib/views";
 
 interface Props {
   library: LibraryState;
@@ -64,6 +65,14 @@ export function SettingsDialog({ library, player, onClose }: Props) {
           <button className="btn" onClick={library.rescan} disabled={!status?.folders.length}>
             <RefreshCw size={16} /> Neu einlesen
           </button>
+          <button
+            className="btn"
+            onClick={library.rescanFull}
+            disabled={!status?.folders.length}
+            title="Liest auch unveränderte Dateien neu, z. B. um Bewertungen aus MusicBee zu übernehmen. Bewertungen aus der App bleiben erhalten."
+          >
+            Alle Dateien neu lesen
+          </button>
         </div>
         {error && <p className="error">{error}</p>}
       </section>
@@ -84,6 +93,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             <option value="album">Album</option>
           </select>
         </label>
+      </section>
+
+      <section className="settings-section">
+        <h3>Dateien</h3>
+        <WriteBackSetting />
       </section>
 
       <section className="settings-section">
@@ -124,5 +138,28 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         )}
       </section>
     </dialog>
+  );
+}
+
+function WriteBackSetting() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    appSettingGet("tags.write_back").then((v) => setOn(v === "1"), console.error);
+  }, []);
+  return (
+    <label className="setting-row check">
+      <span>
+        Sterne und Kommentare aus der Trackliste auch in die Dateien schreiben
+        <small>Sonst liegen sie nur in der Bibliothek. Bewertungen im MusicBee-Format, das auch foobar2000 und die meisten Tagger lesen. Der Tag-Editor schreibt immer in die Dateien.<br />Gilt ab dem Einschalten: Was vorher nur in der Bibliothek geändert wurde, landet in der Datei, sobald du es noch einmal änderst.</small>
+      </span>
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={async (e) => {
+          setOn(e.target.checked);
+          await appSettingSet("tags.write_back", e.target.checked ? "1" : "0");
+        }}
+      />
+    </label>
   );
 }

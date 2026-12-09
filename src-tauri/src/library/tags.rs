@@ -40,6 +40,8 @@ pub struct TrackMeta {
     pub rg_track_peak: Option<f64>,
     pub rg_album_gain: Option<f64>,
     pub rg_album_peak: Option<f64>,
+    /// Star rating from the file (e.g. set in MusicBee), used for newly added tracks.
+    pub rating: Option<u8>,
 }
 
 pub fn read(path: &Path) -> Result<TrackMeta, String> {
@@ -116,6 +118,7 @@ fn fill_from_tag(meta: &mut TrackMeta, tag: &Tag) {
     meta.rg_track_peak = item(ItemKey::ReplayGainTrackPeak).and_then(parse_gain);
     meta.rg_album_gain = item(ItemKey::ReplayGainAlbumGain).and_then(parse_gain);
     meta.rg_album_peak = item(ItemKey::ReplayGainAlbumPeak).and_then(parse_gain);
+    meta.rating = tag.ratings().next().map(|p| u8::from(p.rating())).filter(|&r| (1..=5).contains(&r));
 }
 
 /// Fills empty fields so every track can be displayed and grouped.

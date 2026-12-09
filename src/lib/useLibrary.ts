@@ -6,6 +6,7 @@ import {
   onScanProgress,
   removeMusicFolder,
   rescanLibrary,
+  rescanLibraryFull,
   type LibraryStatus,
   type ScanProgress,
   type ScanSummary,
@@ -21,6 +22,7 @@ export interface LibraryState {
   addFolder: (path: string) => Promise<void>;
   removeFolder: (path: string) => Promise<void>;
   rescan: () => Promise<void>;
+  rescanFull: () => Promise<void>;
 }
 
 export function useLibrary(): LibraryState {
@@ -68,5 +70,6 @@ export function useLibrary(): LibraryState {
     addFolder: (path) => run(() => addMusicFolder(path)),
     removeFolder: (path) => run(() => removeMusicFolder(path)),
     rescan: () => run(rescanLibrary),
+    rescanFull: () => run(rescanLibraryFull),
   };
 }

@@ -50,6 +50,7 @@ export const libraryStatus = () => invoke<LibraryStatus>("library_status");
 export const addMusicFolder = (path: string) => invoke<LibraryStatus>("add_music_folder", { path });
 export const removeMusicFolder = (path: string) => invoke<LibraryStatus>("remove_music_folder", { path });
 export const rescanLibrary = () => invoke<LibraryStatus>("rescan_library");
+export const rescanLibraryFull = () => invoke<LibraryStatus>("rescan_library_full");
 
 export const onScanProgress = (cb: (p: ScanProgress) => void): Promise<UnlistenFn> =>
   listen<ScanProgress>("library://scan-progress", (e) => cb(e.payload));

@@ -12,6 +12,8 @@ export interface AppActions {
   toast: (message: string) => void;
   /** Opens the smart playlist editor: for a new one (optionally prefilled) or to edit `id`. */
   editSmart: (init?: { id?: number; name?: string; rules?: import("./smart").SmartRules }) => void;
+  /** Opens the tag editor for these tracks. */
+  editTags: (tracks: import("./views").TrackRow[]) => void;
   /** Ratings, comments or play counts changed: smart playlists may need to update. */
   dataChanged: () => void;
 }

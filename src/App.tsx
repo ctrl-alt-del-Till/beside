@@ -7,6 +7,9 @@ import { ArtistsView, ArtistView, FoldersView, GenresView, GenreView, TracksView
 import { PlayerBar } from "./components/PlayerBar";
 import { PlaylistView } from "./components/PlaylistView";
 import { SmartEditor } from "./components/SmartEditor";
+import { TagEditor } from "./components/TagEditor";
+import { ConfirmDialog } from "./components/Dialogs";
+import type { TrackRow } from "./lib/views";
 import { emptyRules, smartCreate, smartUpdate, type SmartRules } from "./lib/smart";
 import { getPlaylist } from "./lib/playlists";
 import { listen } from "@tauri-apps/api/event";
@@ -85,6 +88,8 @@ export default function App() {
   const playlists = usePlaylistFlows();
   const [smartEdit, setSmartEdit] = useState<{ id?: number; name: string; rules: SmartRules } | null>(null);
   const [dataRevision, setDataRevision] = useState(0);
+  const [tagEdit, setTagEdit] = useState<TrackRow[] | null>(null);
+  const [tagFailures, setTagFailures] = useState<string[] | null>(null);
   const dataChanged = () => setDataRevision((n) => n + 1);
 
   // Play counts change when a track counts as played.
@@ -183,6 +188,7 @@ export default function App() {
       setSmartEdit({ id: init?.id, name: init?.name ?? "Neue Smart-Playlist", rules: init?.rules ?? emptyRules() });
     },
     dataChanged,
+    editTags: (tracks) => tracks.length && setTagEdit(tracks),
   };
 
   const saveSmart = async (name: string, rules: SmartRules) => {
@@ -302,6 +308,27 @@ export default function App() {
       <PlayerBar player={player} />
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
       {playlists.ui}
+      {tagEdit && (
+        <TagEditor
+          tracks={tagEdit}
+          onCancel={() => setTagEdit(null)}
+          onDone={(r) => {
+            setTagEdit(null);
+            if (r.failed.length) setTagFailures(r.failed);
+            if (r.written) playlists.toast(`${r.written === 1 ? "1 Datei" : `${r.written} Dateien`} gespeichert. Die Bibliothek aktualisiert sich …`);
+          }}
+        />
+      )}
+      {tagFailures && (
+        <ConfirmDialog title="Nicht alle Dateien gespeichert" onCancel={() => setTagFailures(null)} buttons={[{ label: "OK", primary: true, onClick: () => setTagFailures(null) }]}>
+          <p>Diese Dateien konnten nicht geschrieben werden (schreibgeschützt oder von einem anderen Programm geöffnet?):</p>
+          <ul className="failed-list">
+            {tagFailures.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
       {smartEdit && (
         <SmartEditor
           title={smartEdit.id !== undefined ? "Smart-Playlist bearbeiten" : "Neue Smart-Playlist"}

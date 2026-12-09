@@ -1,11 +1,13 @@
 //! Music library: folders, background scanning and Tauri commands.
 
 pub mod covers;
+pub mod edit;
 pub mod playlists;
 pub mod rating;
 pub mod scanner;
 pub mod search;
 pub mod smart;
+pub mod tag_writer;
 pub mod tags;
 pub mod views;
 pub mod watcher;
@@ -23,6 +25,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 use watcher::FolderWatcher;
 
+/// "1": ratings and comments are also written into the files.
+pub const SETTING_WRITE_BACK: &str = "tags.write_back";
 pub const EVENT_SCAN_PROGRESS: &str = "library://scan-progress";
 pub const EVENT_SCAN_FINISHED: &str = "library://scan-finished";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -305,6 +309,15 @@ impl Library {
         .ok()
     }
 
+    /// File to update when ratings/comments change, if "write to files" is on.
+    pub fn write_back_path(&self, track_id: i64) -> Option<PathBuf> {
+        if self.setting(SETTING_WRITE_BACK).as_deref() != Some("1") {
+            return None;
+        }
+        let conn = self.conn.lock().ok()?;
+        conn.query_row("SELECT path FROM tracks WHERE id = ?1", [track_id], |r| r.get::<_, String>(0)).ok().map(PathBuf::from)
+    }
+
     pub fn setting(&self, key: &str) -> Option<String> {
         let conn = self.conn.lock().ok()?;
         conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).ok()
@@ -386,6 +399,17 @@ pub fn remove_music_folder(path: String, lib: State<'_, Library>, app: AppHandle
     }
     lib.request_scan(app.clone(), Scope::Full);
     lib.restart_watcher(&app);
+    lib.status()
+}
+
+/// Reads every file again, even unchanged ones (e.g. to pick up ratings from the tags).
+#[tauri::command]
+pub fn rescan_library_full(lib: State<'_, Library>, app: AppHandle) -> Result<LibraryStatus, String> {
+    {
+        let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute("UPDATE tracks SET file_mtime = 0", []).map_err(|e| e.to_string())?;
+    }
+    lib.request_scan(app, Scope::Full);
     lib.status()
 }
 

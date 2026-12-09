@@ -7,7 +7,7 @@ import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
 import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
 
-const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays"];
+const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 
 export interface RowAction {
   label: string;
@@ -51,6 +51,9 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
         app.addToPlaylist(selectedRows.map((r) => r.id));
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        app.editTags(selectedRows);
       } else if (onDelete && (e.key === "Delete" || e.key === "Backspace")) {
         e.preventDefault();
         onDelete(selectedRows);
@@ -65,6 +68,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     { label: "Abspielen", onClick: (rows) => playTracks(rows.map((r) => r.id), 0) },
     { label: "Zur Warteschlange hinzufügen", onClick: (rows) => enqueue(rows.map((r) => r.id)) },
     { label: "Zu Playlist hinzufügen …   Strg+P", onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
+    { label: "Tags bearbeiten …   Strg+I", onClick: (rows) => app.editTags(rows) },
     ...(extraActions ?? []),
   ];
 

@@ -30,10 +30,13 @@ pub struct TrackRow {
     pub musical_key: Option<String>,
     pub play_count: u32,
     pub path: String,
+    pub album_artist: String,
+    pub last_played: Option<i64>,
+    pub added_at: i64,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -62,6 +65,9 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         musical_key: r.get(o + 17)?,
         play_count: r.get(o + 18)?,
         path: r.get(o + 19)?,
+        album_artist: r.get(o + 20)?,
+        last_played: r.get(o + 21)?,
+        added_at: r.get(o + 22)?,
     })
 }
 
@@ -345,6 +351,14 @@ pub fn rate_track(
         let conn = lib.conn.lock().map_err(|e| e.to_string())?;
         click_rating(&conn, track_id, stars).map_err(|e| e.to_string())?
     };
+    if let Some(path) = lib.write_back_path(track_id) {
+        let stars = change.rating;
+        std::thread::spawn(move || {
+            if let Err(e) = super::tag_writer::write_rating(&path, stars) {
+                eprintln!("could not write rating to {}: {e}", path.display());
+            }
+        });
+    }
     // 5 stars = loved on Last.fm (if enabled; the Last.fm worker checks the setting).
     if (change.rating == 5) != (change.previous == 5)
         && let Some(info) = lib.track_info(track_id)
@@ -356,8 +370,19 @@ pub fn rate_track(
 
 #[tauri::command]
 pub fn set_track_comment(track_id: i64, comment: String, lib: State<'_, Library>) -> Result<Option<String>, String> {
-    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
-    set_comment(&conn, track_id, &comment).map_err(|e| e.to_string())
+    let saved = {
+        let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+        set_comment(&conn, track_id, &comment).map_err(|e| e.to_string())?
+    };
+    if let Some(path) = lib.write_back_path(track_id) {
+        let value = saved.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = super::tag_writer::write_comment(&path, value.as_deref()) {
+                eprintln!("could not write comment to {}: {e}", path.display());
+            }
+        });
+    }
+    Ok(saved)
 }
 
 #[tauri::command]

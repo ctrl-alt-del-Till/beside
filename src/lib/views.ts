@@ -23,6 +23,9 @@ export interface TrackRow {
   musicalKey: string | null;
   playCount: number;
   path: string;
+  albumArtist: string;
+  lastPlayed: number | null;
+  addedAt: number;
 }
 
 export interface AlbumRating {
@@ -120,4 +123,41 @@ export const getFolder = (path: string | null) => invoke<FolderListing>("get_fol
 
 export function countLabel(n: number, one: string, many: string): string {
   return `${n.toLocaleString("de-DE")} ${n === 1 ? one : many}`;
+}
+
+export interface EditResult {
+  written: number;
+  failed: string[];
+}
+
+export interface TagChanges {
+  title?: string;
+  artist?: string;
+  albumArtist?: string;
+  album?: string;
+  genre?: string;
+  year?: string;
+  trackNo?: string;
+  discNo?: string;
+  bpm?: string;
+  musicalKey?: string;
+  comment?: string;
+}
+
+export const editTags = (trackIds: number[], changes: TagChanges, coverPath: string | null, removeCover: boolean) =>
+  invoke<EditResult>("edit_tags", { trackIds, changes, coverPath, removeCover });
+export const imagePreview = (path: string) => invoke<ArrayBuffer>("image_preview", { path });
+export const appSettingGet = (key: string) => invoke<string | null>("app_setting_get", { key });
+export const appSettingSet = (key: string, value: string) => invoke("app_setting_set", { key, value });
+
+const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** "heute", "gestern", "vor 5 Tagen" or a date, from unix seconds. */
+export function formatWhen(unix: number | null): string {
+  if (!unix) return "";
+  const days = Math.floor((Date.now() / 1000 - unix) / 86400);
+  if (days <= 0) return "heute";
+  if (days === 1) return "gestern";
+  if (days < 30) return `vor ${days} Tagen`;
+  return dateFmt.format(new Date(unix * 1000));
 }

@@ -4,6 +4,7 @@ import { useApp } from "../lib/app";
 import { coverUrl, type AlbumSummary } from "../lib/library";
 import { enqueue, playAlbum } from "../lib/player";
 import { albumTrackIds } from "../lib/playlists";
+import { getAlbum } from "../lib/views";
 import { endDrag, startDrag } from "../lib/dnd";
 import { Menu } from "./Menu";
 
@@ -65,6 +66,9 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); app.addToPlaylist(await albumTrackIds(a.id)); }}>
             Zu Playlist hinzufügen …
+          </button>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.editTags(d.tracks); }}>
+            Tags bearbeiten …
           </button>
           <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); app.openArtist(a.artist); }}>
             Zum Künstler

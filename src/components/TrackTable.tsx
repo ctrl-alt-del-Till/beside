@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { formatTime } from "../lib/player";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
 import { useScrollElement } from "../lib/scroll";
-import { isLossless, qualityText, type TrackRow } from "../lib/views";
+import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
 import { CommentCell } from "./CommentCell";
 import { Menu } from "./Menu";
@@ -12,7 +12,7 @@ import { StarRating } from "./Stars";
 
 export type ColumnId =
   | "no" | "title" | "artist" | "album" | "duration" | "rating" | "genre"
-  | "comment" | "quality" | "year" | "bpm" | "key" | "plays";
+  | "comment" | "quality" | "year" | "bpm" | "key" | "plays" | "lastPlayed" | "added";
 
 interface ColumnDef {
   label: string;
@@ -44,6 +44,8 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
   bpm: { label: "BPM", width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
   key: { label: "Tonart", width: 70, minWidth: 50, sort: (a, b) => text(a.musicalKey, b.musicalKey) },
   plays: { label: "Wiedergaben", width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
+  lastPlayed: { label: "Zuletzt gespielt", width: 120, minWidth: 80, sort: (a, b) => num(a.lastPlayed, b.lastPlayed) },
+  added: { label: "Hinzugefügt", width: 110, minWidth: 80, sort: (a, b) => a.addedAt - b.addedAt },
 };
 
 const ROW_HEIGHT = 50;
@@ -246,6 +248,10 @@ export function TrackTable(props: Props) {
         return t.musicalKey ?? "";
       case "plays":
         return t.playCount || "";
+      case "lastPlayed":
+        return <span className="muted-cell">{formatWhen(t.lastPlayed)}</span>;
+      case "added":
+        return <span className="muted-cell">{formatWhen(t.addedAt)}</span>;
     }
   };
 

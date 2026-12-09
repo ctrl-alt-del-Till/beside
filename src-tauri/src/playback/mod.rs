@@ -2,7 +2,7 @@
 //! the rest of the app talks to it through `Player`.
 
 pub mod convert;
-mod decoder;
+pub(crate) mod decoder;
 mod engine;
 mod output;
 pub mod tracker;

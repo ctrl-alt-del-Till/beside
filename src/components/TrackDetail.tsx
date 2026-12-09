@@ -1,5 +1,5 @@
 import { formatTime } from "../lib/player";
-import { isLossless, qualityText, type TrackRow } from "../lib/views";
+import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 
 export function TrackDetail({ track }: { track: TrackRow }) {
   const facts: [string, string][] = [
@@ -12,6 +12,8 @@ export function TrackDetail({ track }: { track: TrackRow }) {
   if (track.year) facts.push(["Jahr", String(track.year)]);
   if (track.bpm) facts.push(["BPM", String(Math.round(track.bpm))]);
   if (track.musicalKey) facts.push(["Tonart", track.musicalKey]);
+  facts.push(["Gespielt", track.playCount ? `${track.playCount}× · zuletzt ${formatWhen(track.lastPlayed)}` : "noch nie"]);
+  facts.push(["Hinzugefügt", formatWhen(track.addedAt)]);
   return (
     <aside className="track-detail" aria-label="Details zum ausgewählten Titel">
       <div className="track-detail-title">{track.title}</div>
