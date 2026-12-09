@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Music, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
@@ -58,7 +59,7 @@ export function PlayerBar({ player }: Props) {
           ) : (
             <>
               <div className="np-title" title={track?.title}>
-                {track?.title ?? "Nichts wird abgespielt"}
+                {track?.title ?? t.player.nothing}
               </div>
               <div className="np-artist" title={track?.artist}>
                 {track ? track.artist : "—"}
@@ -70,19 +71,19 @@ export function PlayerBar({ player }: Props) {
 
       <div className="transport">
         <div className="transport-buttons">
-          <button className="icon-btn" aria-label="Zurück" title="Zurück" onClick={previousTrack} disabled={!track}>
+          <button className="icon-btn" aria-label={t.player.previous} title={t.player.previous} onClick={previousTrack} disabled={!track}>
             <SkipBack size={18} />
           </button>
           <button
             className="play-btn"
-            aria-label={playing ? "Pause" : "Abspielen"}
-            title={playing ? "Pause (Leertaste)" : "Abspielen (Leertaste)"}
+            aria-label={playing ? t.player.pause : t.player.play}
+            title={playing ? t.player.pauseHint : t.player.playHint}
             onClick={togglePlay}
             disabled={!player?.queueLen}
           >
             {playing ? <Pause size={18} /> : <Play size={18} />}
           </button>
-          <button className="icon-btn" aria-label="Weiter" title="Weiter" onClick={nextTrack} disabled={!track}>
+          <button className="icon-btn" aria-label={t.player.next} title={t.player.next} onClick={nextTrack} disabled={!track}>
             <SkipForward size={18} />
           </button>
         </div>
@@ -100,7 +101,7 @@ export function PlayerBar({ player }: Props) {
             onKeyUp={commitScrub}
             onBlur={() => setScrub(null)}
             style={{ "--fill": `${progressPct}%` } as CSSProperties}
-            aria-label="Position"
+            aria-label={t.player.position}
           />
           <span className="time">{formatTime(duration)}</span>
         </div>
@@ -109,7 +110,7 @@ export function PlayerBar({ player }: Props) {
       <div className="volume">
         <button
           className="icon-btn"
-          aria-label={volume === 0 ? "Ton an" : "Stumm"}
+          aria-label={volume === 0 ? t.player.unmute : t.player.mute}
           onClick={() => changeVolume(volume === 0 ? 0.8 : 0)}
         >
           <VolumeIcon size={18} />
@@ -122,7 +123,7 @@ export function PlayerBar({ player }: Props) {
           value={volume}
           onChange={(e) => changeVolume(Number(e.target.value))}
           style={{ "--fill": `${volume * 100}%` } as CSSProperties}
-          aria-label="Lautstärke"
+          aria-label={t.player.volume}
         />
       </div>
     </footer>

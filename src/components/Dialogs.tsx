@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -64,7 +65,7 @@ export function NameDialog({ title, initial = "", confirmLabel, onConfirm, onCan
         />
         <div className="confirm-buttons">
           <button type="button" className="btn" onClick={onCancel}>
-            Abbrechen
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn primary">
             {confirmLabel}

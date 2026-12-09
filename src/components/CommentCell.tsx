@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
@@ -76,7 +77,7 @@ export function CommentCell({ comment, trackTitle, onSave }: Props) {
       <textarea
         ref={textarea}
         className="comment-editor"
-        aria-label={`Kommentar zu ${trackTitle}`}
+        aria-label={t.comment.editLabel(trackTitle)}
         value={draft}
         rows={1}
         onChange={(e) => setDraft(e.target.value)}
@@ -102,7 +103,7 @@ export function CommentCell({ comment, trackTitle, onSave }: Props) {
       <button
         ref={anchor}
         className={`comment-cell${comment ? "" : " empty"}`}
-        aria-label={comment ? `Kommentar: ${comment}. Doppelklick zum Bearbeiten` : "Kommentar hinzufügen, Doppelklick"}
+        aria-label={comment ? t.comment.cellLabel(comment) : t.comment.addLabel}
         onMouseEnter={scheduleShow}
         onMouseLeave={scheduleHide}
         onFocus={scheduleShow}
@@ -118,7 +119,7 @@ export function CommentCell({ comment, trackTitle, onSave }: Props) {
           } else if (e.key === "Escape") setPopover(null);
         }}
       >
-        {comment ?? "Kommentar hinzufügen …"}
+        {comment ?? t.comment.add}
       </button>
       {popover &&
         comment &&
@@ -131,7 +132,7 @@ export function CommentCell({ comment, trackTitle, onSave }: Props) {
             onMouseLeave={scheduleHide}
           >
             {comment}
-            <div className="comment-popover-hint">Doppelklick zum Bearbeiten</div>
+            <div className="comment-popover-hint">{t.comment.hint}</div>
           </div>,
           document.body,
         )}

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AlbumGrid } from "./components/AlbumGrid";
@@ -22,7 +23,6 @@ import { SearchView } from "./components/SearchView";
 import { hasFilters, NO_FILTERS, type SearchFilters } from "./lib/search";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
-import { formatCount } from "./lib/library";
 import { togglePlay } from "./lib/player";
 import { ScrollContext } from "./lib/scroll";
 import { useLibrary } from "./lib/useLibrary";
@@ -59,17 +59,17 @@ function section(r: Route): ViewId | null {
 function backLabel(r: Route): string {
   switch (r.view) {
     case "album":
-      return "Album";
+      return t.app.back.album;
     case "artist":
       return r.name;
     case "genre":
       return r.name;
     case "folder":
-      return "Ordner";
+      return t.app.back.folder;
     case "playlist":
-      return "Playlist";
+      return t.app.back.playlist;
     default:
-      return LIBRARY_VIEWS.find((v) => v.id === r.view)?.label ?? "Zurück";
+      return LIBRARY_VIEWS.some((v) => v.id === r.view) ? t.views[r.view as ViewId].label : t.app.back.back;
   }
 }
 
@@ -187,7 +187,7 @@ export default function App() {
         if (p?.rules) setSmartEdit({ id: p.id, name: p.name, rules: p.rules });
         return;
       }
-      setSmartEdit({ id: init?.id, name: init?.name ?? "Neue Smart-Playlist", rules: init?.rules ?? emptyRules() });
+      setSmartEdit({ id: init?.id, name: init?.name ?? t.sidebar.newSmart, rules: init?.rules ?? emptyRules() });
     },
     dataChanged,
     editTags: (tracks) => tracks.length && setTagEdit(tracks),
@@ -201,7 +201,7 @@ export default function App() {
     if (edit.id !== undefined) {
       await smartUpdate(edit.id, name, rules);
       await playlists.refresh();
-      playlists.toast("Smart-Playlist gespeichert.");
+      playlists.toast(t.app.smartSaved);
     } else {
       const id = await smartCreate(name, rules);
       await playlists.refresh();
@@ -224,7 +224,7 @@ export default function App() {
       />
     );
   } else if (!hasTracks) {
-    page = <EmptyView title={current.label} hint={current.emptyHint} icon={current.icon} />;
+    page = <EmptyView title={t.views[current.id].label} hint={t.views[current.id].empty} icon={current.icon} />;
   } else {
     switch (route.view) {
       case "albums":
@@ -298,13 +298,13 @@ export default function App() {
       <main className="content" ref={setScrollEl}>
         <ScrollContext.Provider value={scrollEl}>
           {prev && !searching && hasTracks && (
-            <button className="back-link floating" onClick={goBack} title="Zurück (Alt+←)">
+            <button className="back-link floating" onClick={goBack} title={t.app.backHint}>
               <ArrowLeft size={16} /> {backLabel(prev.route)}
             </button>
           )}
           {page}
           {!hasTracks && status && status.folders.length > 0 && status.scanning && (
-            <p className="muted center">{formatCount(status.trackCount)} Titel bisher eingelesen …</p>
+            <p className="muted center">{t.app.readSoFar(status.trackCount)}</p>
           )}
         </ScrollContext.Provider>
       </main>
@@ -318,7 +318,7 @@ export default function App() {
           onDone={(r) => {
             setTagEdit(null);
             if (r.failed.length) setTagFailures(r.failed);
-            if (r.written) playlists.toast(`${r.written === 1 ? "1 Datei" : `${r.written} Dateien`} gespeichert. Die Bibliothek aktualisiert sich …`);
+            if (r.written) playlists.toast(t.app.tagsSaved(r.written));
           }}
         />
       )}
@@ -329,13 +329,13 @@ export default function App() {
           onDone={(r) => {
             setLyricsFor(null);
             if (r.failed.length) setTagFailures(r.failed);
-            if (r.written) playlists.toast(`Songtext in ${r.written === 1 ? "1 Datei" : `${r.written} Dateien`} gespeichert.`);
+            if (r.written) playlists.toast(t.app.lyricsSaved(r.written));
           }}
         />
       )}
       {tagFailures && (
-        <ConfirmDialog title="Nicht alle Dateien gespeichert" onCancel={() => setTagFailures(null)} buttons={[{ label: "OK", primary: true, onClick: () => setTagFailures(null) }]}>
-          <p>Diese Dateien konnten nicht geschrieben werden (schreibgeschützt oder von einem anderen Programm geöffnet?):</p>
+        <ConfirmDialog title={t.app.notAllSaved} onCancel={() => setTagFailures(null)} buttons={[{ label: t.common.ok, primary: true, onClick: () => setTagFailures(null) }]}>
+          <p>{t.app.notAllSavedText}</p>
           <ul className="failed-list">
             {tagFailures.map((f) => (
               <li key={f}>{f}</li>
@@ -345,7 +345,7 @@ export default function App() {
       )}
       {smartEdit && (
         <SmartEditor
-          title={smartEdit.id !== undefined ? "Smart-Playlist bearbeiten" : "Neue Smart-Playlist"}
+          title={smartEdit.id !== undefined ? t.app.editSmart : t.sidebar.newSmart}
           initialName={smartEdit.name}
           initialRules={smartEdit.rules}
           onSave={saveSmart}

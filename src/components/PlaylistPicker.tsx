@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { t } from "../i18n";
 import { ListMusic, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -46,14 +46,14 @@ export function PlaylistPicker({ playlists, count, onPick, onCreate, onClose }: 
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="picker" role="dialog" aria-label="Zu Playlist hinzufügen" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="picker" role="dialog" aria-label={t.picker.label} onMouseDown={(e) => e.stopPropagation()}>
         <div className="picker-head">
-          {count === 1 ? "1 Titel" : `${count.toLocaleString(locale)} Titel`} zu Playlist hinzufügen
+          {t.picker.title(count)}
         </div>
         <input
           className="picker-input"
           autoFocus
-          placeholder="Playlist suchen oder neuen Namen eingeben …"
+          placeholder={t.picker.placeholder}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           onKeyDown={(e) => {
@@ -75,8 +75,8 @@ export function PlaylistPicker({ playlists, count, onPick, onCreate, onClose }: 
         <div className="picker-list" ref={listRef} role="listbox">
           {entries.map(({ p, recent }, i) => (
             <div key={p.id}>
-              {i === 0 && recent && <div className="picker-group">Zuletzt benutzt</div>}
-              {!recent && i > 0 && entries[i - 1].recent && <div className="picker-group">Alle Playlists</div>}
+              {i === 0 && recent && <div className="picker-group">{t.picker.recent}</div>}
+              {!recent && i > 0 && entries[i - 1].recent && <div className="picker-group">{t.picker.all}</div>}
               <button
                 data-index={i}
                 role="option"
@@ -98,10 +98,10 @@ export function PlaylistPicker({ playlists, count, onPick, onCreate, onClose }: 
             onClick={() => choose(entries.length)}
           >
             <Plus size={16} />
-            <span className="picker-name">{filter.trim() ? `Neue Playlist „${filter.trim()}“` : "Neue Playlist …"}</span>
+            <span className="picker-name">{filter.trim() ? t.picker.newNamed(filter.trim()) : t.picker.new}</span>
           </button>
         </div>
-        <div className="picker-foot">↑↓ wählen · Enter hinzufügen · Esc abbrechen</div>
+        <div className="picker-foot">{t.picker.keys}</div>
       </div>
     </div>,
     document.body,

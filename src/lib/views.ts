@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { locale, t } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 
 export interface TrackRow {
@@ -74,8 +74,8 @@ export function qualityText(t: Pick<TrackRow, "bitrate" | "sampleRate">): string
 /** "52 Min" or "1 Std. 12 Min" for album lengths. */
 export function formatLongDuration(ms: number): string {
   const min = Math.round(ms / 60000);
-  if (min < 60) return `${min} Min`;
-  return `${Math.floor(min / 60)} Std. ${min % 60} Min`;
+  if (min < 60) return t.time.minutes(min);
+  return t.time.hoursMinutes(Math.floor(min / 60), min % 60);
 }
 
 export function formatRating(avg: number): string {
@@ -148,7 +148,6 @@ export interface TagChanges {
 export const editTags = (trackIds: number[], changes: TagChanges, coverPath: string | null, removeCover: boolean) =>
   invoke<EditResult>("edit_tags", { trackIds, changes, coverPath, removeCover });
 /** Context menu label for showing a file in the system file manager. */
-export const revealLabel = navigator.userAgent.includes("Mac") ? "Im Finder zeigen" : "Speicherort im Explorer öffnen";
 export const revealTracks = (trackIds: number[]) => invoke("reveal_tracks", { trackIds });
 export const imagePreview = (path: string) => invoke<ArrayBuffer>("image_preview", { path });
 export const appSettingGet = (key: string) => invoke<string | null>("app_setting_get", { key });
@@ -160,8 +159,8 @@ const dateFmt = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digi
 export function formatWhen(unix: number | null): string {
   if (!unix) return "";
   const days = Math.floor((Date.now() / 1000 - unix) / 86400);
-  if (days <= 0) return "heute";
-  if (days === 1) return "gestern";
-  if (days < 30) return `vor ${days} Tagen`;
+  if (days <= 0) return t.time.today;
+  if (days === 1) return t.time.yesterday;
+  if (days < 30) return t.time.daysAgo(days);
   return dateFmt.format(new Date(unix * 1000));
 }

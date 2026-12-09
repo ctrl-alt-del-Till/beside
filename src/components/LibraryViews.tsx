@@ -1,9 +1,9 @@
+import { t } from "../i18n";
 import { ChevronRight, Folder, FolderOpen, Mic2, Play, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
 import { coverUrl } from "../lib/library";
 import { playTracks } from "../lib/player";
 import {
-  countLabel,
   getArtist,
   getArtists,
   getFolder,
@@ -25,7 +25,7 @@ interface Common {
   playingTrackId: number | null;
 }
 
-function PlayAllButton({ tracks, label = "Alle abspielen" }: { tracks: TrackRow[]; label?: string }) {
+function PlayAllButton({ tracks, label = t.libviews.playAll }: { tracks: TrackRow[]; label?: string }) {
   return (
     <button className="btn primary" disabled={!tracks.length} onClick={() => playTracks(tracks.map((t) => t.id), 0)}>
       <Play size={14} fill="currentColor" /> {label}
@@ -48,12 +48,12 @@ export function TracksView({ revision, playingTrackId }: Common) {
   return (
     <section className="view">
       <div className="view-head">
-        <h1 className="view-title">Titel</h1>
-        {loaded && <span className="view-count">{countLabel(tracks.length, "Titel", "Titel")}</span>}
+        <h1 className="view-title">{t.views.tracks.label}</h1>
+        {loaded && <span className="view-count">{t.count.tracks(tracks.length)}</span>}
         <div className="view-head-actions">{loaded && <PlayAllButton tracks={tracks} />}</div>
       </div>
       {!loaded ? (
-        <p className="muted">Lade …</p>
+        <p className="muted">{t.libviews.loading}</p>
       ) : (
         <TrackList
           tracks={tracks}
@@ -86,8 +86,8 @@ export function ArtistsView({ revision, onOpen }: { revision: number; onOpen: (n
   return (
     <section className="view">
       <div className="view-head">
-        <h1 className="view-title">Künstler</h1>
-        <span className="view-count">{countLabel(artists.length, "Künstler", "Künstler")}</span>
+        <h1 className="view-title">{t.views.artists.label}</h1>
+        <span className="view-count">{t.count.artists(artists.length)}</span>
       </div>
       <VirtualList
         items={artists}
@@ -99,7 +99,7 @@ export function ArtistsView({ revision, onOpen }: { revision: number; onOpen: (n
             <span className="list-row-text">
               <span className="list-row-title">{a.name}</span>
               <span className="list-row-sub">
-                {countLabel(a.albumCount, "Album", "Alben")} · {countLabel(a.trackCount, "Titel", "Titel")}
+                {t.count.albums(a.albumCount)} · {t.count.tracks(a.trackCount)}
               </span>
             </span>
             <ChevronRight size={16} className="list-row-chevron" />
@@ -132,7 +132,7 @@ export function ArtistView({
       <div className="view-head">
         <h1 className="view-title">{artist.name}</h1>
         <span className="view-count">
-          {countLabel(artist.albums.length, "Album", "Alben")} · {countLabel(tracks.length, "Titel", "Titel")}
+          {t.count.albums(artist.albums.length)} · {t.count.tracks(tracks.length)}
         </span>
         <div className="view-head-actions">
           <PlayAllButton tracks={tracks} />
@@ -140,7 +140,7 @@ export function ArtistView({
       </div>
       {artist.albums.length > 0 && (
         <>
-          <h2 className="section-title">Alben</h2>
+          <h2 className="section-title">{t.views.albums.label}</h2>
           <div className="album-grid">
             {artist.albums.map((a) => (
               <AlbumCard key={a.id} album={a} playing={a.id === playingAlbumId} onOpen={onOpenAlbum} />
@@ -148,7 +148,7 @@ export function ArtistView({
           </div>
         </>
       )}
-      <h2 className="section-title">Titel</h2>
+      <h2 className="section-title">{t.views.tracks.label}</h2>
       <TrackList
         tracks={tracks}
         setTracks={setTracks}
@@ -171,8 +171,8 @@ export function GenresView({ revision, onOpen }: { revision: number; onOpen: (na
   return (
     <section className="view">
       <div className="view-head">
-        <h1 className="view-title">Genres</h1>
-        <span className="view-count">{countLabel(genres.length, "Genre", "Genres")}</span>
+        <h1 className="view-title">{t.views.genres.label}</h1>
+        <span className="view-count">{t.count.genres(genres.length)}</span>
       </div>
       <VirtualList
         items={genres}
@@ -186,7 +186,7 @@ export function GenresView({ revision, onOpen }: { revision: number; onOpen: (na
             <span className="list-row-text">
               <span className="list-row-title">{g.name}</span>
               <span className="list-row-sub">
-                {countLabel(g.trackCount, "Titel", "Titel")} · {countLabel(g.albumCount, "Album", "Alben")}
+                {t.count.tracks(g.trackCount)} · {t.count.albums(g.albumCount)}
               </span>
             </span>
             <ChevronRight size={16} className="list-row-chevron" />
@@ -207,7 +207,7 @@ export function GenreView({ name, revision, playingTrackId }: Common & { name: s
     <section className="view">
       <div className="view-head">
         <h1 className="view-title">{name}</h1>
-        <span className="view-count">{countLabel(tracks.length, "Titel", "Titel")}</span>
+        <span className="view-count">{t.count.tracks(tracks.length)}</span>
         <div className="view-head-actions">
           <PlayAllButton tracks={tracks} />
         </div>
@@ -248,16 +248,16 @@ export function FoldersView({
   return (
     <section className="view">
       <div className="view-head">
-        <h1 className="view-title">{crumbs.length ? crumbs[crumbs.length - 1].name : "Ordner"}</h1>
+        <h1 className="view-title">{crumbs.length ? crumbs[crumbs.length - 1].name : t.views.folders.label}</h1>
         {tracks.length > 0 && (
           <div className="view-head-actions">
-            <PlayAllButton tracks={tracks} label="Ordner abspielen" />
+            <PlayAllButton tracks={tracks} label={t.libviews.playFolder} />
           </div>
         )}
       </div>
       {listing.path && (
-        <nav className="breadcrumbs" aria-label="Ordnerpfad">
-          <button onClick={() => onOpen(null)}>Musikordner</button>
+        <nav className="breadcrumbs" aria-label={t.libviews.folderPath}>
+          <button onClick={() => onOpen(null)}>{t.settings.folders}</button>
           {crumbs.map((c, i) => (
             <span key={c.path}>
               <ChevronRight size={12} />
@@ -266,7 +266,7 @@ export function FoldersView({
           ))}
         </nav>
       )}
-      {listing.folders.length === 0 && tracks.length === 0 && <p className="muted">Dieser Ordner ist leer.</p>}
+      {listing.folders.length === 0 && tracks.length === 0 && <p className="muted">{t.libviews.folderEmpty}</p>}
       {listing.folders.length > 0 && (
         <div className="folder-rows">
           {listing.folders.map((f) => (
@@ -274,7 +274,7 @@ export function FoldersView({
               <div className="avatar">{listing.path ? <Folder size={18} /> : <FolderOpen size={18} />}</div>
               <span className="list-row-text">
                 <span className="list-row-title">{f.name}</span>
-                <span className="list-row-sub">{countLabel(f.trackCount, "Titel", "Titel")}</span>
+                <span className="list-row-sub">{t.count.tracks(f.trackCount)}</span>
               </span>
               <ChevronRight size={16} className="list-row-chevron" />
             </button>

@@ -1,9 +1,10 @@
+import { t } from "../i18n";
 import { ListMusic, Pencil, Play, Shuffle, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../lib/app";
 import { playTracks } from "../lib/player";
 import { getPlaylist, moveInPlaylist, removeFromPlaylist, renamePlaylist, type PlaylistDetail } from "../lib/playlists";
-import { countLabel, formatLongDuration, type TrackRow } from "../lib/views";
+import { formatLongDuration, type TrackRow } from "../lib/views";
 import { TrackList } from "./TrackList";
 
 interface Props {
@@ -55,7 +56,7 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
       await removeFromPlaylist(playlistId, ids);
       setTracks((ts) => ts.filter((t) => !ids.includes(t.itemId!)));
       onChanged();
-      app.toast(`${countLabel(ids.length, "Titel", "Titel")} entfernt.`);
+      app.toast(t.playlist.removed(ids.length));
     },
     [playlistId, onChanged, app],
   );
@@ -76,7 +77,7 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
     [playlistId],
   );
 
-  if (missing) return <section className="view"><p className="muted">Diese Playlist gibt es nicht mehr.</p></section>;
+  if (missing) return <section className="view"><p className="muted">{t.playlist.gone}</p></section>;
   if (!playlist) return <section className="view" />;
 
   const ids = tracks.map((t) => t.id);
@@ -89,7 +90,7 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
           {playlist.rules ? <Sparkles size={56} strokeWidth={1.25} /> : <ListMusic size={56} strokeWidth={1.25} />}
         </div>
         <div className="album-header-text">
-          <div className="eyebrow">{playlist.rules ? "Smart-Playlist · aktualisiert sich selbst" : "Playlist"}</div>
+          <div className="eyebrow">{playlist.rules ? t.playlist.smartEyebrow : t.playlist.eyebrow}</div>
           {editingName ? (
             <input
               className="playlist-name-input"
@@ -110,24 +111,24 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
               }}
             />
           ) : (
-            <h1 className="playlist-title" onDoubleClick={() => setEditingName(true)} title="Doppelklick zum Umbenennen">
+            <h1 className="playlist-title" onDoubleClick={() => setEditingName(true)} title={t.playlist.renameHint}>
               {playlist.name}
             </h1>
           )}
           <div className="album-header-meta">
-            {countLabel(tracks.length, "Titel", "Titel")}
+            {t.count.tracks(tracks.length)}
             {tracks.length > 0 && ` · ${formatLongDuration(duration)}`}
           </div>
           <div className="album-header-actions">
             <button className="btn primary large" disabled={!tracks.length} onClick={() => playTracks(ids, 0)}>
-              <Play size={16} fill="currentColor" /> Abspielen
+              <Play size={16} fill="currentColor" /> {t.menu.play}
             </button>
             <button className="btn large" disabled={!tracks.length} onClick={() => playTracks(shuffled(ids), 0)}>
-              <Shuffle size={16} /> Zufall
+              <Shuffle size={16} /> {t.album.shuffle}
             </button>
             {playlist.rules && (
               <button className="btn large" onClick={() => app.editSmart({ id: playlist.id, name: playlist.name, rules: playlist.rules! })}>
-                <Pencil size={16} /> Regeln bearbeiten
+                <Pencil size={16} /> {t.playlist.editRules}
               </button>
             )}
           </div>
@@ -136,8 +137,8 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
       {tracks.length === 0 ? (
         <p className="muted">
           {playlist.rules
-            ? "Gerade passt kein Titel zu den Regeln."
-            : "Noch leer. Füge Titel per Rechtsklick „Zu Playlist hinzufügen“, mit Strg+P oder über „+ Playlist“ im Album hinzu."}
+            ? t.playlist.noMatch
+            : t.playlist.emptyHint}
         </p>
       ) : playlist.rules ? (
         <TrackList
@@ -154,7 +155,7 @@ export function PlaylistView({ playlistId, playingTrackId, revision, playlistsRe
           storageKey="playlist"
           playingTrackId={playingTrackId}
           defaultHidden={["year", "bpm", "key", "plays", "comment"]}
-          extraActions={[{ label: "Aus Playlist entfernen   Entf", danger: true, onClick: remove }]}
+          extraActions={[{ label: t.playlist.removeKey, danger: true, onClick: remove }]}
           onDelete={remove}
           playlistId={playlistId}
           onReorder={reorder}

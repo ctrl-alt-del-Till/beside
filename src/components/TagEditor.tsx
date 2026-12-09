@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ImageMinus, ImagePlus, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -13,16 +14,16 @@ interface Props {
 type Key = keyof TagChanges;
 
 const FIELDS: { key: Key; label: string; wide?: boolean; get: (t: TrackRow) => string }[] = [
-  { key: "title", label: "Titel", wide: true, get: (t) => t.title },
-  { key: "artist", label: "Künstler", wide: true, get: (t) => t.artist },
-  { key: "albumArtist", label: "Albumkünstler", wide: true, get: (t) => t.albumArtist },
-  { key: "album", label: "Album", wide: true, get: (t) => t.album },
-  { key: "genre", label: "Genre", get: (t) => t.genre ?? "" },
-  { key: "year", label: "Jahr", get: (t) => (t.year ? String(t.year) : "") },
-  { key: "trackNo", label: "Track", get: (t) => (t.trackNo ? String(t.trackNo) : "") },
-  { key: "discNo", label: "Disc", get: (t) => (t.discNo ? String(t.discNo) : "") },
-  { key: "bpm", label: "BPM", get: (t) => (t.bpm ? String(Math.round(t.bpm)) : "") },
-  { key: "musicalKey", label: "Tonart", get: (t) => t.musicalKey ?? "" },
+  { key: "title", label: t.columns.title, wide: true, get: (t) => t.title },
+  { key: "artist", label: t.columns.artist, wide: true, get: (t) => t.artist },
+  { key: "albumArtist", label: t.tags.albumArtist, wide: true, get: (t) => t.albumArtist },
+  { key: "album", label: t.columns.album, wide: true, get: (t) => t.album },
+  { key: "genre", label: t.columns.genre, get: (t) => t.genre ?? "" },
+  { key: "year", label: t.columns.year, get: (t) => (t.year ? String(t.year) : "") },
+  { key: "trackNo", label: t.tags.track, get: (t) => (t.trackNo ? String(t.trackNo) : "") },
+  { key: "discNo", label: t.tags.disc, get: (t) => (t.discNo ? String(t.discNo) : "") },
+  { key: "bpm", label: t.columns.bpm, get: (t) => (t.bpm ? String(Math.round(t.bpm)) : "") },
+  { key: "musicalKey", label: t.columns.key, get: (t) => t.musicalKey ?? "" },
 ];
 
 /** Value shared by all tracks, or `null` if they differ. */
@@ -66,7 +67,7 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
   };
 
   const pickCover = async () => {
-    const path = await open({ multiple: false, title: "Cover wählen", filters: [{ name: "Bilder", extensions: ["jpg", "jpeg", "png", "webp"] }] });
+    const path = await open({ multiple: false, title: t.tags.pickCover, filters: [{ name: t.tags.images, extensions: ["jpg", "jpeg", "png", "webp"] }] });
     if (typeof path !== "string") return;
     try {
       const bytes = await imagePreview(path);
@@ -100,14 +101,14 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
-      <div className="tag-editor" role="dialog" aria-label="Tags bearbeiten" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="tag-editor" role="dialog" aria-label={t.tags.dialogLabel} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
           <Tags size={18} className="accent" />
-          <h2>{many ? `Tags von ${tracks.length} Titeln bearbeiten` : `Tags bearbeiten: ${tracks[0].title}`}</h2>
+          <h2>{many ? t.tags.titleMany(tracks.length) : t.tags.titleOne(tracks[0].title)}</h2>
         </div>
         <p className="muted tag-hint">
-          Änderungen werden direkt in {many ? "die Dateien" : "die Datei"} geschrieben.
-          {many && " Felder mit „Verschiedene Werte“ bleiben unverändert, solange du nichts hineinschreibst. Ein geleertes Feld wird in allen Dateien entfernt."}
+          {many ? t.tags.writesMany : t.tags.writesOne}
+          {many && t.tags.mixedHint}
         </p>
 
         <div className="tag-body">
@@ -118,19 +119,19 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
                 <input
                   className="smart-input"
                   value={values[f.key]}
-                  placeholder={initial[f.key] === null && !dirty.has(f.key) ? "Verschiedene Werte" : ""}
+                  placeholder={initial[f.key] === null && !dirty.has(f.key) ? t.tags.mixed : ""}
                   onChange={(e) => change(f.key, e.target.value)}
                   inputMode={["year", "trackNo", "discNo", "bpm"].includes(f.key) ? "numeric" : undefined}
                 />
               </label>
             ))}
             <label className={`tag-field wide${dirty.has("comment") ? " dirty" : ""}`}>
-              <span>Kommentar</span>
+              <span>{t.columns.comment}</span>
               <textarea
                 className="smart-input tag-comment"
                 rows={3}
                 value={values.comment}
-                placeholder={initial.comment === null && !dirty.has("comment") ? "Verschiedene Werte" : ""}
+                placeholder={initial.comment === null && !dirty.has("comment") ? t.tags.mixed : ""}
                 onChange={(e) => change("comment", e.target.value)}
               />
             </label>
@@ -139,13 +140,13 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
           <div className="tag-cover">
             <div className="tag-cover-box">
               {coverPreview ? (
-                <img src={coverPreview} alt="Neues Cover" />
+                <img src={coverPreview} alt={t.tags.newCover} />
               ) : (
-                <span className="muted">{removeCover ? "Cover wird entfernt" : "Cover bleibt, wie es ist"}</span>
+                <span className="muted">{removeCover ? t.tags.coverRemoved : t.tags.coverKept}</span>
               )}
             </div>
             <button className="btn" onClick={pickCover}>
-              <ImagePlus size={16} /> Cover wählen …
+              <ImagePlus size={16} /> {t.tags.chooseCover}
             </button>
             <button
               className={`btn${removeCover ? " danger" : ""}`}
@@ -155,19 +156,19 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
                 setCoverPreview(null);
               }}
             >
-              <ImageMinus size={16} /> {removeCover ? "Doch behalten" : "Cover entfernen"}
+              <ImageMinus size={16} /> {removeCover ? t.tags.keepCover : t.tags.removeCover}
             </button>
           </div>
         </div>
 
         {error && <p className="error">{error}</p>}
         <div className="smart-foot">
-          <span className="smart-count">{saving ? `Schreibe ${tracks.length} Datei${many ? "en" : ""} …` : ""}</span>
+          <span className="smart-count">{saving ? t.tags.writing(tracks.length) : ""}</span>
           <button className="btn" onClick={onCancel} disabled={saving}>
-            Abbrechen
+            {t.common.cancel}
           </button>
           <button className="btn primary" onClick={save} disabled={saving || nothingChanged}>
-            In {many ? `${tracks.length} Dateien` : "Datei"} speichern
+            {t.tags.save(tracks.length)}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { ExternalLink, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -45,13 +46,12 @@ export function ListenBrainzSettings() {
         }}
       >
         <p className="muted">
-          Kostenlos und offen. Melde dich bei ListenBrainz an (ein MusicBrainz-Konto reicht), kopiere den Token von deiner
-          Einstellungsseite und füge ihn hier ein.
+          {t.scrobble.lbIntro}
         </p>
         <div className="button-row">
           <input
             className="picker-input"
-            placeholder="ListenBrainz-Token einfügen"
+            placeholder={t.scrobble.lbTokenPlaceholder}
             value={token}
             onChange={(e) => setToken(e.target.value)}
             spellCheck={false}
@@ -60,10 +60,10 @@ export function ListenBrainzSettings() {
         </div>
         <div className="button-row">
           <button type="button" className="btn" onClick={() => openExternal(TOKEN_PAGE)}>
-            <ExternalLink size={16} /> Token-Seite öffnen
+            <ExternalLink size={16} /> {t.scrobble.lbOpenTokenPage}
           </button>
           <button type="submit" className="btn primary" disabled={busy || !token.trim()}>
-            <LogIn size={16} /> {busy ? "Prüfe …" : "Verbinden"}
+            <LogIn size={16} /> {busy ? t.scrobble.checking : t.scrobble.connect}
           </button>
         </div>
         {(error || status.lastError) && <p className="error">{error ?? status.lastError}</p>}
@@ -75,28 +75,26 @@ export function ListenBrainzSettings() {
     <div className="lastfm">
       <div className="setting-row">
         <span>
-          Verbunden als <strong>{status.user}</strong>
+          {t.scrobble.connectedAs} <strong>{status.user}</strong>
           <small>
-            {status.pending > 0
-              ? `${status.pending} Scrobble${status.pending === 1 ? "" : "s"} warten auf das Senden.`
-              : "Alle Scrobbles sind übertragen."}
+            {status.pending > 0 ? t.scrobble.pending(status.pending) : t.scrobble.allSent}
           </small>
         </span>
         <div className="button-row">
           {status.pending > 0 && (
-            <button className="btn" onClick={() => scrobbleFlush()} title="Jetzt senden">
+            <button className="btn" onClick={() => scrobbleFlush()} title={t.scrobble.sendNow}>
               <RefreshCw size={16} />
             </button>
           )}
           <button className="btn" onClick={async () => setStatus(await listenbrainzDisconnect())}>
-            <LogOut size={16} /> Trennen
+            <LogOut size={16} /> {t.scrobble.disconnect}
           </button>
         </div>
       </div>
       <label className="setting-row check">
         <span>
-          Scrobbeln
-          <small>„Läuft gerade“ beim Start, Scrobble nach der Hälfte oder 4 Minuten. Offline wird gesammelt und später gesendet.</small>
+          {t.scrobble.scrobbling}
+          <small>{t.scrobble.scrobblingHint}</small>
         </span>
         <input type="checkbox" checked={status.scrobbling} onChange={async (e) => setStatus(await listenbrainzSetScrobbling(e.target.checked))} />
       </label>

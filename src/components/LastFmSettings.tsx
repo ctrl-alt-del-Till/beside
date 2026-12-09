@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { FolderOpen, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -51,7 +52,7 @@ export function LastFmSettings() {
           } else if (Date.now() - started > POLL_LIMIT_MS) {
             clearInterval(poll.current);
             setWaiting(false);
-            setError("Zeit abgelaufen. Bitte noch einmal verbinden.");
+            setError(t.scrobble.lfmTimeout);
           }
         } catch (e) {
           clearInterval(poll.current);
@@ -70,21 +71,20 @@ export function LastFmSettings() {
     return (
       <div className="lastfm">
         <p className="muted">
-          Last.fm verlangt seit Dezember 2026 für eigene API-Schlüssel ein Pro-Abo. Ohne Schlüssel bleibt Last.fm aus,
-          ListenBrainz oben funktioniert trotzdem. Mit Pro legst du den Schlüssel unter{" "}
+          {t.scrobble.lfmProIntro}{" "}
           <button className="link-btn" onClick={() => openExternal("https://www.last.fm/api/account/create")}>
             last.fm/api/account/create
           </button>{" "}
-          an und speicherst ihn als Datei:
+          {t.scrobble.lfmProIntro2}
         </p>
         <code className="code-block">{status.configPath}</code>
         <pre className="code-block">{`{\n  "api_key": "…",\n  "api_secret": "…"\n}`}</pre>
         <div className="button-row">
           <button className="btn" onClick={() => lastfmOpenConfigFolder().catch((e) => setError(String(e)))}>
-            <FolderOpen size={16} /> Ordner öffnen
+            <FolderOpen size={16} /> {t.scrobble.openFolder}
           </button>
           <button className="btn primary" onClick={async () => setStatus(await lastfmReload())}>
-            <RefreshCw size={16} /> Neu laden
+            <RefreshCw size={16} /> {t.scrobble.reload}
           </button>
         </div>
         {error && <p className="error">{error}</p>}
@@ -97,14 +97,14 @@ export function LastFmSettings() {
       <div className="lastfm">
         {waiting ? (
           <p className="muted">
-            Im Browser hat sich Last.fm geöffnet. Bestätige dort den Zugriff, die Anmeldung schließt sich dann von selbst ab …
+            {t.scrobble.lfmWaiting}
           </p>
         ) : (
-          <p className="muted">Verbinde dein Last.fm-Konto, um gespielte Titel zu scrobbeln.</p>
+          <p className="muted">{t.scrobble.lfmIntro}</p>
         )}
         <div className="button-row">
           <button className="btn primary" onClick={signIn} disabled={waiting}>
-            <LogIn size={16} /> {waiting ? "Warte auf Bestätigung …" : "Mit Last.fm verbinden"}
+            <LogIn size={16} /> {waiting ? t.scrobble.lfmWaitingShort : t.scrobble.lfmConnect}
           </button>
         </div>
         {(error || status.lastError) && <p className="error">{error ?? status.lastError}</p>}
@@ -118,35 +118,33 @@ export function LastFmSettings() {
     <div className="lastfm">
       <div className="setting-row">
         <span>
-          Verbunden als <strong>{status.user}</strong>
+          {t.scrobble.connectedAs} <strong>{status.user}</strong>
           <small>
-            {status.pending > 0
-              ? `${status.pending} Scrobble${status.pending === 1 ? "" : "s"} warten auf das Senden.`
-              : "Alle Scrobbles sind übertragen."}
+            {status.pending > 0 ? t.scrobble.pending(status.pending) : t.scrobble.allSent}
           </small>
         </span>
         <div className="button-row">
           {status.pending > 0 && (
-            <button className="btn" onClick={() => scrobbleFlush()} title="Jetzt senden">
+            <button className="btn" onClick={() => scrobbleFlush()} title={t.scrobble.sendNow}>
               <RefreshCw size={16} />
             </button>
           )}
           <button className="btn" onClick={async () => setStatus(await lastfmLogout())}>
-            <LogOut size={16} /> Abmelden
+            <LogOut size={16} /> {t.scrobble.signOut}
           </button>
         </div>
       </div>
       <label className="setting-row check">
         <span>
-          Scrobbeln
-          <small>„Läuft gerade“ beim Start, Scrobble nach der Hälfte oder 4 Minuten. Offline wird gesammelt und später gesendet.</small>
+          {t.scrobble.scrobbling}
+          <small>{t.scrobble.scrobblingHint}</small>
         </span>
         <input type="checkbox" checked={status.scrobbling} onChange={(e) => setOptions(e.target.checked, status.loveSync)} />
       </label>
       <label className="setting-row check">
         <span>
-          5 Sterne = Herz bei Last.fm
-          <small>Bewerten mit 5 Sternen setzt ein Herz, weniger Sterne nehmen es wieder weg.</small>
+          {t.scrobble.loveSync}
+          <small>{t.scrobble.loveSyncHint}</small>
         </span>
         <input type="checkbox" checked={status.loveSync} onChange={(e) => setOptions(status.scrobbling, e.target.checked)} />
       </label>

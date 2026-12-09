@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Mic2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,12 +11,6 @@ interface Props {
   onCancel: () => void;
 }
 
-const STATUS_TEXT: Record<LyricsCandidate["status"], string> = {
-  found: "gefunden",
-  instrumental: "Instrumental",
-  notFound: "nicht gefunden",
-  error: "Fehler",
-};
 
 /** Looks up lyrics at LRCLIB, shows a preview and writes the chosen ones into the files. */
 export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
@@ -84,25 +79,25 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
-      <div className="lyrics-dialog" role="dialog" aria-label="Songtexte suchen" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="lyrics-dialog" role="dialog" aria-label={t.lyrics.dialogLabel} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
           <Mic2 size={18} className="accent" />
-          <h2>{many ? `Songtexte für ${tracks.length} Titel` : `Songtext: ${tracks[0].title}`}</h2>
+          <h2>{many ? t.lyrics.titleMany(tracks.length) : t.lyrics.titleOne(tracks[0].title)}</h2>
         </div>
-        <p className="muted tag-hint">Quelle: LRCLIB. Nichts wird geschrieben, bevor du bestätigst.</p>
+        <p className="muted tag-hint">{t.lyrics.source}</p>
 
         {!results && !error && (
           <p className="muted">
-            Suche {progress.total > 1 ? `${Math.min(progress.done + 1, progress.total)} von ${progress.total}` : ""} …
+            {progress.total > 1 ? t.lyrics.searchingOf(Math.min(progress.done + 1, progress.total), progress.total) : t.lyrics.searching}
           </p>
         )}
 
         {results && (
           <div className={`lyrics-body${many ? "" : " single"}`}>
             {many && (
-              <ul className="lyrics-results" role="listbox" aria-label="Ergebnisse">
+              <ul className="lyrics-results" role="listbox" aria-label={t.lyrics.results}>
                 {results.map((c) => {
-                  const t = byId.get(c.trackId);
+                  const track = byId.get(c.trackId);
                   const selectable = c.status === "found";
                   return (
                     <li
@@ -116,13 +111,13 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
                         type="checkbox"
                         checked={chosen.has(c.trackId)}
                         disabled={!selectable}
-                        aria-label={`${t?.title ?? ""} übernehmen`}
+                        aria-label={t.lyrics.take(track?.title ?? "")}
                         onClick={(e) => e.stopPropagation()}
                         onChange={() => toggle(c.trackId)}
                       />
-                      <span className="lyrics-result-title">{t?.title ?? c.trackId}</span>
-                      {c.synced && <span className="lyrics-tag">synchron</span>}
-                      <span className={`lyrics-status ${c.status}`}>{STATUS_TEXT[c.status]}</span>
+                      <span className="lyrics-result-title">{track?.title ?? c.trackId}</span>
+                      {c.synced && <span className="lyrics-tag">{t.lyrics.synced}</span>}
+                      <span className={`lyrics-status ${c.status}`}>{t.lyrics.status[c.status]}</span>
                     </li>
                   );
                 })}
@@ -132,14 +127,14 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
               {preview?.status === "found" && (
                 <>
                   <div className="lyrics-preview-meta muted">
-                    {preview.synced ? "Mit synchronisiertem Text" : "Nur Text, nicht synchronisiert"}
-                    {preview.hasExisting && " · ersetzt den vorhandenen Songtext"}
+                    {preview.synced ? t.lyrics.withSynced : t.lyrics.plainOnly}
+                    {preview.hasExisting && t.lyrics.replacesExisting}
                   </div>
                   <pre className="lyrics-text">{preview.plain}</pre>
                 </>
               )}
-              {preview?.status === "instrumental" && <p className="muted">Laut LRCLIB ein Instrumental, es gibt keinen Text.</p>}
-              {preview?.status === "notFound" && <p className="muted">Kein passender Songtext gefunden (Künstler, Titel und Dauer müssen passen).</p>}
+              {preview?.status === "instrumental" && <p className="muted">{t.lyrics.instrumental}</p>}
+              {preview?.status === "notFound" && <p className="muted">{t.lyrics.notFound}</p>}
               {preview?.status === "error" && <p className="error">{preview.error}</p>}
             </div>
           </div>
@@ -148,14 +143,14 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
         {error && <p className="error">{error}</p>}
         <div className="smart-foot">
           <span className="smart-count">
-            {saving ? "Schreibe …" : results && replacing > 0 ? `${replacing} vorhandene${replacing === 1 ? "r Text wird" : " Texte werden"} ersetzt` : ""}
+            {saving ? t.lyrics.writing : results && replacing > 0 ? t.lyrics.replacing(replacing) : ""}
           </span>
           <button className={`btn${nothingFound ? " primary" : ""}`} onClick={onCancel} disabled={saving}>
-            {nothingFound ? "Schließen" : "Abbrechen"}
+            {nothingFound ? t.common.close : t.common.cancel}
           </button>
           {!nothingFound && (
             <button className="btn primary" onClick={save} disabled={saving || chosen.size === 0}>
-              {chosen.size > 1 ? `In ${chosen.size} Dateien schreiben` : "In Datei schreiben"}
+              {t.lyrics.write(chosen.size)}
             </button>
           )}
         </div>

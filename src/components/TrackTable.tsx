@@ -1,3 +1,4 @@
+import { t, t as tr } from "../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -32,20 +33,20 @@ const albumOrder = (a: TrackRow, b: TrackRow) =>
 
 export const COLUMNS: Record<ColumnId, ColumnDef> = {
   no: { label: "#", width: 48, minWidth: 36, align: "right", sort: albumOrder },
-  title: { label: "Titel", width: 220, minWidth: 120, grow: true, sort: (a, b) => text(a.title, b.title) },
-  artist: { label: "Künstler", width: 180, minWidth: 80, sort: (a, b) => text(a.artist, b.artist) },
-  album: { label: "Album", width: 180, minWidth: 80, sort: (a, b) => text(a.album, b.album) },
-  duration: { label: "Dauer", width: 64, minWidth: 52, align: "right", sort: (a, b) => a.durationMs - b.durationMs },
-  rating: { label: "Bewertung", width: 112, minWidth: 100, sort: (a, b) => a.rating - b.rating },
-  genre: { label: "Genre", width: 120, minWidth: 60, sort: (a, b) => text(a.genre, b.genre) },
-  comment: { label: "Kommentar", width: 220, minWidth: 80, sort: (a, b) => text(a.comment, b.comment) },
-  quality: { label: "Qualität", width: 190, minWidth: 90, sort: (a, b) => num(a.bitrate, b.bitrate) },
-  year: { label: "Jahr", width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
-  bpm: { label: "BPM", width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
-  key: { label: "Tonart", width: 70, minWidth: 50, sort: (a, b) => text(a.musicalKey, b.musicalKey) },
-  plays: { label: "Wiedergaben", width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
-  lastPlayed: { label: "Zuletzt gespielt", width: 120, minWidth: 80, sort: (a, b) => num(a.lastPlayed, b.lastPlayed) },
-  added: { label: "Hinzugefügt", width: 110, minWidth: 80, sort: (a, b) => a.addedAt - b.addedAt },
+  title: { label: t.columns.title, width: 220, minWidth: 120, grow: true, sort: (a, b) => text(a.title, b.title) },
+  artist: { label: t.columns.artist, width: 180, minWidth: 80, sort: (a, b) => text(a.artist, b.artist) },
+  album: { label: t.columns.album, width: 180, minWidth: 80, sort: (a, b) => text(a.album, b.album) },
+  duration: { label: t.columns.duration, width: 64, minWidth: 52, align: "right", sort: (a, b) => a.durationMs - b.durationMs },
+  rating: { label: t.columns.rating, width: 112, minWidth: 100, sort: (a, b) => a.rating - b.rating },
+  genre: { label: t.columns.genre, width: 120, minWidth: 60, sort: (a, b) => text(a.genre, b.genre) },
+  comment: { label: t.columns.comment, width: 220, minWidth: 80, sort: (a, b) => text(a.comment, b.comment) },
+  quality: { label: t.columns.quality, width: 190, minWidth: 90, sort: (a, b) => num(a.bitrate, b.bitrate) },
+  year: { label: t.columns.year, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
+  bpm: { label: t.columns.bpm, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
+  key: { label: t.columns.key, width: 70, minWidth: 50, sort: (a, b) => text(a.musicalKey, b.musicalKey) },
+  plays: { label: t.columns.plays, width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
+  lastPlayed: { label: t.columns.lastPlayed, width: 120, minWidth: 80, sort: (a, b) => num(a.lastPlayed, b.lastPlayed) },
+  added: { label: t.columns.added, width: 110, minWidth: 80, sort: (a, b) => a.addedAt - b.addedAt },
 };
 
 const ROW_HEIGHT = 50;
@@ -206,7 +207,7 @@ export function TrackTable(props: Props) {
     const playing = t.id === playingTrackId;
     switch (col) {
       case "no":
-        return playing ? <Volume2 size={14} className="playing-icon" aria-label="Läuft" /> : t.trackNo ?? "";
+        return playing ? <Volume2 size={14} className="playing-icon" aria-label={tr.tracks.playing} /> : t.trackNo ?? "";
       case "title":
         return (
           <button
@@ -305,7 +306,7 @@ export function TrackTable(props: Props) {
               <button
                 className="th-label"
                 onClick={() => setSort(nextSort(sort, c))}
-                title={`Nach ${def.label === "#" ? "Nummer" : def.label} sortieren`}
+                title={t.tracks.sortBy(def.label === "#" ? t.tracks.number : def.label)}
               >
                 {def.label}
                 {active && (sort.dir === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
@@ -314,15 +315,15 @@ export function TrackTable(props: Props) {
                 className="col-resize"
                 onPointerDown={(e) => startResize(c, e)}
                 role="separator"
-                aria-label={`Breite von ${def.label} ändern`}
+                aria-label={t.tracks.resize(def.label)}
               />
             </div>
           );
         })}
         <button
           className="icon-btn small columns-btn"
-          aria-label="Spalten ein- und ausblenden"
-          title="Spalten"
+          aria-label={t.tracks.toggleColumns}
+          title={t.tracks.columns}
           onClick={(e) => setMenu({ x: e.clientX, y: e.clientY })}
         >
           <Columns3 size={14} />
@@ -399,13 +400,13 @@ export function TrackTable(props: Props) {
 
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
-          <div className="menu-heading">Spalten</div>
+          <div className="menu-heading">{t.tracks.columns}</div>
           {columns
             .filter((c) => c !== "title")
             .map((c) => (
               <label key={c} className="menu-item" role="menuitemcheckbox" aria-checked={!layout.hidden.includes(c)}>
                 <input type="checkbox" checked={!layout.hidden.includes(c)} onChange={() => toggleColumn(c)} />
-                {COLUMNS[c].label === "#" ? "Nr." : COLUMNS[c].label}
+                {COLUMNS[c].label === "#" ? t.tracks.numberShort : COLUMNS[c].label}
               </label>
             ))}
           <button
@@ -415,7 +416,7 @@ export function TrackTable(props: Props) {
               setMenu(null);
             }}
           >
-            Standard wiederherstellen
+            {t.tracks.resetColumns}
           </button>
         </Menu>
       )}

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listAlbums, type AlbumSummary } from "../lib/library";
@@ -57,7 +58,7 @@ export function AlbumGrid({ revision, playingAlbumId, onOpen }: Props) {
 
   return (
     <section className="view">
-      <h1 className="view-title">Alben</h1>
+      <h1 className="view-title">{t.views.albums.label}</h1>
       <div ref={gridRef} className="album-grid-virtual" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => (
           <div

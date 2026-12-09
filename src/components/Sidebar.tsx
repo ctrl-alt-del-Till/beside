@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { locale, t } from "../i18n";
 import { ChevronDown, ChevronRight, Folder, FolderPlus, ListMusic, Pin, Plus, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -116,11 +116,11 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
         e.preventDefault();
         setMenu({ kind: "playlist", p, x: e.clientX, y: e.clientY });
       }}
-      title={`${p.name} · ${p.trackCount} Titel`}
+      title={`${p.name} · ${t.count.tracks(p.trackCount)}`}
     >
       {p.smart ? <Sparkles size={16} /> : <ListMusic size={16} />}
       <span className="nav-label">{p.name}</span>
-      <span className="count-badge" aria-label={`${p.trackCount} Titel`}>
+      <span className="count-badge" aria-label={t.count.tracks(p.trackCount)}>
         {p.trackCount.toLocaleString(locale)}
       </span>
       {p.pinned && <Pin size={12} className="pin-mark" />}
@@ -159,7 +159,7 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
             {childFolders.map((cf) => renderFolder(cf, depth + 1))}
             {childPlaylists.map((p) => playlistRow(p, depth + 1))}
             {childFolders.length === 0 && childPlaylists.length === 0 && (
-              <div className="sidebar-empty" style={{ paddingLeft: 28 + depth * 16 }}>Leer</div>
+              <div className="sidebar-empty" style={{ paddingLeft: 28 + depth * 16 }}>{t.sidebar.empty}</div>
             )}
           </>
         )}
@@ -173,18 +173,18 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
   return (
     <nav className="sidebar">
       <div className="sidebar-section">
-        <div className="sidebar-heading">Bibliothek</div>
-        {LIBRARY_VIEWS.map(({ id, label, icon: Icon }) => (
+        <div className="sidebar-heading">{t.sidebar.library}</div>
+        {LIBRARY_VIEWS.map(({ id, icon: Icon }) => (
           <button key={id} className={`nav-item${active === id ? " active" : ""}`} onClick={() => onSelect(id)}>
             <Icon size={18} />
-            <span>{label}</span>
+            <span>{t.views[id].label}</span>
           </button>
         ))}
       </div>
 
       {pinned.length > 0 && (
         <div className="sidebar-section">
-          <div className="sidebar-heading">Favoriten</div>
+          <div className="sidebar-heading">{t.sidebar.favorites}</div>
           {pinned.map((p) => playlistRow(p))}
         </div>
       )}
@@ -201,11 +201,11 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
             },
           )}
         >
-          <span>Playlists</span>
+          <span>{t.sidebar.playlists}</span>
           <button
             className="icon-btn small"
-            aria-label="Neue Playlist oder Ordner"
-            title="Neu"
+            aria-label={t.sidebar.newPlaylistOrFolder}
+            title={t.sidebar.new}
             onClick={(e) => setMenu({ kind: "new", x: e.clientX, y: e.clientY })}
           >
             <Plus size={16} />
@@ -214,21 +214,21 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
         {tree.playlists.length > 6 && (
           <label className="sidebar-search">
             <Search size={14} />
-            <input placeholder="Playlists suchen" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
+            <input placeholder={t.sidebar.searchPlaylists} value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
             {filter && (
-              <button className="icon-btn small" aria-label="Suche leeren" onClick={() => setFilter("")}>
+              <button className="icon-btn small" aria-label={t.topbar.clearSearch} onClick={() => setFilter("")}>
                 <X size={12} />
               </button>
             )}
           </label>
         )}
         {f ? (
-          matches.length ? matches.map((p) => playlistRow(p)) : <p className="sidebar-empty">Keine Playlist gefunden.</p>
+          matches.length ? matches.map((p) => playlistRow(p)) : <p className="sidebar-empty">{t.sidebar.noMatch}</p>
         ) : (
           <>
             {rootFolders.map((folder) => renderFolder(folder, 0))}
             {rootPlaylists.map((p) => playlistRow(p))}
-            {tree.playlists.length === 0 && tree.folders.length === 0 && <p className="sidebar-empty">Noch keine Playlists.</p>}
+            {tree.playlists.length === 0 && tree.folders.length === 0 && <p className="sidebar-empty">{t.sidebar.noPlaylists}</p>}
           </>
         )}
       </div>
@@ -240,13 +240,13 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
           {menu.kind === "new" && (
             <>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-playlist", folderId: null }); }}>
-                <ListMusic size={14} /> Neue Playlist
+                <ListMusic size={14} /> {t.sidebar.newPlaylist}
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); app.editSmart(); }}>
-                <Sparkles size={14} /> Neue Smart-Playlist
+                <Sparkles size={14} /> {t.sidebar.newSmart}
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-folder", parentId: null }); }}>
-                <FolderPlus size={14} /> Neuer Ordner
+                <FolderPlus size={14} /> {t.sidebar.newFolder}
               </button>
             </>
           )}
@@ -255,51 +255,51 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               <div className="menu-heading">{menu.p.name}</div>
               {menu.p.smart && (
                 <button className="menu-item" onClick={() => { setMenu(null); app.editSmart({ id: menu.p.id }); }}>
-                  Regeln bearbeiten …
+                  {t.sidebar.editRules}
                 </button>
               )}
               <button className="menu-item" onClick={() => { setMenu(null); run(setPlaylistPinned(menu.p.id, !menu.p.pinned)); }}>
-                {menu.p.pinned ? "Von Favoriten lösen" : "An Favoriten anheften"}
+                {menu.p.pinned ? t.sidebar.unpin : t.sidebar.pin}
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "rename-playlist", p: menu.p }); }}>
-                Umbenennen
+                {t.sidebar.rename}
               </button>
               <button className="menu-item" onClick={() => setMenu({ kind: "move", p: menu.p, x: menu.x, y: menu.y })}>
-                In Ordner verschieben …
+                {t.sidebar.moveToFolder}
               </button>
               <button className="menu-item danger" onClick={() => { setMenu(null); setDialog({ kind: "delete-playlist", p: menu.p }); }}>
-                Löschen
+                {t.sidebar.delete}
               </button>
             </>
           )}
           {menu.kind === "move" && (
             <>
-              <div className="menu-heading">„{menu.p.name}“ verschieben nach</div>
+              <div className="menu-heading">{t.sidebar.moveTo(menu.p.name)}</div>
               <button className="menu-item" disabled={menu.p.folderId === null} onClick={() => { setMenu(null); run(movePlaylist(menu.p.id, null)); }}>
-                Oberste Ebene
+                {t.sidebar.topLevel}
               </button>
               {tree.folders.map((fo) => (
                 <button key={fo.id} className="menu-item" disabled={menu.p.folderId === fo.id} onClick={() => { setMenu(null); run(movePlaylist(menu.p.id, fo.id)); }}>
                   <Folder size={14} /> {folderPath(fo, tree.folders)}
                 </button>
               ))}
-              {tree.folders.length === 0 && <div className="menu-empty">Noch keine Ordner. Lege einen über „+“ an.</div>}
+              {tree.folders.length === 0 && <div className="menu-empty">{t.sidebar.noFolders}</div>}
             </>
           )}
           {menu.kind === "folder" && (
             <>
               <div className="menu-heading">{menu.f.name}</div>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-playlist", folderId: menu.f.id }); }}>
-                Neue Playlist hier
+                {t.sidebar.newPlaylistHere}
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-folder", parentId: menu.f.id }); }}>
-                Neuer Unterordner
+                {t.sidebar.newSubfolder}
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "rename-folder", f: menu.f }); }}>
-                Umbenennen
+                {t.sidebar.rename}
               </button>
               <button className="menu-item danger" onClick={() => { setMenu(null); setDialog({ kind: "delete-folder", f: menu.f }); }}>
-                Ordner auflösen
+                {t.sidebar.dissolveFolder}
               </button>
             </>
           )}
@@ -308,9 +308,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
 
       {dialog?.kind === "new-playlist" && (
         <NameDialog
-          title="Neue Playlist"
-          initial="Neue Playlist"
-          confirmLabel="Anlegen"
+          title={t.sidebar.newPlaylist}
+          initial={t.sidebar.newPlaylist}
+          confirmLabel={t.sidebar.create}
           onCancel={() => setDialog(null)}
           onConfirm={async (name) => {
             setDialog(null);
@@ -322,55 +322,55 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
       )}
       {dialog?.kind === "new-folder" && (
         <NameDialog
-          title="Neuer Ordner"
-          initial="Neuer Ordner"
-          confirmLabel="Anlegen"
+          title={t.sidebar.newFolder}
+          initial={t.sidebar.newFolder}
+          confirmLabel={t.sidebar.create}
           onCancel={() => setDialog(null)}
           onConfirm={(name) => { setDialog(null); run(createFolder(name, dialog.parentId)); }}
         />
       )}
       {dialog?.kind === "rename-playlist" && (
         <NameDialog
-          title="Playlist umbenennen"
+          title={t.sidebar.renamePlaylist}
           initial={dialog.p.name}
-          confirmLabel="Umbenennen"
+          confirmLabel={t.sidebar.rename}
           onCancel={() => setDialog(null)}
           onConfirm={(name) => { setDialog(null); run(renamePlaylist(dialog.p.id, name)); }}
         />
       )}
       {dialog?.kind === "rename-folder" && (
         <NameDialog
-          title="Ordner umbenennen"
+          title={t.sidebar.renameFolder}
           initial={dialog.f.name}
-          confirmLabel="Umbenennen"
+          confirmLabel={t.sidebar.rename}
           onCancel={() => setDialog(null)}
           onConfirm={(name) => { setDialog(null); run(renameFolder(dialog.f.id, name)); }}
         />
       )}
       {dialog?.kind === "delete-playlist" && (
         <ConfirmDialog
-          title="Playlist löschen?"
+          title={t.sidebar.deletePlaylistTitle}
           onCancel={() => setDialog(null)}
           buttons={[
-            { label: "Abbrechen", onClick: () => setDialog(null) },
-            { label: "Löschen", danger: true, onClick: () => { setDialog(null); run(deletePlaylist(dialog.p.id)); } },
+            { label: t.common.cancel, onClick: () => setDialog(null) },
+            { label: t.sidebar.delete, danger: true, onClick: () => { setDialog(null); run(deletePlaylist(dialog.p.id)); } },
           ]}
         >
           {dialog.p.smart
-            ? `Die Smart-Playlist „${dialog.p.name}“ wird gelöscht. Die Titel bleiben in der Bibliothek.`
-            : `„${dialog.p.name}“ mit ${dialog.p.trackCount} Titeln wird gelöscht. Die Musikdateien bleiben erhalten.`}
+            ? t.sidebar.deleteSmartText(dialog.p.name)
+            : t.sidebar.deletePlaylistText(dialog.p.name, dialog.p.trackCount)}
         </ConfirmDialog>
       )}
       {dialog?.kind === "delete-folder" && (
         <ConfirmDialog
-          title="Ordner auflösen?"
+          title={t.sidebar.dissolveTitle}
           onCancel={() => setDialog(null)}
           buttons={[
-            { label: "Abbrechen", onClick: () => setDialog(null) },
-            { label: "Auflösen", danger: true, onClick: () => { setDialog(null); run(deleteFolder(dialog.f.id)); } },
+            { label: t.common.cancel, onClick: () => setDialog(null) },
+            { label: t.sidebar.dissolve, danger: true, onClick: () => { setDialog(null); run(deleteFolder(dialog.f.id)); } },
           ]}
         >
-          Der Ordner „{dialog.f.name}“ wird entfernt. Die Playlists darin bleiben erhalten und rutschen eine Ebene nach oben.
+          {t.sidebar.dissolveText(dialog.f.name)}
         </ConfirmDialog>
       )}
     </nav>

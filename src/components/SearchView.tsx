@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { locale, t } from "../i18n";
 import { ListPlus, Mic2, Play, SearchX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
@@ -54,30 +54,30 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
           className="btn"
           disabled={!active}
           onClick={() => app.editSmart({ name: nameFromSearch(query, filters), rules: rulesFromSearch(query, filters) })}
-          title="Suche und Filter als Smart-Playlist speichern, die sich selbst aktualisiert"
+          title={t.search.saveSmartHint}
         >
-          <ListPlus size={16} /> Als Smart-Playlist speichern
+          <ListPlus size={16} /> {t.search.saveSmart}
         </button>
       </div>
 
-      {!active && <p className="muted">Tippe einen Suchbegriff oder wähle einen Filter.</p>}
+      {!active && <p className="muted">{t.search.prompt}</p>}
 
       {active && empty && (
         <div className="empty">
           <SearchX size={48} strokeWidth={1.25} />
-          <p>{query.trim() ? `Nichts gefunden für „${query.trim()}“.` : "Keine Titel passen zu diesen Filtern."}</p>
+          <p>{query.trim() ? t.search.nothingFor(query.trim()) : t.search.noFilterMatch}</p>
         </div>
       )}
 
       {active && results && !empty && (
         <>
           {results.corrected && (
-            <p className="search-note">Keine genauen Treffer, zeige ähnliche Schreibweisen.</p>
+            <p className="search-note">{t.search.fuzzyNote}</p>
           )}
 
           {results.albums.length > 0 && (
             <>
-              <h2 className="section-title">Alben</h2>
+              <h2 className="section-title">{t.views.albums.label}</h2>
               <div className="album-grid search-albums">
                 {results.albums.map((a) => (
                   <AlbumCard key={a.id} album={a} playing={a.id === playingAlbumId} onOpen={onOpenAlbum} />
@@ -88,7 +88,7 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
 
           {results.artists.length > 0 && (
             <>
-              <h2 className="section-title">Künstler</h2>
+              <h2 className="section-title">{t.views.artists.label}</h2>
               <div className="artist-hits">
                 {results.artists.map((a) => (
                   <button key={a.name} className="artist-hit" onClick={() => onOpenArtist(a.name)}>
@@ -105,14 +105,14 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
           {tracks.length > 0 && (
             <>
               <div className="section-head">
-                <h2 className="section-title">Titel</h2>
+                <h2 className="section-title">{t.views.tracks.label}</h2>
                 <span className="view-count">
                   {results.trackTotal > tracks.length
-                    ? `${tracks.length.toLocaleString(locale)} von ${results.trackTotal.toLocaleString(locale)}`
+                    ? t.search.ofTotal(tracks.length.toLocaleString(locale), results.trackTotal.toLocaleString(locale))
                     : results.trackTotal.toLocaleString(locale)}
                 </span>
                 <button className="btn primary small-btn" onClick={() => playTracks(tracks.map((t) => t.id), 0)}>
-                  <Play size={14} fill="currentColor" /> Abspielen
+                  <Play size={14} fill="currentColor" /> {t.menu.play}
                 </button>
               </div>
               <TrackList

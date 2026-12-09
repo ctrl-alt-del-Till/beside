@@ -1,10 +1,11 @@
+import { t } from "../i18n";
 import { Disc3, Play } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "../lib/app";
 import { coverUrl, type AlbumSummary } from "../lib/library";
 import { enqueue, playAlbum } from "../lib/player";
 import { albumTrackIds } from "../lib/playlists";
-import { getAlbum, revealLabel, revealTracks } from "../lib/views";
+import { getAlbum, revealTracks } from "../lib/views";
 import { endDrag, startDrag } from "../lib/dnd";
 import { Menu } from "./Menu";
 
@@ -41,7 +42,7 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
         )}
         <button
           className="album-play"
-          aria-label={`${a.title} abspielen`}
+          aria-label={t.menu.playItem(a.title)}
           onClick={(e) => {
             e.stopPropagation();
             playAlbum(a.id);
@@ -59,25 +60,25 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           <div className="menu-heading">{a.title}</div>
           <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); playAlbum(a.id); }}>
-            Abspielen
+            {t.menu.play}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); enqueue(await albumTrackIds(a.id)); }}>
-            Zur Warteschlange hinzufügen
+            {t.menu.enqueue}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); app.addToPlaylist(await albumTrackIds(a.id)); }}>
-            Zu Playlist hinzufügen …
+            {t.menu.addToPlaylist}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.editTags(d.tracks); }}>
-            Tags bearbeiten …
+            {t.menu.editTags}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findLyrics(d.tracks); }}>
-            Songtexte suchen …
+            {t.menu.findLyricsMany}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d?.tracks.length) revealTracks(d.tracks.map((t) => t.id)).catch(console.error); }}>
-            {revealLabel}
+            {t.menu.reveal}
           </button>
           <button className="menu-item" onClick={(e) => { e.stopPropagation(); setMenu(null); app.openArtist(a.artist); }}>
-            Zum Künstler
+            {t.menu.goToArtist}
           </button>
         </Menu>
       )}

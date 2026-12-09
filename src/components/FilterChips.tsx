@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { searchFilterOptions, type FilterOptions, type SearchFilters } from "../lib/search";
@@ -43,21 +44,21 @@ export function FilterChips({ filters, onChange, revision }: Props) {
       : null;
 
   return (
-    <div className="filter-chips" role="toolbar" aria-label="Filter">
+    <div className="filter-chips" role="toolbar" aria-label={t.chips.filter}>
       <Chip
-        label="Genre"
+        label={t.columns.genre}
         value={filters.genres.length ? summarize(filters.genres) : null}
         onOpen={openAt("genre")}
         onClear={() => onChange({ ...filters, genres: [] })}
       />
       <Chip
-        label="Bewertung"
+        label={t.columns.rating}
         value={filters.minRating ? `${"★".repeat(filters.minRating)}${filters.minRating < 5 ? "+" : ""}` : null}
         onOpen={openAt("rating")}
         onClear={() => onChange({ ...filters, minRating: null })}
       />
       <Chip
-        label="Format"
+        label={t.smart.fields.format}
         value={filters.formats.length ? filters.formats.join(", ") : null}
         onOpen={openAt("format")}
         onClear={() => onChange({ ...filters, formats: [] })}
@@ -70,7 +71,7 @@ export function FilterChips({ filters, onChange, revision }: Props) {
             <>
               <input
                 className="menu-search"
-                placeholder="Genre suchen …"
+                placeholder={t.chips.searchGenre}
                 value={genreFilter}
                 autoFocus
                 onChange={(e) => setGenreFilter(e.target.value)}
@@ -88,7 +89,7 @@ export function FilterChips({ filters, onChange, revision }: Props) {
                       {g}
                     </label>
                   ))}
-                {options.genres.length === 0 && <div className="menu-empty">Keine Genres in der Bibliothek.</div>}
+                {options.genres.length === 0 && <div className="menu-empty">{t.chips.noGenres}</div>}
               </div>
             </>
           )}
@@ -103,7 +104,7 @@ export function FilterChips({ filters, onChange, revision }: Props) {
                 }}
               >
                 <span className="menu-stars">{"★".repeat(r)}</span>
-                {r === 5 ? "genau 5 Sterne" : `${r} Sterne oder mehr`}
+                {r === 5 ? t.chips.exactly5 : t.chips.orMore(r)}
               </button>
             ))}
           {open.kind === "format" &&
@@ -132,7 +133,7 @@ function Chip({ label, value, onOpen, onClear }: { label: string; value: string 
         {!value && <ChevronDown size={14} />}
       </button>
       {value && (
-        <button className="chip-clear" onClick={onClear} aria-label={`${label}-Filter entfernen`}>
+        <button className="chip-clear" onClick={onClear} aria-label={t.chips.remove(label)}>
           <X size={12} />
         </button>
       )}
@@ -158,9 +159,9 @@ function BpmEditor({ filters, onChange }: Pick<Props, "filters" | "onChange">) {
   return (
     <div className="bpm-editor">
       <div className="bpm-inputs">
-        <input inputMode="numeric" placeholder="von" value={min} autoFocus onChange={(e) => { setMin(e.target.value); apply(e.target.value, max); }} />
+        <input inputMode="numeric" placeholder={t.chips.from} value={min} autoFocus onChange={(e) => { setMin(e.target.value); apply(e.target.value, max); }} />
         <span>–</span>
-        <input inputMode="numeric" placeholder="bis" value={max} onChange={(e) => { setMax(e.target.value); apply(min, e.target.value); }} />
+        <input inputMode="numeric" placeholder={t.chips.to} value={max} onChange={(e) => { setMax(e.target.value); apply(min, e.target.value); }} />
       </div>
       <div className="bpm-presets">
         {BPM_PRESETS.map(([lo, hi]) => (

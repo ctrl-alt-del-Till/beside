@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useId } from "react";
 
 const STAR = "M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z";
@@ -11,12 +12,12 @@ interface RatingProps {
 /** Five clickable stars. Clicking the set star clears the rating (handled by the backend). */
 export function StarRating({ value, label, onRate }: RatingProps) {
   return (
-    <div className="stars" role="group" aria-label={`Bewertung ${label}`}>
+    <div className="stars" role="group" aria-label={t.stars.group(label)}>
       {[1, 2, 3, 4, 5].map((v) => (
         <button
           key={v}
           className={`star${v <= value ? " on" : ""}`}
-          aria-label={`${v} ${v === 1 ? "Stern" : "Sterne"}${v === value ? " (zurücksetzen)" : ""}`}
+          aria-label={t.stars.star(v, v === value)}
           aria-pressed={v <= value}
           onClick={(e) => {
             e.stopPropagation();

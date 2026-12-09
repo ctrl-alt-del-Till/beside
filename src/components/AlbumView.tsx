@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Disc3, ListPlus, Play, Shuffle, Tags } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "../lib/app";
@@ -48,7 +49,7 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
   if (missing) {
     return (
       <section className="view">
-        <p className="muted">Dieses Album gibt es nicht mehr.</p>
+        <p className="muted">{t.album.gone}</p>
       </section>
     );
   }
@@ -64,30 +65,30 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
           {album.cover ? <img src={coverUrl(album.cover)} alt="" draggable={false} /> : <Disc3 size={72} strokeWidth={1} />}
         </div>
         <div className="album-header-text">
-          <div className="eyebrow">Album</div>
+          <div className="eyebrow">{t.album.eyebrow}</div>
           <h1>{album.title}</h1>
           <div className="album-header-artist">{album.artist}</div>
           <div className="album-header-meta">
-            {[album.year, `${album.tracks.length} Titel`, formatLongDuration(album.durationMs)].filter(Boolean).join(" · ")}
+            {[album.year, t.count.tracks(album.tracks.length), formatLongDuration(album.durationMs)].filter(Boolean).join(" · ")}
           </div>
-          <div className="album-header-rating" aria-label={r.average ? `Albumbewertung ${formatRating(r.average)} von 5` : "Noch keine Bewertungen"}>
+          <div className="album-header-rating" aria-label={r.average ? t.album.ratingLabel(formatRating(r.average)) : t.album.noRatings}>
             <HalfStars value={r.stars} />
             <span className="muted-inline">
-              {r.average !== null ? `${formatRating(r.average)} · aus ${r.rated} von ${r.total} Tracks` : "Noch keine Bewertungen"}
+              {r.average !== null ? t.album.ratingText(formatRating(r.average), r.rated, r.total) : t.album.noRatings}
             </span>
           </div>
           <div className="album-header-actions">
             <button className="btn primary large" onClick={() => playTracks(ids, 0)}>
-              <Play size={16} fill="currentColor" /> Abspielen
+              <Play size={16} fill="currentColor" /> {t.menu.play}
             </button>
             <button className="btn large" onClick={() => playTracks(shuffled(ids), 0)}>
-              <Shuffle size={16} /> Zufall
+              <Shuffle size={16} /> {t.album.shuffle}
             </button>
-            <button className="btn large" onClick={() => app.addToPlaylist(ids)} title="Ganzes Album zu einer Playlist hinzufügen">
-              <ListPlus size={16} /> Playlist
+            <button className="btn large" onClick={() => app.addToPlaylist(ids)} title={t.album.addAllHint}>
+              <ListPlus size={16} /> {t.album.playlist}
             </button>
-            <button className="btn large" onClick={() => app.editTags(album.tracks)} title="Tags aller Titel des Albums bearbeiten">
-              <Tags size={16} /> Tags
+            <button className="btn large" onClick={() => app.editTags(album.tracks)} title={t.album.tagsHint}>
+              <Tags size={16} /> {t.album.tags}
             </button>
           </div>
         </div>

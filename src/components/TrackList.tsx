@@ -1,10 +1,11 @@
+import { t } from "../i18n";
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { PanelRightOpen } from "lucide-react";
 import { useApp } from "../lib/app";
 import { usePersistentState } from "../lib/persist";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
-import { revealLabel, revealTracks, type AlbumRating, type TrackRow } from "../lib/views";
+import { revealTracks, type AlbumRating, type TrackRow } from "../lib/views";
 import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
 import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
@@ -69,12 +70,12 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
   }, [selectedRows, app, onDelete]);
 
   const actions: RowAction[] = [
-    { label: "Abspielen", onClick: (rows) => playTracks(rows.map((r) => r.id), 0) },
-    { label: "Zur Warteschlange hinzufügen", onClick: (rows) => enqueue(rows.map((r) => r.id)) },
-    { label: "Zu Playlist hinzufügen …   Strg+P", onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
-    { label: "Tags bearbeiten …   Strg+I", onClick: (rows) => app.editTags(rows) },
-    { label: "Songtext suchen …", onClick: (rows) => app.findLyrics(rows) },
-    { label: revealLabel, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch(console.error) },
+    { label: t.menu.play, onClick: (rows) => playTracks(rows.map((r) => r.id), 0) },
+    { label: t.menu.enqueue, onClick: (rows) => enqueue(rows.map((r) => r.id)) },
+    { label: t.menu.addToPlaylistKey, onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
+    { label: t.menu.editTagsKey, onClick: (rows) => app.editTags(rows) },
+    { label: t.menu.findLyrics, onClick: (rows) => app.findLyrics(rows) },
+    { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch(console.error) },
     ...(extraActions ?? []),
   ];
 
@@ -107,7 +108,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
       </div>
       {detail && showDetail && <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} />}
       {detail && !showDetail && (
-        <button className="detail-rail" aria-label="Detailbereich einblenden" title="Details und Songtext einblenden" onClick={() => setDetailOpen("1")}>
+        <button className="detail-rail" aria-label={t.detail.show} title={t.detail.showHint} onClick={() => setDetailOpen("1")}>
           <PanelRightOpen size={16} />
         </button>
       )}
@@ -128,12 +129,12 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           ))}
           {menu.rows.length === 1 && menu.rows[0].albumId !== null && (
             <button className="menu-item" onClick={() => { app.openAlbum(menu.rows[0].albumId!); setMenu(null); }}>
-              Zum Album
+              {t.menu.goToAlbum}
             </button>
           )}
           {menu.rows.length === 1 && (
             <button className="menu-item" onClick={() => { app.openArtist(menu.rows[0].artist); setMenu(null); }}>
-              Zum Künstler
+              {t.menu.goToArtist}
             </button>
           )}
         </Menu>

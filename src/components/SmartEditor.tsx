@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { FolderTree, Plus, Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -22,7 +23,7 @@ import {
   type Rule,
   type SmartRules,
 } from "../lib/smart";
-import { countLabel, formatLongDuration } from "../lib/views";
+import { formatLongDuration } from "../lib/views";
 
 interface Props {
   title: string;
@@ -73,24 +74,24 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
             className="smart-select template-select"
             value=""
             onChange={(e) => {
-              const t = TEMPLATES.find((x) => x.name === e.target.value);
-              if (!t) return;
-              setRules(t.rules());
-              if (!name.trim() || name === initialName) setName(t.name);
+              const tpl = TEMPLATES.find((x) => x.name === e.target.value);
+              if (!tpl) return;
+              setRules(tpl.rules());
+              if (!name.trim() || name === initialName) setName(tpl.name);
             }}
-            aria-label="Vorlage"
+            aria-label={t.smart.template}
           >
-            <option value="">Vorlage wählen …</option>
-            {TEMPLATES.map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.name}
+            <option value="">{t.smart.chooseTemplate}</option>
+            {TEMPLATES.map((tpl) => (
+              <option key={tpl.name} value={tpl.name}>
+                {tpl.name}
               </option>
             ))}
           </select>
         </div>
 
         <label className="smart-name">
-          <span>Name</span>
+          <span>{t.smart.name}</span>
           <input className="picker-input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
 
@@ -116,7 +117,7 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
         <div className="smart-options">
           <label className="smart-check">
             <input type="checkbox" checked={rules.limit !== null} onChange={(e) => setLimit(e.target.checked ? {} : null)} />
-            Begrenzen auf
+            {t.smart.limitTo}
           </label>
           <input
             className="smart-input narrow"
@@ -127,11 +128,11 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
             onChange={(e) => setLimit({ value: Math.max(1, Number(e.target.value) || 1) })}
           />
           <select className="smart-select" disabled={!rules.limit} value={rules.limit?.unit ?? "songs"} onChange={(e) => setLimit({ unit: e.target.value as LimitUnit })}>
-            <option value="songs">Titel</option>
-            <option value="minutes">Minuten</option>
-            <option value="hours">Stunden</option>
+            <option value="songs">{t.smart.units.songs}</option>
+            <option value="minutes">{t.smart.units.minutes}</option>
+            <option value="hours">{t.smart.units.hours}</option>
           </select>
-          <span className="smart-sep">sortiert nach</span>
+          <span className="smart-sep">{t.smart.sortedBy}</span>
           <select className="smart-select" value={rules.sort} onChange={(e) => setRules((r) => ({ ...r, sort: e.target.value as SmartRules["sort"] }))}>
             {SORTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -140,7 +141,7 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
             ))}
           </select>
           {rules.sort === "random" && (
-            <button className="icon-btn" title="Neu mischen" aria-label="Neu mischen" onClick={() => setRules((r) => ({ ...r, seed: newSeed() }))}>
+            <button className="icon-btn" title={t.smart.reshuffle} aria-label={t.smart.reshuffle} onClick={() => setRules((r) => ({ ...r, seed: newSeed() }))}>
               <Shuffle size={16} />
             </button>
           )}
@@ -149,14 +150,14 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
         <div className="smart-foot">
           <span className="smart-count" aria-live="polite">
             {preview
-              ? `${countLabel(preview.count, "Titel passt", "Titel passen")}${preview.count ? ` · ${formatLongDuration(preview.durationMs)}` : ""}`
+              ? `${t.smart.matches(preview.count)}${preview.count ? ` · ${formatLongDuration(preview.durationMs)}` : ""}`
               : "…"}
           </span>
           <button className="btn" onClick={onCancel}>
-            Abbrechen
+            {t.common.cancel}
           </button>
           <button className="btn primary" onClick={() => onSave(name, rules)}>
-            Speichern
+            {t.smart.save}
           </button>
         </div>
       </div>
@@ -188,14 +189,14 @@ function GroupEditor({
   return (
     <div className={`smart-group${depth > 0 ? " nested" : ""}`}>
       <div className="smart-group-head">
-        <span>{depth === 0 ? "Titel, die" : "Eine Gruppe, die"}</span>
+        <span>{depth === 0 ? t.smart.tracksThat : t.smart.groupThat}</span>
         <select className="smart-select" value={g.match} onChange={(e) => onChange({ ...g, match: e.target.value as Group["match"] })}>
-          <option value="all">alle</option>
-          <option value="any">mindestens eine</option>
+          <option value="all">{t.smart.all}</option>
+          <option value="any">{t.smart.any}</option>
         </select>
-        <span>dieser Regeln erfüllen:</span>
+        <span>{t.smart.ofTheseRules}</span>
         {onRemove && (
-          <button className="icon-btn small push-right" onClick={onRemove} aria-label="Gruppe entfernen" title="Gruppe entfernen">
+          <button className="icon-btn small push-right" onClick={onRemove} aria-label={t.smart.removeGroup} title={t.smart.removeGroup}>
             <Trash2 size={14} />
           </button>
         )}
@@ -207,14 +208,14 @@ function GroupEditor({
           <GroupEditor key={i} group={node} depth={depth + 1} suggestions={suggestions} onChange={(ng) => update(i, ng)} onRemove={() => update(i, null)} />
         ),
       )}
-      {g.rules.length === 0 && <div className="smart-empty">Keine Regel: alle Titel passen.</div>}
+      {g.rules.length === 0 && <div className="smart-empty">{t.smart.noRule}</div>}
       <div className="smart-group-actions">
         <button className="btn small-btn" onClick={() => onChange({ ...g, rules: [...g.rules, rule("genre", "is", "")] })}>
-          <Plus size={14} /> Regel
+          <Plus size={14} /> {t.smart.rule}
         </button>
         {depth < MAX_DEPTH && (
           <button className="btn small-btn" onClick={() => onChange({ ...g, rules: [...g.rules, group("any", [rule("genre", "is", "")])] })}>
-            <FolderTree size={14} /> Gruppe
+            <FolderTree size={14} /> {t.smart.group}
           </button>
         )}
       </div>
@@ -264,29 +265,29 @@ function RuleEditor({
 
   return (
     <div className="smart-rule">
-      <select className="smart-select" value={r.field} onChange={(e) => changeField(e.target.value as Field)} aria-label="Feld">
+      <select className="smart-select" value={r.field} onChange={(e) => changeField(e.target.value as Field)} aria-label={t.smart.field}>
         {FIELDS.map((f) => (
           <option key={f.id} value={f.id}>
             {f.label}
           </option>
         ))}
       </select>
-      <select className="smart-select" value={r.op} onChange={(e) => onChange({ ...r, op: e.target.value as Op })} aria-label="Bedingung">
+      <select className="smart-select" value={r.op} onChange={(e) => onChange({ ...r, op: e.target.value as Op })} aria-label={t.smart.condition}>
         {ops.map((o) => (
           <option key={o} value={o}>
             {OP_LABELS[o]}
           </option>
         ))}
       </select>
-      {r.op !== "never" && valueInput(r.value, (value) => onChange({ ...r, value }), kind === "date" ? "Tage" : undefined)}
+      {r.op !== "never" && valueInput(r.value, (value) => onChange({ ...r, value }), kind === "date" ? t.smart.daysPlaceholder : undefined)}
       {r.op === "between" && (
         <>
-          <span className="smart-sep">und</span>
+          <span className="smart-sep">{t.smart.and}</span>
           {valueInput(r.value2, (value2) => onChange({ ...r, value2 }))}
         </>
       )}
-      {(r.op === "inLastDays" || r.op === "notInLastDays") && <span className="smart-sep">Tagen</span>}
-      <button className="icon-btn small push-right" onClick={onRemove} aria-label="Regel entfernen" title="Regel entfernen">
+      {(r.op === "inLastDays" || r.op === "notInLastDays") && <span className="smart-sep">{t.smart.days}</span>}
+      <button className="icon-btn small push-right" onClick={onRemove} aria-label={t.smart.removeRule} title={t.smart.removeRule}>
         <Trash2 size={14} />
       </button>
     </div>

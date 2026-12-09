@@ -1,4 +1,4 @@
-import { locale } from "../i18n";
+import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, Toast } from "../components/Dialogs";
 import { PlaylistPicker } from "../components/PlaylistPicker";
@@ -6,9 +6,6 @@ import { addToPlaylist, countPresent, createPlaylist, playlistTree, type Playlis
 
 const TOAST_MS = 2600;
 
-function titles(n: number) {
-  return n === 1 ? "1 Titel" : `${n.toLocaleString(locale)} Titel`;
-}
 
 /**
  * Everything around adding tracks to playlists: the picker, the duplicate question and the
@@ -41,15 +38,15 @@ export function usePlaylistFlows() {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), TOAST_MS);
   }, []);
 
-  const nameOf = useCallback((id: number) => tree.playlists.find((p) => p.id === id)?.name ?? "Playlist", [tree]);
+  const nameOf = useCallback((id: number) => tree.playlists.find((p) => p.id === id)?.name ?? t.playlist.eyebrow, [tree]);
 
   const finishAdd = useCallback(
     async (playlistId: number, trackIds: number[], skipDuplicates: boolean, name?: string) => {
       const r = await addToPlaylist(playlistId, trackIds, skipDuplicates);
       await refresh();
-      const target = `„${name ?? nameOf(playlistId)}“`;
-      if (r.added === 0) toast(`Nichts hinzugefügt, alles ist schon in ${target}.`);
-      else toast(`${titles(r.added)} zu ${target} hinzugefügt${r.skipped ? `, ${r.skipped} übersprungen` : ""}.`);
+      const target = name ?? nameOf(playlistId);
+      if (r.added === 0) toast(t.flows.nothingAdded(target));
+      else toast(t.flows.added(r.added, target, r.skipped));
     },
     [refresh, toast, nameOf],
   );
@@ -82,7 +79,7 @@ export function usePlaylistFlows() {
         }}
         onCreate={async (name) => {
           setPicker(null);
-          const finalName = name || "Neue Playlist";
+          const finalName = name || t.sidebar.newPlaylist;
           const id = await createPlaylist(finalName);
           await finishAdd(id, picker, false, finalName);
         }}
@@ -94,17 +91,17 @@ export function usePlaylistFlows() {
     const close = () => setDuplicates(null);
     ui = (
       <ConfirmDialog
-        title="Schon in der Playlist"
+        title={t.flows.duplicatesTitle}
         onCancel={close}
         buttons={[
-          { label: "Abbrechen", onClick: close },
-          { label: "Trotzdem hinzufügen", onClick: () => { close(); finishAdd(playlistId, trackIds, false); } },
-          ...(all ? [] : [{ label: "Überspringen", primary: true, onClick: () => { close(); finishAdd(playlistId, trackIds, true); } }]),
+          { label: t.common.cancel, onClick: close },
+          { label: t.flows.addAnyway, onClick: () => { close(); finishAdd(playlistId, trackIds, false); } },
+          ...(all ? [] : [{ label: t.flows.skip, primary: true, onClick: () => { close(); finishAdd(playlistId, trackIds, true); } }]),
         ]}
       >
         {all
-          ? `${trackIds.length === 1 ? "Dieser Titel ist" : `Alle ${trackIds.length} Titel sind`} schon in „${nameOf(playlistId)}“.`
-          : `${present} von ${trackIds.length} Titeln sind schon in „${nameOf(playlistId)}“. Die doppelten überspringen oder trotzdem hinzufügen?`}
+          ? t.flows.allPresent(trackIds.length, nameOf(playlistId))
+          : t.flows.somePresent(present, trackIds.length, nameOf(playlistId))}
       </ConfirmDialog>
     );
   }

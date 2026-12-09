@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import type { SearchFilters } from "./search";
 
@@ -47,36 +48,24 @@ export const smartUpdate = (id: number, name: string, rules: SmartRules) => invo
 type Kind = "search" | "text" | "number" | "rating" | "date";
 
 export const FIELDS: { id: Field; label: string; kind: Kind }[] = [
-  { id: "search", label: "Beliebiges Feld", kind: "search" },
-  { id: "title", label: "Titel", kind: "text" },
-  { id: "artist", label: "Künstler", kind: "text" },
-  { id: "album", label: "Album", kind: "text" },
-  { id: "genre", label: "Genre", kind: "text" },
-  { id: "comment", label: "Kommentar", kind: "text" },
-  { id: "year", label: "Jahr", kind: "number" },
-  { id: "bpm", label: "BPM", kind: "number" },
-  { id: "key", label: "Tonart", kind: "text" },
-  { id: "rating", label: "Bewertung", kind: "rating" },
-  { id: "playCount", label: "Wiedergaben", kind: "number" },
-  { id: "lastPlayed", label: "Zuletzt gespielt", kind: "date" },
-  { id: "addedAt", label: "Hinzugefügt", kind: "date" },
-  { id: "format", label: "Format", kind: "text" },
-  { id: "duration", label: "Dauer (Minuten)", kind: "number" },
+  { id: "search", label: t.smart.fields.anyField, kind: "search" },
+  { id: "title", label: t.columns.title, kind: "text" },
+  { id: "artist", label: t.columns.artist, kind: "text" },
+  { id: "album", label: t.columns.album, kind: "text" },
+  { id: "genre", label: t.columns.genre, kind: "text" },
+  { id: "comment", label: t.columns.comment, kind: "text" },
+  { id: "year", label: t.columns.year, kind: "number" },
+  { id: "bpm", label: t.columns.bpm, kind: "number" },
+  { id: "key", label: t.columns.key, kind: "text" },
+  { id: "rating", label: t.columns.rating, kind: "rating" },
+  { id: "playCount", label: t.columns.plays, kind: "number" },
+  { id: "lastPlayed", label: t.columns.lastPlayed, kind: "date" },
+  { id: "addedAt", label: t.columns.added, kind: "date" },
+  { id: "format", label: t.smart.fields.format, kind: "text" },
+  { id: "duration", label: t.smart.fields.durationMin, kind: "number" },
 ];
 
-export const OP_LABELS: Record<Op, string> = {
-  is: "ist",
-  isNot: "ist nicht",
-  contains: "enthält",
-  notContains: "enthält nicht",
-  startsWith: "beginnt mit",
-  greater: "größer als",
-  less: "kleiner als",
-  between: "zwischen",
-  inLastDays: "in den letzten",
-  notInLastDays: "nicht in den letzten",
-  never: "nie",
-};
+export const OP_LABELS: Record<Op, string> = t.smart.ops;
 
 export function opsFor(field: Field): Op[] {
   const kind = FIELDS.find((f) => f.id === field)!.kind;
@@ -97,16 +86,16 @@ export function opsFor(field: Field): Op[] {
 export const fieldKind = (field: Field): Kind => FIELDS.find((f) => f.id === field)!.kind;
 
 export const SORTS: { id: Sort; label: string }[] = [
-  { id: "artist", label: "Künstler" },
-  { id: "title", label: "Titel" },
-  { id: "album", label: "Album" },
-  { id: "random", label: "Zufällig" },
-  { id: "addedDesc", label: "Zuletzt hinzugefügt" },
-  { id: "playsDesc", label: "Meistgespielt" },
-  { id: "ratingDesc", label: "Beste Bewertung" },
-  { id: "lastPlayedDesc", label: "Zuletzt gespielt" },
-  { id: "yearDesc", label: "Neueste zuerst (Jahr)" },
-  { id: "bpmAsc", label: "BPM aufsteigend" },
+  { id: "artist", label: t.smart.sorts.artist },
+  { id: "title", label: t.smart.sorts.title },
+  { id: "album", label: t.smart.sorts.album },
+  { id: "random", label: t.smart.sorts.random },
+  { id: "addedDesc", label: t.smart.sorts.addedDesc },
+  { id: "playsDesc", label: t.smart.sorts.playsDesc },
+  { id: "ratingDesc", label: t.smart.sorts.ratingDesc },
+  { id: "lastPlayedDesc", label: t.smart.sorts.lastPlayedDesc },
+  { id: "yearDesc", label: t.smart.sorts.yearDesc },
+  { id: "bpmAsc", label: t.smart.sorts.bpmAsc },
 ];
 
 export const rule = (field: Field, op: Op, value = "", value2 = ""): Rule => ({ type: "rule", field, op, value, value2 });
@@ -118,11 +107,11 @@ export function emptyRules(): SmartRules {
 }
 
 export const TEMPLATES: { name: string; rules: () => SmartRules }[] = [
-  { name: "4+ Sterne", rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: null, sort: "ratingDesc", seed: newSeed() }) },
-  { name: "Nie gespielt", rules: () => ({ root: group("all", [rule("lastPlayed", "never")]), limit: null, sort: "addedDesc", seed: newSeed() }) },
-  { name: "Kommentar enthält …", rules: () => ({ root: group("all", [rule("comment", "contains", "")]), limit: null, sort: "artist", seed: newSeed() }) },
+  { name: t.smart.templates.fourStars, rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: null, sort: "ratingDesc", seed: newSeed() }) },
+  { name: t.smart.templates.neverPlayed, rules: () => ({ root: group("all", [rule("lastPlayed", "never")]), limit: null, sort: "addedDesc", seed: newSeed() }) },
+  { name: t.smart.templates.commentContains, rules: () => ({ root: group("all", [rule("comment", "contains", "")]), limit: null, sort: "artist", seed: newSeed() }) },
   {
-    name: "BPM 120–128 + House + nie gespielt",
+    name: t.smart.templates.bpmHouse,
     rules: () => ({
       root: group("all", [rule("bpm", "between", "120", "128"), rule("genre", "is", "House"), rule("lastPlayed", "never")]),
       limit: null,
@@ -130,9 +119,9 @@ export const TEMPLATES: { name: string; rules: () => SmartRules }[] = [
       seed: newSeed(),
     }),
   },
-  { name: "Zuletzt hinzugefügt", rules: () => ({ root: group("all", [rule("addedAt", "inLastDays", "30")]), limit: { value: 100, unit: "songs" }, sort: "addedDesc", seed: newSeed() }) },
-  { name: "Meistgespielt", rules: () => ({ root: group("all", [rule("playCount", "greater", "0")]), limit: { value: 50, unit: "songs" }, sort: "playsDesc", seed: newSeed() }) },
-  { name: "Zufällige 2 Stunden aus 4+ Sternen", rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: { value: 2, unit: "hours" }, sort: "random", seed: newSeed() }) },
+  { name: t.smart.templates.recentlyAdded, rules: () => ({ root: group("all", [rule("addedAt", "inLastDays", "30")]), limit: { value: 100, unit: "songs" }, sort: "addedDesc", seed: newSeed() }) },
+  { name: t.smart.templates.mostPlayed, rules: () => ({ root: group("all", [rule("playCount", "greater", "0")]), limit: { value: 50, unit: "songs" }, sort: "playsDesc", seed: newSeed() }) },
+  { name: t.smart.templates.random2h, rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: { value: 2, unit: "hours" }, sort: "random", seed: newSeed() }) },
 ];
 
 /** The current search (text + chips) as rules, for "Als Smart-Playlist speichern". */
@@ -152,7 +141,7 @@ export function rulesFromSearch(query: string, f: SearchFilters): SmartRules {
 
 export function nameFromSearch(query: string, f: SearchFilters): string {
   const parts = [query.trim(), ...f.genres, ...f.formats];
-  if (f.minRating) parts.push(`${f.minRating}+ Sterne`);
+  if (f.minRating) parts.push(t.smart.minStars(f.minRating));
   if (f.bpmMin !== null || f.bpmMax !== null) parts.push(`${f.bpmMin ?? ""}–${f.bpmMax ?? ""} BPM`);
-  return parts.filter(Boolean).join(" · ") || "Smart-Playlist";
+  return parts.filter(Boolean).join(" · ") || t.smart.defaultName;
 }

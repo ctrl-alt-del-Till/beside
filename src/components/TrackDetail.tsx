@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { PanelRightClose } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
@@ -11,29 +12,29 @@ const TABS = ["details", "lyrics"] as const;
 export function TrackDetail({ track, playing, onClose }: { track: TrackRow; playing: boolean; onClose: () => void }) {
   const [tab, setTab] = usePersistentState("ui.detail.tab", "details", TABS);
   const facts: [string, string][] = [
-    ["Künstler", track.artist],
-    ["Album", track.album || "–"],
-    ["Dauer", formatTime(track.durationMs)],
-    ["Genre", track.genre ?? "–"],
-    ["Qualität", [track.format, qualityText(track), track.bitDepth ? `${track.bitDepth} bit` : ""].filter(Boolean).join(" · ")],
+    [t.columns.artist, track.artist],
+    [t.columns.album, track.album || "–"],
+    [t.columns.duration, formatTime(track.durationMs)],
+    [t.columns.genre, track.genre ?? "–"],
+    [t.columns.quality, [track.format, qualityText(track), track.bitDepth ? `${track.bitDepth} bit` : ""].filter(Boolean).join(" · ")],
   ];
-  if (track.year) facts.push(["Jahr", String(track.year)]);
-  if (track.bpm) facts.push(["BPM", String(Math.round(track.bpm))]);
-  if (track.musicalKey) facts.push(["Tonart", track.musicalKey]);
-  facts.push(["Gespielt", track.playCount ? `${track.playCount}× · zuletzt ${formatWhen(track.lastPlayed)}` : "noch nie"]);
-  facts.push(["Hinzugefügt", formatWhen(track.addedAt)]);
+  if (track.year) facts.push([t.columns.year, String(track.year)]);
+  if (track.bpm) facts.push([t.columns.bpm, String(Math.round(track.bpm))]);
+  if (track.musicalKey) facts.push([t.columns.key, track.musicalKey]);
+  facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
+  facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
-    <aside className={`track-detail tab-${tab}`} aria-label="Details zum ausgewählten Titel">
+    <aside className={`track-detail tab-${tab}`} aria-label={t.detail.label}>
       <div className="track-detail-head">
         <div className="detail-tabs" role="tablist">
           <button role="tab" aria-selected={tab === "details"} className={tab === "details" ? "active" : ""} onClick={() => setTab("details")}>
-            Details
+            {t.detail.details}
           </button>
           <button role="tab" aria-selected={tab === "lyrics"} className={tab === "lyrics" ? "active" : ""} onClick={() => setTab("lyrics")}>
-            Songtext
+            {t.detail.lyrics}
           </button>
         </div>
-        <button className="icon-btn small" aria-label="Detailbereich ausblenden" title="Ausblenden" onClick={onClose}>
+        <button className="icon-btn small" aria-label={t.detail.hide} title={t.detail.hideShort} onClick={onClose}>
           <PanelRightClose size={16} />
         </button>
       </div>
@@ -46,15 +47,15 @@ export function TrackDetail({ track, playing, onClose }: { track: TrackRow; play
         {facts.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
-            <dd className={k === "Qualität" && isLossless(track.format) ? "lossless-text" : undefined}>{v}</dd>
+            <dd className={k === t.columns.quality && isLossless(track.format) ? "lossless-text" : undefined}>{v}</dd>
           </div>
         ))}
       </dl>
-      <div className="track-detail-label">Kommentar</div>
+      <div className="track-detail-label">{t.columns.comment}</div>
       <div className={`track-detail-comment${track.comment ? "" : " empty"}`}>
-        {track.comment ?? "Kein Kommentar. Doppelklick auf die Kommentarspalte, um einen hinzuzufügen."}
+        {track.comment ?? t.detail.noComment}
       </div>
-      <div className="track-detail-label">Datei</div>
+      <div className="track-detail-label">{t.detail.file}</div>
       <div className="track-detail-path">{track.path}</div>
         </>
       )}
@@ -106,15 +107,15 @@ function LyricsSection({ track, playing }: { track: TrackRow; playing: boolean }
     <>
       {lyrics.lines.length > 0 && (
         <div className="track-detail-label">
-          <span className="lyrics-tag">synchron</span>
-          {!playing && " · läuft mit, sobald der Titel spielt"}
+          <span className="lyrics-tag">{t.lyrics.synced}</span>
+          {!playing && t.detail.syncedWhenPlaying}
         </div>
       )}
       {!hasText && (
         <div className="track-detail-comment empty">
-          Kein Songtext in der Datei.{" "}
+          {t.detail.noLyrics}{" "}
           <button className="link-btn" onClick={() => app.findLyrics([track])}>
-            Suchen …
+            {t.detail.search}
           </button>
         </div>
       )}
@@ -125,7 +126,7 @@ function LyricsSection({ track, playing }: { track: TrackRow; playing: boolean }
               key={i}
               className={`lyrics-line${i === current ? " current" : ""}${i < current ? " past" : ""}`}
               onClick={() => seek(l.timeMs)}
-              title={`Zu ${formatTime(l.timeMs)} springen`}
+              title={t.detail.jumpTo(formatTime(l.timeMs))}
             >
               {l.text || "♪"}
             </button>
