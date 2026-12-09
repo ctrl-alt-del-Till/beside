@@ -7,6 +7,7 @@
 use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
 use super::decoder::TrackDecoder;
 use super::output::{Output, Shared};
+use super::spectrum::Spectrum;
 use super::tracker::PlayTracker;
 use super::{Command, PlayableTrack, PlayerEvent, PlayerState, Status};
 use std::collections::VecDeque;
@@ -17,6 +18,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const POSITION_INTERVAL: Duration = Duration::from_millis(250);
+const SPECTRUM_INTERVAL: Duration = Duration::from_millis(33);
 /// "Previous" restarts the current track when it has played longer than this.
 const RESTART_THRESHOLD_MS: u64 = 3000;
 
@@ -99,6 +101,9 @@ pub struct Engine {
     rx: Receiver<Command>,
     emit: Box<dyn Fn(PlayerEvent) + Send>,
     snapshot: Arc<Mutex<PlayerState>>,
+    /// Copy of `queue` for the UI, with a revision counter.
+    queue_snapshot: Arc<Mutex<Vec<PlayableTrack>>>,
+    queue_rev: u64,
     shared: Arc<Shared>,
     output: Option<Output>,
     queue: Vec<PlayableTrack>,
@@ -120,6 +125,11 @@ pub struct Engine {
     tracker: PlayTracker,
     /// `Shared::consumed` at the last tick, to measure listening time.
     last_consumed: u64,
+    spectrum_on: bool,
+    /// Analyser for the current output's sample rate.
+    spectrum: Option<Spectrum>,
+    tap_buf: Vec<f32>,
+    last_spectrum: Instant,
 }
 
 fn unix_now() -> i64 {
@@ -131,6 +141,7 @@ impl Engine {
         rx: Receiver<Command>,
         emit: Box<dyn Fn(PlayerEvent) + Send>,
         snapshot: Arc<Mutex<PlayerState>>,
+        queue_snapshot: Arc<Mutex<Vec<PlayableTrack>>>,
         volume: f32,
         replay_gain: ReplayGainMode,
     ) -> Self {
@@ -140,6 +151,8 @@ impl Engine {
             rx,
             emit,
             snapshot,
+            queue_snapshot,
+            queue_rev: 0,
             shared,
             output: None,
             queue: Vec::new(),
@@ -157,6 +170,10 @@ impl Engine {
             last_position: Instant::now(),
             tracker: PlayTracker::default(),
             last_consumed: 0,
+            spectrum_on: false,
+            spectrum: None,
+            tap_buf: Vec::new(),
+            last_spectrum: Instant::now(),
         }
     }
 
@@ -183,6 +200,7 @@ impl Engine {
         match cmd {
             Command::Play { tracks, start } => {
                 self.queue = tracks;
+                self.queue_changed();
                 if start < self.queue.len() {
                     self.start_at(start, 0, false);
                 } else {
@@ -228,6 +246,12 @@ impl Engine {
                 }
                 self.publish();
             }
+            Command::Spectrum(on) => {
+                self.spectrum_on = on;
+                if let Some(s) = &mut self.spectrum {
+                    s.clear();
+                }
+            }
             Command::Stop => self.stop(),
         }
     }
@@ -237,6 +261,7 @@ impl Engine {
             match Output::open(self.shared.clone()) {
                 Ok(out) => {
                     self.written = self.shared.consumed.load(Ordering::SeqCst);
+                    self.spectrum = Some(Spectrum::new(out.sample_rate));
                     self.output = Some(out);
                 }
                 Err(err) => {
@@ -334,6 +359,7 @@ impl Engine {
     fn enqueue(&mut self, tracks: Vec<PlayableTrack>) {
         let old_len = self.queue.len();
         self.queue.extend(tracks);
+        self.queue_changed();
         if self.source.as_ref().is_some_and(|s| s.index + 1 == old_len) && self.next_source.is_none() {
             self.preopen_next();
         }
@@ -350,6 +376,14 @@ impl Engine {
             self.preopen_next();
         }
         self.publish();
+    }
+
+    /// Publishes the queue's new content (the next state event carries the new revision).
+    fn queue_changed(&mut self) {
+        self.queue_rev += 1;
+        if let Ok(mut q) = self.queue_snapshot.lock() {
+            q.clone_from(&self.queue);
+        }
     }
 
     fn set_paused(&mut self, paused: bool) {
@@ -463,6 +497,29 @@ impl Engine {
             self.last_position = Instant::now();
             (self.emit)(PlayerEvent::Position(self.position()));
         }
+        self.tick_spectrum();
+    }
+
+    /// Reads what the device played since the last call and, if wanted, sends a spectrum frame.
+    fn tick_spectrum(&mut self) {
+        let Some(out) = &mut self.output else { return };
+        let n = out.tap.slots();
+        self.tap_buf.clear();
+        if let Ok(chunk) = out.tap.read_chunk(n) {
+            let (a, b) = chunk.as_slices();
+            self.tap_buf.extend_from_slice(a);
+            self.tap_buf.extend_from_slice(b);
+            chunk.commit_all();
+        }
+        let Some(spectrum) = &mut self.spectrum else { return };
+        if !self.spectrum_on {
+            return;
+        }
+        spectrum.push(&self.tap_buf);
+        if self.last_spectrum.elapsed() >= SPECTRUM_INTERVAL {
+            self.last_spectrum = Instant::now();
+            (self.emit)(PlayerEvent::Spectrum(spectrum.frame()));
+        }
     }
 
     fn position(&self) -> u64 {
@@ -479,6 +536,7 @@ impl Engine {
             track,
             index: self.current,
             queue_len: self.queue.len(),
+            queue_rev: self.queue_rev,
             position_ms: self.position(),
             volume: self.volume,
             replay_gain: self.replay_gain,

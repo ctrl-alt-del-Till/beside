@@ -340,7 +340,7 @@ fn fetch_similar(mbid: &str) -> Result<Vec<SimilarArtist>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(20)))
         .http_status_as_error(false)
-        .user_agent(concat!("Musikplayer/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("BeSide/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let mut r = agent

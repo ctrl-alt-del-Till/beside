@@ -1,5 +1,6 @@
 import { Search, Settings, X } from "lucide-react";
 import { t } from "../i18n";
+import { Logo } from "./Logo";
 
 interface Props {
   value: string;
@@ -10,7 +11,10 @@ interface Props {
 export function SearchBar({ value, onChange, onOpenSettings }: Props) {
   return (
     <header className="topbar">
-      <div className="brand">Musikplayer</div>
+      <div className="brand">
+        <Logo size={26} />
+        <span>{t.app.name}</span>
+      </div>
       <label className="search">
         <Search size={16} className="search-icon" />
         <input

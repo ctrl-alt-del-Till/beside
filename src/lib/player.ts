@@ -20,6 +20,8 @@ export interface PlayerState {
   track: PlayableTrack | null;
   index: number | null;
   queueLen: number;
+  /** Changes whenever the queue's content changes. */
+  queueRev: number;
   positionMs: number;
   durationMs: number;
   volume: number;
@@ -31,6 +33,9 @@ export const playerState = () => invoke<PlayerState>("player_state");
 export const playAlbum = (albumId: number, startIndex?: number) => invoke("player_play_album", { albumId, startIndex });
 export const playTracks = (trackIds: number[], startIndex?: number) => invoke("player_play_tracks", { trackIds, startIndex });
 export const enqueue = (trackIds: number[]) => invoke("player_enqueue", { trackIds });
+export const getQueue = () => invoke<PlayableTrack[]>("player_queue");
+/** Plays the queue entry at `index`. */
+export const jumpTo = (index: number) => invoke("player_jump", { index });
 export const togglePlay = () => invoke("player_toggle");
 export const nextTrack = () => invoke("player_next");
 export const previousTrack = () => invoke("player_previous");
@@ -40,6 +45,11 @@ export const setReplayGain = (mode: ReplayGainMode) => invoke("player_set_replay
 
 export const onPlayerState = (cb: (s: PlayerState) => void): Promise<UnlistenFn> =>
   listen<PlayerState>("player://state", (e) => cb(e.payload));
+/** Spectrum frames on/off (only while the analyser is visible). */
+export const setSpectrum = (enabled: boolean) => invoke("player_set_spectrum", { enabled });
+/** Band levels 0–255, about 30 per second while playing. */
+export const onSpectrum = (cb: (levels: number[]) => void): Promise<UnlistenFn> =>
+  listen<number[]>("player://spectrum", (e) => cb(e.payload));
 export const onPlayerPosition = (cb: (ms: number) => void): Promise<UnlistenFn> =>
   listen<number>("player://position", (e) => cb(e.payload));
 

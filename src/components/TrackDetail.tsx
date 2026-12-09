@@ -1,12 +1,13 @@
 import { formatKey } from "../lib/keys";
 import { locale, t } from "../i18n";
 import { errorText } from "../lib/errors";
-import { ListPlus, PanelRightClose } from "lucide-react";
+import { Check, ListPlus, PanelRightClose } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
 import { DETAIL_TABS, matchingTracks, type DetailTab, type Match } from "../lib/dj";
 import { currentLine, getLyrics, LYRICS_SAVED_EVENT, type TrackLyrics } from "../lib/lyrics";
 import { enqueue, formatTime, onPlayerPosition, playTracks, seek } from "../lib/player";
+import { useQueueContext } from "../lib/useQueue";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 
 const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
@@ -80,6 +81,7 @@ const RELATION: Record<string, string> = { same: t.detail.djSame, adjacent: t.de
 /** Tracks that mix with this one: compatible key and tempo. */
 function DjSection({ track }: { track: TrackRow }) {
   const app = useApp();
+  const queue = useQueueContext();
   const [matches, setMatches] = useState<Match[] | null>(null);
   const hasBasis = Boolean(track.camelot || (track.bpm && track.bpm > 0));
 
@@ -121,9 +123,15 @@ function DjSection({ track }: { track: TrackRow }) {
                     </span>
                   )}
                 </div>
-                <button className="icon-btn small dj-enqueue" aria-label={`${m.track.title}: ${t.menu.enqueue}`} title={t.menu.enqueue} onClick={() => enqueue([m.track.id])}>
-                  <ListPlus size={15} />
-                </button>
+                {queue?.upcoming.has(m.track.id) ? (
+                  <button className="icon-btn small dj-enqueue queued" aria-label={`${m.track.title}: ${t.queue.queued}`} title={t.queue.queued} onClick={() => queue.setOpen(true)}>
+                    <Check size={15} />
+                  </button>
+                ) : (
+                  <button className="icon-btn small dj-enqueue" aria-label={`${m.track.title}: ${t.menu.enqueue}`} title={t.menu.enqueue} onClick={() => enqueue([m.track.id])}>
+                    <ListPlus size={15} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

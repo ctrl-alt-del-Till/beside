@@ -132,6 +132,7 @@ export const en: Messages = {
 
 
   app: {
+    name: "BeSide",
     back: { album: "Album", folder: "Folder", playlist: "Playlist", back: "Back" },
     backHint: "Back (Alt+←)",
     smartSaved: "Smart playlist saved.",
@@ -156,6 +157,20 @@ export const en: Messages = {
     mute: "Mute",
     unmute: "Unmute",
     volume: "Volume",
+    queue: "Queue",
+    spectrumLed: "LED",
+    spectrumBars: "bars",
+    spectrumOff: "off",
+    spectrumTitle: (current, next) => `Spectrum: ${current} · click: ${next}`,
+  },
+
+  queue: {
+    title: "Queue",
+    now: "Now playing",
+    next: "Up next",
+    summary: (n, duration) => `${n} ${n === 1 ? "track" : "tracks"} · ${duration}`,
+    empty: "Nothing comes after this. Add tracks with right-click “Add to queue”.",
+    queued: "In the queue – show",
   },
 
   menu: {

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 
 const API: &str = "https://api.listenbrainz.org/1";
-const CLIENT: &str = "Musikplayer";
+const CLIENT: &str = "BeSide";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One HTTP exchange; swappable for tests. Returns (status, body).

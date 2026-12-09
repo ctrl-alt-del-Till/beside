@@ -36,6 +36,8 @@ pub struct Output {
     pub shared: Arc<Shared>,
     pub sample_rate: u32,
     pub channels: usize,
+    /// Mono copy of what the device plays (before volume), for the spectrum analyser.
+    pub tap: Consumer<f32>,
 }
 
 impl Output {
@@ -51,15 +53,17 @@ impl Output {
 
         // About half a second of buffer: enough against hiccups, flushed on seek anyway.
         let (producer, consumer) = RingBuffer::<f32>::new((sample_rate as usize / 2) * channels);
+        // A quarter second; when nobody reads it, the newest samples are simply dropped.
+        let (tap_producer, tap) = RingBuffer::<f32>::new(sample_rate as usize / 4);
         let stream = match format {
-            SampleFormat::F32 => build::<f32>(&device, config, consumer, shared.clone()),
-            SampleFormat::I16 => build::<i16>(&device, config, consumer, shared.clone()),
-            SampleFormat::I32 => build::<i32>(&device, config, consumer, shared.clone()),
-            SampleFormat::U16 => build::<u16>(&device, config, consumer, shared.clone()),
+            SampleFormat::F32 => build::<f32>(&device, config, consumer, tap_producer, shared.clone()),
+            SampleFormat::I16 => build::<i16>(&device, config, consumer, tap_producer, shared.clone()),
+            SampleFormat::I32 => build::<i32>(&device, config, consumer, tap_producer, shared.clone()),
+            SampleFormat::U16 => build::<u16>(&device, config, consumer, tap_producer, shared.clone()),
             other => return Err(crate::errors::err("playback.unsupported_format", other)),
         }?;
         stream.play().map_err(|e| e.to_string())?;
-        Ok(Self { _stream: stream, producer, shared, sample_rate, channels })
+        Ok(Self { _stream: stream, producer, shared, sample_rate, channels, tap })
     }
 
     /// Drops everything buffered but not yet played. Blocks briefly until the callback did it.
@@ -74,7 +78,13 @@ impl Output {
     }
 }
 
-fn build<T>(device: &cpal::Device, config: StreamConfig, mut consumer: Consumer<f32>, shared: Arc<Shared>) -> Result<Stream, String>
+fn build<T>(
+    device: &cpal::Device,
+    config: StreamConfig,
+    mut consumer: Consumer<f32>,
+    mut tap: Producer<f32>,
+    shared: Arc<Shared>,
+) -> Result<Stream, String>
 where
     T: SizedSample + FromSample<f32>,
 {
@@ -83,7 +93,7 @@ where
     device
         .build_output_stream(
             config,
-            move |data: &mut [T], _| fill(data, channels, &mut consumer, &shared),
+            move |data: &mut [T], _| fill(data, channels, &mut consumer, &mut tap, &shared),
             move |err| {
                 eprintln!("audio output error: {err}");
                 err_shared.failed.store(true, Ordering::SeqCst);
@@ -94,7 +104,13 @@ where
 }
 
 /// Device callback: must not block or allocate.
-fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, consumer: &mut Consumer<f32>, shared: &Shared) {
+fn fill<T: SizedSample + FromSample<f32>>(
+    data: &mut [T],
+    channels: usize,
+    consumer: &mut Consumer<f32>,
+    tap: &mut Producer<f32>,
+    shared: &Shared,
+) {
     let requested = shared.flush_requested.load(Ordering::SeqCst);
     if shared.flush_done.load(Ordering::SeqCst) < requested {
         let n = consumer.slots();
@@ -116,8 +132,15 @@ fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, consu
     let volume = shared.volume();
     if let Ok(chunk) = consumer.read_chunk(n) {
         let (a, b) = chunk.as_slices();
+        let (mut sum, mut k) = (0.0f32, 0);
         for (dst, src) in data.iter_mut().zip(a.iter().chain(b)) {
             *dst = T::from_sample(src * volume);
+            sum += src;
+            k += 1;
+            if k == channels {
+                let _ = tap.push(sum / channels as f32);
+                (sum, k) = (0.0, 0);
+            }
         }
         chunk.commit_all();
     }

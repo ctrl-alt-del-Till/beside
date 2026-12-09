@@ -1,6 +1,6 @@
 # Musikplayer – Projektbeschreibung für Claude Code
 
-Ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar2000 und MusicBee, aber so einfach zu bedienen wie Spotify, Tidal oder Apple Music. Im Mittelpunkt stehen eine Suche, die man sofort versteht, eine schöne Albumansicht, schnelle Playlists und Scrobbeln (ListenBrainz, Last.fm).
+**BeSide** (B-Side der Platte + „beside“): ein eigener Desktop-Musikplayer für Windows und macOS: so mächtig wie foobar2000 und MusicBee, aber so einfach zu bedienen wie Spotify, Tidal oder Apple Music. Im Mittelpunkt stehen eine Suche, die man sofort versteht, eine schöne Albumansicht, schnelle Playlists und Scrobbeln (ListenBrainz, Last.fm).
 
 Antworte und kommentiere auf Deutsch. Code, Bezeichner und Commit-Messages auf Englisch.
 
@@ -51,9 +51,11 @@ Leitlinie Tempo: Die App muss auch mit 50.000+ Tracks flüssig bleiben. Scans la
 
 ## Oberfläche
 
+Logo: Platte, die seitlich aus der Hülle rutscht, „B“ auf der Hülle (`src/components/Logo.tsx` folgt der Akzentfarbe; App-Icons aus `src-tauri/icons/source/beside.svg` mit `npx tauri icon`, Android/iOS-Ordner danach löschen). Interner `identifier` bleibt `dev.musikplayer.app` (Datenordner!).
+
 Dunkles Design, angelehnt an Spotify, Tidal und Apple Music. Akzentfarbe Bernstein `#F5A524` (umschaltbar: Pink `#FF2E88`, Türkis `#3BD6C6`), Hintergrund `#111113`, Flächen `#18181B`, Linien `#26262B`, Text `#EDEDEF`, gedämpfter Text `#A1A1AA`. Schrift Inter. Es gibt einen Design-Entwurf der Albumansicht mit Suche, an dem sich Layout und Verhalten orientieren.
 
-Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke).
+Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke). Der Play-Knopf ist eine kleine dunkle Platte mit Label in Akzentfarbe (`VinylIcon.tsx`); Glanz und Label-Markierung drehen sich mit 33⅓ U/min, bei Pause bleiben sie stehen.
 
 ### Albumansicht
 
@@ -142,7 +144,7 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
   - Tonart-Anzeige „3A · Bbm“ (Camelot + Tonart), umschaltbar (nur Camelot / wie im Tag). Erkennt Camelot, Open Key und Notennamen.
   - Passende Titel: Reiter „DJ“ im Detailbereich und Rechtsklick „Passende Titel“. Kompatibel = gleiche Tonart, ±1 auf dem Rad, Dur/Moll-Wechsel; BPM ±6 %, halbe/doppelte BPM zählen mit.
   - Fehlende Tonart/BPM per eigener Audioanalyse in Rust (Onset-Autokorrelation, Chromagramm + Krumhansl-Profile; 2 min aus der Mitte). Nur manuell (Einstellungen „Fehlende ermitteln“, Rechtsklick „Tonart/BPM ermitteln“), füllt nur leere Felder. Ergebnis in die DB (`analyzed_*` übersteht Rescans), in die Datei-Tags nur per Einstellung (Standard aus).
-  - Spektrum-Analyzer (LED-Segmente) in der Player-Leiste, FFT in Rust, Klick wechselt Stil (LED / Balken / aus).
+  - Spektrum-Analyzer (fertig): LED-Segmente in der Player-Leiste, FFT in Rust (24 Bänder, 50 Hz–16 kHz, +3 dB/Oktave), Klick wechselt Stil (LED / Balken / aus). Frames nur, solange sichtbar und es spielt.
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.

@@ -23,7 +23,7 @@ thread_local! {
 /// Call on the main thread once the main window exists.
 pub fn init(app: &AppHandle) {
     let hwnd = window_handle(app);
-    let config = PlatformConfig { display_name: "Musikplayer", dbus_name: "musikplayer", hwnd };
+    let config = PlatformConfig { display_name: "BeSide", dbus_name: "beside", hwnd };
     let mut controls = match MediaControls::new(config) {
         Ok(c) => c,
         Err(err) => {

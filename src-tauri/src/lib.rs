@@ -57,6 +57,7 @@ pub fn run() {
                         handle.emit(playback::EVENT_STATE, state)
                     }
                     PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
+                    PlayerEvent::Spectrum(levels) => handle.emit(playback::EVENT_SPECTRUM, levels),
                     PlayerEvent::Played { track_id, at } => {
                         let lib = handle.state::<Library>();
                         if let Err(err) = lib.record_play(track_id, at) {
@@ -160,6 +161,8 @@ pub fn run() {
             player_commands::player_set_volume,
             player_commands::player_set_replay_gain,
             player_commands::player_jump,
+            player_commands::player_queue,
+            player_commands::player_set_spectrum,
             player_commands::player_stop,
             scrobble::lastfm_status,
             scrobble::lastfm_reload,

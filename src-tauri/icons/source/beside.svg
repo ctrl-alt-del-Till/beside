@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- BeSide app icon: a record sliding out of its sleeve, B on the sleeve. Mark drawn on a 64-unit grid. -->
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="#111113"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="222" fill="none" stroke="#26262B" stroke-width="12"/>
+  <g transform="translate(128 128) scale(12)">
+    <circle cx="40" cy="32" r="20" fill="#F5A524"/>
+    <circle cx="40" cy="32" r="15.5" fill="none" stroke="#111113" stroke-opacity="0.3" stroke-width="1.5"/>
+    <circle cx="40" cy="32" r="5" fill="#111113"/>
+    <rect x="5" y="10" width="37" height="44" rx="3" fill="#EDEDEF"/>
+    <path d="M17 21 L17 43 M17 21 L24 21 C30 21 30 31.5 24 31.5 L17 31.5 M24 31.5 C31 31.5 31 43 24 43 L17 43" fill="none" stroke="#111113" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

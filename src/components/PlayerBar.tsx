@@ -1,8 +1,10 @@
 import { errorText } from "../lib/errors";
 import { t } from "../i18n";
-import { Music, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { ListMusic, Music, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
+import { Spectrum } from "./Spectrum";
+import { VinylIcon } from "./VinylIcon";
 import {
   formatTime,
   nextTrack,
@@ -15,9 +17,11 @@ import {
 
 interface Props {
   player: PlayerState | null;
+  queueOpen: boolean;
+  onToggleQueue: () => void;
 }
 
-export function PlayerBar({ player }: Props) {
+export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
   const track = player?.track ?? null;
   const playing = player?.status === "playing";
   const duration = player?.durationMs ?? 0;
@@ -82,7 +86,7 @@ export function PlayerBar({ player }: Props) {
             onClick={togglePlay}
             disabled={!player?.queueLen}
           >
-            {playing ? <Pause size={18} /> : <Play size={18} />}
+            <VinylIcon playing={playing} />
           </button>
           <button className="icon-btn" aria-label={t.player.next} title={t.player.next} onClick={nextTrack} disabled={!track}>
             <SkipForward size={18} />
@@ -109,6 +113,16 @@ export function PlayerBar({ player }: Props) {
       </div>
 
       <div className="volume">
+        <Spectrum playing={playing} />
+        <button
+          className={`icon-btn${queueOpen ? " active" : ""}`}
+          aria-label={t.player.queue}
+          aria-pressed={queueOpen}
+          title={t.player.queue}
+          onClick={onToggleQueue}
+        >
+          <ListMusic size={18} />
+        </button>
         <button
           className="icon-btn"
           aria-label={volume === 0 ? t.player.unmute : t.player.mute}

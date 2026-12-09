@@ -133,6 +133,8 @@ export const de = {
 
 
   app: {
+    /** Product name (not translated). */
+    name: "BeSide",
     back: { album: "Album", folder: "Ordner", playlist: "Playlist", back: "Zurück" },
     backHint: "Zurück (Alt+←)",
     smartSaved: "Smart-Playlist gespeichert.",
@@ -157,6 +159,20 @@ export const de = {
     mute: "Stumm",
     unmute: "Ton an",
     volume: "Lautstärke",
+    queue: "Warteschlange",
+    spectrumLed: "LED",
+    spectrumBars: "Balken",
+    spectrumOff: "aus",
+    spectrumTitle: (current: string, next: string) => `Spektrum: ${current} · Klick: ${next}`,
+  },
+
+  queue: {
+    title: "Warteschlange",
+    now: "Läuft gerade",
+    next: "Als Nächstes",
+    summary: (n: number, duration: string) => `${n} Titel · ${duration}`,
+    empty: "Danach kommt nichts mehr. Titel über Rechtsklick „Zur Warteschlange hinzufügen“ einreihen.",
+    queued: "In der Warteschlange – anzeigen",
   },
 
   /** Context menus of tracks and albums. */

@@ -29,6 +29,8 @@ import { togglePlay } from "./lib/player";
 import { ScrollContext } from "./lib/scroll";
 import { useLibrary } from "./lib/useLibrary";
 import { usePlayer } from "./lib/usePlayer";
+import { QueueContext, useQueue } from "./lib/useQueue";
+import { QueuePanel } from "./components/QueuePanel";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
 
 /** A page in the content area. Sub pages remember where they came from. */
@@ -87,6 +89,7 @@ export default function App() {
   const pendingScroll = useRef<number | null>(null);
   const library = useLibrary();
   const player = usePlayer();
+  const queue = useQueue(player);
   const status = library.status;
   const playlists = usePlaylistFlows();
   const [smartEdit, setSmartEdit] = useState<{ id?: number; name: string; rules: SmartRules } | null>(null);
@@ -288,6 +291,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={actions}>
+    <QueueContext.Provider value={queue}>
     <div className="app">
       <SearchBar value={query} onChange={setQuery} onOpenSettings={() => setSettingsOpen(true)} />
       <Sidebar
@@ -319,7 +323,8 @@ export default function App() {
           )}
         </ScrollContext.Provider>
       </main>
-      <PlayerBar player={player} />
+      {queue.open && <QueuePanel queue={queue} />}
+      <PlayerBar player={player} queueOpen={queue.open} onToggleQueue={() => queue.setOpen(!queue.open)} />
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
       {playlists.ui}
       {tagEdit && (
@@ -375,6 +380,7 @@ export default function App() {
         />
       )}
     </div>
+    </QueueContext.Provider>
     </AppContext.Provider>
   );
 }

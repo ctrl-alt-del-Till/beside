@@ -2,7 +2,7 @@
 
 use crate::library::Library;
 use crate::playback::convert::ReplayGainMode;
-use crate::playback::{Command, Player, PlayerState};
+use crate::playback::{Command, PlayableTrack, Player, PlayerState};
 use tauri::State;
 
 pub const SETTING_VOLUME: &str = "player.volume";
@@ -11,6 +11,11 @@ pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
 #[tauri::command]
 pub fn player_state(player: State<'_, Player>) -> PlayerState {
     player.state()
+}
+
+#[tauri::command]
+pub fn player_queue(player: State<'_, Player>) -> Vec<PlayableTrack> {
+    player.queue()
 }
 
 #[tauri::command]
@@ -80,6 +85,12 @@ pub fn player_set_replay_gain(mode: ReplayGainMode, lib: State<'_, Library>, pla
 #[tauri::command]
 pub fn player_jump(index: usize, player: State<'_, Player>) {
     player.send(Command::JumpTo(index));
+}
+
+/// Spectrum frames on or off (the analyser in the player bar is hidden or switched off).
+#[tauri::command]
+pub fn player_set_spectrum(enabled: bool, player: State<'_, Player>) {
+    player.send(Command::Spectrum(enabled));
 }
 
 #[tauri::command]
