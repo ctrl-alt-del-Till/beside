@@ -137,3 +137,6 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Equalizer, Themes.
+- Rechtsklick auf einen Song: „Speicherort im Explorer öffnen“ (macOS: „Im Finder zeigen“), Datei dabei markiert.
+- Zwei weitere Farbschemata, umschaltbar in den Einstellungen: Akzentfarbe 80er-Jahre-Pink und Akzentfarbe Türkis (statt Bernstein).
+- Ideen, noch nicht entschieden: Tags von Discogs holen (Felder per Checkbox wählen, Vorschlag manuell bestätigen, dann übernehmen) und Songtexte abfragen und in die Datei schreiben.
