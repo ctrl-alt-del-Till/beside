@@ -129,6 +129,22 @@ export const de = {
     dissolveTitle: "Ordner auflösen?",
     dissolve: "Auflösen",
     dissolveText: (name: string) => `Der Ordner „${name}“ wird entfernt. Die Playlists darin bleiben erhalten und rutschen eine Ebene nach oben.`,
+    importM3u: "Playlist importieren (M3U) …",
+    importHere: "Playlist hierher importieren …",
+    exportM3u: "Als M3U exportieren …",
+    exportSerato: "Als Serato-Crate exportieren …",
+    pickM3u: "Playlist-Datei wählen",
+    m3uFilter: "Playlists",
+    pickSerato: "_Serato_-Ordner wählen (z. B. Musik\\_Serato_ oder auf dem USB-Stick)",
+    imported: (name: string, n: number) => `„${name}“ importiert: ${n === 1 ? "1 Titel" : `${nf.format(n)} Titel`}`,
+    importReportTitle: "Nicht alles gefunden",
+    importReport: (name: string, added: number, missing: number) =>
+      `„${name}“ ist angelegt mit ${nf.format(added)} Titeln. ${missing === 1 ? "Ein Eintrag ist" : `${nf.format(missing)} Einträge sind`} nicht in der Bibliothek und ${missing === 1 ? "wurde" : "wurden"} übersprungen:`,
+    exported: (n: number) => (n === 1 ? "1 Titel exportiert" : `${nf.format(n)} Titel exportiert`),
+    exportedSerato: (n: number) => `Crate geschrieben (${n === 1 ? "1 Titel" : `${nf.format(n)} Titel`}). Serato zeigt sie nach dem nächsten Start.`,
+    seratoReportTitle: "Nicht alle Titel in der Crate",
+    seratoReport: (written: number, skipped: number) =>
+      `${nf.format(written)} Titel sind in der Crate. ${skipped === 1 ? "Einer liegt" : `${nf.format(skipped)} liegen`} auf einem anderen Laufwerk als der _Serato_-Ordner und ${skipped === 1 ? "fehlt" : "fehlen"}. Serato führt pro Laufwerk eigene Crates: Exportiere die Playlist zusätzlich in den _Serato_-Ordner dieses Laufwerks.`,
   },
 
 
@@ -576,6 +592,10 @@ export const de = {
     "recommend.unreachable": (detail: string) => `ListenBrainz nicht erreichbar: ${detail}`,
     "recommend.http_status": (status: string) => `ListenBrainz antwortet mit Status ${status}`,
     "recommend.bad_id": () => "Ungültige MusicBrainz-ID.",
+    "playlists.file_read": (detail: string) => `Datei kann nicht gelesen werden: ${detail}`,
+    "playlists.file_write": (detail: string) => `Datei kann nicht geschrieben werden: ${detail}`,
+    "playlists.not_found": () => "Diese Playlist gibt es nicht mehr.",
+    "playlists.no_serato": (path: string) => `In ${path} gibt es keinen _Serato_-Ordner. Wähle den Ordner _Serato_ selbst oder den Ordner, der ihn enthält.`,
   },
 
 

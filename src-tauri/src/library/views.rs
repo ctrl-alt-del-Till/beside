@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::State;
 
 /// One row of a track list.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackRow {
     pub id: i64,

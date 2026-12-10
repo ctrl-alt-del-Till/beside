@@ -128,6 +128,22 @@ export const en: Messages = {
     dissolveTitle: "Dissolve folder?",
     dissolve: "Dissolve",
     dissolveText: (name) => `The folder “${name}” will be removed. Its playlists are kept and move up one level.`,
+    importM3u: "Import playlist (M3U) …",
+    importHere: "Import playlist here …",
+    exportM3u: "Export as M3U …",
+    exportSerato: "Export as Serato crate …",
+    pickM3u: "Choose playlist file",
+    m3uFilter: "Playlists",
+    pickSerato: "Choose the _Serato_ folder (e.g. Music/_Serato_ or on the USB drive)",
+    imported: (name, n) => `Imported “${name}”: ${n === 1 ? "1 track" : `${nf.format(n)} tracks`}`,
+    importReportTitle: "Not everything found",
+    importReport: (name, added, missing) =>
+      `“${name}” was created with ${nf.format(added)} tracks. ${missing === 1 ? "One entry is" : `${nf.format(missing)} entries are`} not in the library and ${missing === 1 ? "was" : "were"} skipped:`,
+    exported: (n) => (n === 1 ? "Exported 1 track" : `Exported ${nf.format(n)} tracks`),
+    exportedSerato: (n) => `Crate written (${n === 1 ? "1 track" : `${nf.format(n)} tracks`}). Serato shows it the next time it starts.`,
+    seratoReportTitle: "Not all tracks in the crate",
+    seratoReport: (written, skipped) =>
+      `${nf.format(written)} tracks are in the crate. ${skipped === 1 ? "One is" : `${nf.format(skipped)} are`} on another drive than the _Serato_ folder and ${skipped === 1 ? "is" : "are"} missing. Serato keeps crates per drive: also export the playlist to the _Serato_ folder of that drive.`,
   },
 
 
@@ -571,6 +587,10 @@ export const en: Messages = {
     "recommend.unreachable": (detail) => `ListenBrainz unreachable: ${detail}`,
     "recommend.http_status": (status) => `ListenBrainz responded with status ${status}`,
     "recommend.bad_id": () => "Invalid MusicBrainz ID.",
+    "playlists.file_read": (detail) => `Cannot read the file: ${detail}`,
+    "playlists.file_write": (detail) => `Cannot write the file: ${detail}`,
+    "playlists.not_found": () => "This playlist no longer exists.",
+    "playlists.no_serato": (path) => `There is no _Serato_ folder in ${path}. Choose the _Serato_ folder itself or the folder that contains it.`,
   },
 
 

@@ -533,6 +533,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .confirm { padding: 20px; }
 .confirm h2 { margin: 0 0 10px; font-size: 17px; }
 .confirm-body { color: #d4d4d8; line-height: 1.5; margin-bottom: 18px; }
+.confirm-body p { margin: 0 0 10px; }
+.report-list { max-height: 240px; overflow-y: auto; margin: 0; padding: 8px 12px 8px 28px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
 .confirm .picker-input { margin-bottom: 18px; }
 .confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 

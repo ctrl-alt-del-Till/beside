@@ -8,6 +8,7 @@ pub mod discogs;
 pub mod dj;
 pub mod edit;
 pub mod lyrics;
+pub mod playlist_files;
 pub mod playlists;
 pub mod rating;
 pub mod recommend;

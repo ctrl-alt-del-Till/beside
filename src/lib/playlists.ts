@@ -58,3 +58,22 @@ export const removeFromPlaylist = (playlistId: number, itemIds: number[]) => inv
 export const moveInPlaylist = (playlistId: number, itemIds: number[], beforeItem: number | null) =>
   invoke("playlist_move_items", { playlistId, itemIds, beforeItem });
 export const albumTrackIds = (albumId: number) => invoke<number[]>("album_track_ids", { albumId });
+
+export interface ImportResult {
+  playlistId: number;
+  name: string;
+  added: number;
+  /** Entries not found in the library ("Artist - Title" or the path). */
+  missing: string[];
+}
+
+export interface ExportResult {
+  written: number;
+  /** Serato: tracks on another drive than the _Serato_ folder. */
+  skipped: string[];
+  file: string;
+}
+
+export const importM3u = (path: string, folderId: number | null = null) => invoke<ImportResult>("playlist_import_m3u", { path, folderId });
+export const exportM3u = (id: number, path: string) => invoke<ExportResult>("playlist_export_m3u", { id, path });
+export const exportSerato = (id: number, seratoDir: string) => invoke<ExportResult>("playlist_export_serato", { id, seratoDir });

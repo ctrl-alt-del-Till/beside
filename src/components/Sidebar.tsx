@@ -1,11 +1,15 @@
 import { locale, t } from "../i18n";
-import { ChevronDown, ChevronRight, Folder, FolderPlus, ListMusic, Pin, Plus, Search, Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FileDown, Folder, FolderPlus, ListMusic, Pin, Plus, Search, Sparkles, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   createFolder,
   createPlaylist,
   deleteFolder,
   deletePlaylist,
+  exportM3u,
+  exportSerato,
+  importM3u,
   moveFolder,
   movePlaylist,
   renameFolder,
@@ -22,6 +26,7 @@ import { currentDrag, endDrag, startDrag } from "../lib/dnd";
 import { albumTrackIds } from "../lib/playlists";
 import { ConfirmDialog, NameDialog } from "./Dialogs";
 import { Menu } from "./Menu";
+import { errorText } from "../lib/errors";
 
 interface Props {
   active: ViewId | null;
@@ -46,7 +51,9 @@ type DialogState =
   | { kind: "rename-playlist"; p: PlaylistInfo }
   | { kind: "rename-folder"; f: FolderInfo }
   | { kind: "delete-playlist"; p: PlaylistInfo }
-  | { kind: "delete-folder"; f: FolderInfo };
+  | { kind: "delete-folder"; f: FolderInfo }
+  /** Result of an import/export that left something out: a text and the list of what. */
+  | { kind: "report"; title: string; text: string; items: string[] };
 
 export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlaylist, onPlaylistsChanged, footer }: Props) {
   const [filter, setFilter] = useState("");
@@ -86,6 +93,49 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
   const run = async (action: Promise<unknown>) => {
     await action;
     onPlaylistsChanged();
+  };
+
+  const importPlaylist = async (folderId: number | null) => {
+    const path = await open({ multiple: false, title: t.sidebar.pickM3u, filters: [{ name: t.sidebar.m3uFilter, extensions: ["m3u8", "m3u"] }] });
+    if (typeof path !== "string") return;
+    try {
+      const r = await importM3u(path, folderId);
+      onPlaylistsChanged();
+      onOpenPlaylist(r.playlistId);
+      if (r.missing.length) {
+        setDialog({ kind: "report", title: t.sidebar.importReportTitle, text: t.sidebar.importReport(r.name, r.added, r.missing.length), items: r.missing });
+      } else {
+        app.toast(t.sidebar.imported(r.name, r.added));
+      }
+    } catch (e) {
+      app.toast(errorText(e));
+    }
+  };
+
+  const exportPlaylistM3u = async (p: PlaylistInfo) => {
+    const path = await save({ title: t.sidebar.exportM3u, defaultPath: `${p.name.replace(/[\\/:*?"<>|]/g, "_")}.m3u8`, filters: [{ name: t.sidebar.m3uFilter, extensions: ["m3u8", "m3u"] }] });
+    if (!path) return;
+    try {
+      const r = await exportM3u(p.id, path);
+      app.toast(t.sidebar.exported(r.written));
+    } catch (e) {
+      app.toast(errorText(e));
+    }
+  };
+
+  const exportPlaylistSerato = async (p: PlaylistInfo) => {
+    const dir = await open({ directory: true, multiple: false, title: t.sidebar.pickSerato });
+    if (typeof dir !== "string") return;
+    try {
+      const r = await exportSerato(p.id, dir);
+      if (r.skipped.length) {
+        setDialog({ kind: "report", title: t.sidebar.seratoReportTitle, text: t.sidebar.seratoReport(r.written, r.skipped.length), items: r.skipped });
+      } else {
+        app.toast(t.sidebar.exportedSerato(r.written));
+      }
+    } catch (e) {
+      app.toast(errorText(e));
+    }
   };
 
   const playlistRow = (p: PlaylistInfo, depth = 0) => (
@@ -250,6 +300,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-folder", parentId: null }); }}>
                 <FolderPlus size={14} /> {t.sidebar.newFolder}
               </button>
+              <button className="menu-item" onClick={() => { setMenu(null); importPlaylist(null); }}>
+                <FileDown size={14} /> {t.sidebar.importM3u}
+              </button>
             </>
           )}
           {menu.kind === "playlist" && (
@@ -268,6 +321,12 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               </button>
               <button className="menu-item" onClick={() => setMenu({ kind: "move", p: menu.p, x: menu.x, y: menu.y })}>
                 {t.sidebar.moveToFolder}
+              </button>
+              <button className="menu-item" onClick={() => { setMenu(null); exportPlaylistM3u(menu.p); }}>
+                {t.sidebar.exportM3u}
+              </button>
+              <button className="menu-item" onClick={() => { setMenu(null); exportPlaylistSerato(menu.p); }}>
+                {t.sidebar.exportSerato}
               </button>
               <button className="menu-item danger" onClick={() => { setMenu(null); setDialog({ kind: "delete-playlist", p: menu.p }); }}>
                 {t.sidebar.delete}
@@ -313,6 +372,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "new-folder", parentId: menu.f.id }); }}>
                 {t.sidebar.newSubfolder}
               </button>
+              <button className="menu-item" onClick={() => { setMenu(null); importPlaylist(menu.f.id); }}>
+                {t.sidebar.importHere}
+              </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "rename-folder", f: menu.f }); }}>
                 {t.sidebar.rename}
               </button>
@@ -340,6 +402,16 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
             onOpenPlaylist(id);
           }}
         />
+      )}
+      {dialog?.kind === "report" && (
+        <ConfirmDialog title={dialog.title} onCancel={() => setDialog(null)} buttons={[{ label: t.common.ok, primary: true, onClick: () => setDialog(null) }]}>
+          <p>{dialog.text}</p>
+          <ul className="report-list">
+            {dialog.items.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
       {dialog?.kind === "new-folder" && (
         <NameDialog
