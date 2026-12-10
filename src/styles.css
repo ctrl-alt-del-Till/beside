@@ -915,3 +915,24 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .stat-timeline .stat-axis { font-size: 13px; }
 .stat-heatmap { display: grid; grid-template-columns: 36px repeat(24, minmax(10px, 1fr)); gap: 3px; max-width: 760px; margin-bottom: 40px; align-items: center; }
 .stat-heat { aspect-ratio: 1; border-radius: 3px; background: var(--accent); }
+
+/* Duplicates */
+.nav-badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-tint); color: var(--accent-soft); font-size: 11px; line-height: 18px; text-align: center; }
+.dup-hint { margin: 0 0 8px; font-size: 13px; max-width: 820px; }
+.dup-view .section-title { margin-top: 20px; }
+.dup-albums { display: grid; gap: 8px; margin-bottom: 8px; }
+.dup-album { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.dup-album-name { font-weight: 500; }
+.dup-group { margin-bottom: 12px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.dup-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.dup-row:hover { background: var(--surface-hover); }
+.dup-row.kept { background: var(--accent-tint-weak); }
+.dup-row input { accent-color: var(--accent); flex: none; }
+.dup-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dup-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dup-title { color: var(--text); font-weight: 500; }
+.dup-suggested { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--accent-tint); color: var(--accent-soft); font-size: 11px; font-weight: 600; }
+.dup-path { font-size: 11px; color: var(--text-muted); opacity: 0.8; }
+.dup-size { width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.dup-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 8px 2px; }
+.dup-more { align-self: flex-start; }

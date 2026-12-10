@@ -33,6 +33,8 @@ import { usePlayer } from "./lib/usePlayer";
 import { QueueContext, useQueue } from "./lib/useQueue";
 import { QueuePanel } from "./components/QueuePanel";
 import { StatsView } from "./components/StatsView";
+import { DuplicatesView } from "./components/DuplicatesView";
+import { countDuplicates } from "./lib/duplicates";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
 
 /** A page in the content area. Sub pages remember where they came from. */
@@ -100,7 +102,14 @@ export default function App() {
   const [tagFailures, setTagFailures] = useState<string[] | null>(null);
   const [lyricsFor, setLyricsFor] = useState<TrackRow[] | null>(null);
   const [discogsFor, setDiscogsFor] = useState<TrackRow[] | null>(null);
+  const [duplicateCount, setDuplicateCount] = useState(0);
+  const [duplicatesRevision, setDuplicatesRevision] = useState(0);
   const dataChanged = () => setDataRevision((n) => n + 1);
+
+  // The sidebar lists "Duplicates" only while there are some.
+  useEffect(() => {
+    countDuplicates().then(setDuplicateCount, console.error);
+  }, [library.revision, duplicatesRevision]);
 
   // Play counts change when a track counts as played.
   useEffect(() => {
@@ -266,6 +275,9 @@ export default function App() {
       case "genre":
         page = <GenreView key={route.name} name={route.name} {...common} />;
         break;
+      case "duplicates":
+        page = <DuplicatesView revision={library.revision} onChanged={() => { setDuplicatesRevision((r) => r + 1); dataChanged(); }} />;
+        break;
       case "stats":
         page = <StatsView revision={library.revision + dataRevision} />;
         break;
@@ -307,6 +319,7 @@ export default function App() {
         activePlaylistId={route.view === "playlist" ? route.id : null}
         onOpenPlaylist={(id) => (route.view === "playlist" ? setRoute({ view: "playlist", id }) : navigate({ view: "playlist", id }))}
         onPlaylistsChanged={playlists.refresh}
+        duplicateCount={duplicateCount}
         footer={
           <ScanIndicator
             scanning={status?.scanning ?? false}

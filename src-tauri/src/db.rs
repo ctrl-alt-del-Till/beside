@@ -179,6 +179,13 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE tracks ADD COLUMN analyzed_bpm REAL;
     ALTER TABLE tracks ADD COLUMN analyzed_key TEXT;
     "#,
+    // v11: duplicate groups the user marked as "not a duplicate" (sorted track ids, comma-separated).
+    r#"
+    CREATE TABLE duplicate_ignores (
+        signature   TEXT PRIMARY KEY,
+        created_at  INTEGER NOT NULL
+    );
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

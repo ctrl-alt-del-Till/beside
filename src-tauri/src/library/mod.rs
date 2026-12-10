@@ -6,6 +6,7 @@ pub mod camelot;
 pub mod covers;
 pub mod discogs;
 pub mod dj;
+pub mod duplicates;
 pub mod edit;
 pub mod lyrics;
 pub mod playlist_files;

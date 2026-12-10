@@ -92,6 +92,7 @@ export const en: Messages = {
     genres: { label: "Genres", empty: "No genres in the library yet." },
     folders: { label: "Folders", empty: "No music folders chosen yet." },
     stats: { label: "Statistics", empty: "No tracks in the library yet." },
+    duplicates: { label: "Duplicates", empty: "No tracks in the library yet." },
   },
 
   sidebar: {
@@ -673,6 +674,32 @@ export const en: Messages = {
     rediscover: "Rediscover",
     rediscoverHint: "Played often once, not for over a year.",
     days: (d, h) => `${nf.format(d)} d ${h} h`,
+  },
+
+  duplicates: {
+    groups: (n) => (n === 1 ? "1 group" : `${nf.format(n)} groups`),
+    hint: "Same artist, same title, nearly the same length. Live recordings, remixes and edits count as versions of their own. The best version is suggested: lossless before higher bitrate, then cover and tags, then more plays.",
+    safety: "Nothing is deleted without your confirmation. Removed files go to the recycle bin; rating, comment, play count and playlist entries move to the version you keep.",
+    none: "No duplicates found.",
+    albums: "Duplicate albums",
+    albumGroups: (n) => `${nf.format(n)} tracks twice`,
+    tracks: "Duplicate tracks",
+    keep: "Keep",
+    suggested: "Suggested",
+    playlists: (n) => (n === 1 ? "in 1 playlist" : `in ${nf.format(n)} playlists`),
+    plays: (n) => (n === 1 ? "played once" : `played ${nf.format(n)}×`),
+    reveal: "Show in folder",
+    notDuplicate: "Not a duplicate",
+    resolve: "Merge …",
+    resolveAlbum: "Apply suggestions for this album …",
+    resolveAll: "Apply all suggestions …",
+    confirmTitle: (n) => (n === 1 ? "Move 1 file to the recycle bin?" : `Move ${nf.format(n)} files to the recycle bin?`),
+    confirmText: "These files go to the recycle bin and leave the library. Rating, comment, play count and playlist entries move to the version you keep. You can restore them from the recycle bin.",
+    confirm: "Move to recycle bin",
+    done: (n) => (n === 1 ? "1 file moved to the recycle bin" : `${nf.format(n)} files moved to the recycle bin`),
+    failedTitle: "Not all files moved",
+    failedText: "These files could not be moved to the recycle bin. They stay in the library:",
+    more: (n) => `Show ${nf.format(n)} more`,
   },
 
   about: {

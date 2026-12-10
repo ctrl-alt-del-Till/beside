@@ -26,7 +26,9 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - Pick your music folders; the scan runs in the background and never blocks the UI.
 - Folders are watched: new, changed and removed files show up automatically.
 - Tags and covers are read with [lofty](https://github.com/Serial-ATA/lofty-rs) into SQLite; covers are cached as thumbnails.
-- Views: albums (cover grid), album detail, artists, tracks, genres, folders.
+- Views: albums (cover grid), album detail, artists, tracks, genres, folders, statistics.
+- Statistics: listening time, top artists, albums and tracks (save them as a playlist), plays over time, when you listen (weekday × hour), genres, library figures and tracks worth rediscovering; per week, month, year or all time, plus a review of past years.
+- Duplicates: finds the same recording in several files (e.g. FLAC and MP3), suggests the best version and, only after you confirm, merges ratings, play counts and playlist entries into it and moves the other files to the recycle bin.
 - Stays responsive with 50,000+ tracks (virtualised lists, search under 50 ms).
 
 **Playback**
@@ -165,8 +167,6 @@ Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
-- Listening statistics
-- Finding duplicate tracks
 - DSD (DSF) playback
 - Navidrome / Subsonic as a second source
 - Equalizer, themes, sleep timer, mini player

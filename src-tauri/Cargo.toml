@@ -40,6 +40,7 @@ rustfft = "6.4"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+trash = "5"
 
 
 [target.'cfg(windows)'.dependencies]

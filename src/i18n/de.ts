@@ -93,6 +93,7 @@ export const de = {
     genres: { label: "Genres", empty: "Noch keine Genres in der Bibliothek." },
     folders: { label: "Ordner", empty: "Noch keine Musikordner ausgewählt." },
     stats: { label: "Statistik", empty: "Noch keine Titel in der Bibliothek." },
+    duplicates: { label: "Duplikate", empty: "Noch keine Titel in der Bibliothek." },
   },
 
   sidebar: {
@@ -679,6 +680,32 @@ export const de = {
     rediscover: "Wiederentdecken",
     rediscoverHint: "Früher oft gehört, seit über einem Jahr nicht mehr.",
     days: (d: number, h: number) => `${nf.format(d)} T. ${h} Std.`,
+  },
+
+  duplicates: {
+    groups: (n: number) => (n === 1 ? "1 Gruppe" : `${nf.format(n)} Gruppen`),
+    hint: "Gleiche:r Künstler:in, gleicher Titel, fast gleiche Länge. Live-Aufnahmen, Remixe und Edits zählen als eigene Versionen. Vorgeschlagen wird die beste Version: verlustfrei vor höherer Bitrate, dann Cover und Tags, dann mehr Wiedergaben.",
+    safety: "Gelöscht wird nichts ohne deine Bestätigung. Entfernte Dateien kommen in den Papierkorb; Bewertung, Kommentar, Play-Count und Playlist-Einträge gehen auf die behaltene Version über.",
+    none: "Keine Duplikate gefunden.",
+    albums: "Doppelte Alben",
+    albumGroups: (n: number) => `${nf.format(n)} Titel doppelt`,
+    tracks: "Doppelte Titel",
+    keep: "Behalten",
+    suggested: "Vorschlag",
+    playlists: (n: number) => (n === 1 ? "in 1 Playlist" : `in ${nf.format(n)} Playlists`),
+    plays: (n: number) => (n === 1 ? "1× gespielt" : `${nf.format(n)}× gespielt`),
+    reveal: "Im Ordner zeigen",
+    notDuplicate: "Kein Duplikat",
+    resolve: "Zusammenführen …",
+    resolveAlbum: "Vorschläge für dieses Album übernehmen …",
+    resolveAll: "Alle Vorschläge übernehmen …",
+    confirmTitle: (n: number) => (n === 1 ? "1 Datei in den Papierkorb verschieben?" : `${nf.format(n)} Dateien in den Papierkorb verschieben?`),
+    confirmText: "Diese Dateien kommen in den Papierkorb und verschwinden aus der Bibliothek. Bewertung, Kommentar, Play-Count und Playlist-Einträge gehen auf die behaltene Version über. Aus dem Papierkorb lassen sie sich wiederherstellen.",
+    confirm: "In den Papierkorb",
+    done: (n: number) => (n === 1 ? "1 Datei im Papierkorb" : `${nf.format(n)} Dateien im Papierkorb`),
+    failedTitle: "Nicht alle Dateien verschoben",
+    failedText: "Diese Dateien ließen sich nicht in den Papierkorb verschieben. Sie bleiben in der Bibliothek:",
+    more: (n: number) => `${nf.format(n)} weitere anzeigen`,
   },
 
   about: {
