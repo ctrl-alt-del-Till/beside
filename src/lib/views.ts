@@ -123,10 +123,6 @@ export const getGenres = () => invoke<GenreSummary[]>("get_genres");
 export const getGenreTracks = (name: string) => invoke<TrackRow[]>("get_genre_tracks", { name });
 export const getFolder = (path: string | null) => invoke<FolderListing>("get_folder", { path });
 
-export function countLabel(n: number, one: string, many: string): string {
-  return `${n.toLocaleString(locale)} ${n === 1 ? one : many}`;
-}
-
 export interface EditResult {
   written: number;
   failed: string[];

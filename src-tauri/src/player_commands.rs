@@ -92,8 +92,3 @@ pub fn player_jump(index: usize, player: State<'_, Player>) {
 pub fn player_set_spectrum(enabled: bool, player: State<'_, Player>) {
     player.send(Command::Spectrum(enabled));
 }
-
-#[tauri::command]
-pub fn player_stop(player: State<'_, Player>) {
-    player.send(Command::Stop);
-}

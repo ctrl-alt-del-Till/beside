@@ -43,7 +43,9 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - Comments: truncated in the list, full text in a popover on hover or focus, edit with a double-click.
 - Quality badge per track (e.g. "FLAC · 912 kbps · 44.1 kHz"), lossless formats highlighted.
 - Columns can be shown/hidden, resized and sorted; multi-select with Ctrl/Cmd and Shift.
+- Detail panel for the selected track: full comment, play count and last played, lyrics (synced lyrics follow along and let you jump to a line) and a DJ tab.
 - Tag editor for one or many files at once, including covers. Ratings and comments can be written back into the files (optional).
+- Ratings already in your files (e.g. from MusicBee, foobar2000 or Mp3tag) are picked up on scan; ratings set in BeSide are kept on a rescan.
 
 **Search**
 - One field for everything: artists, albums, titles, genres and comments, with results while you type, grouped into albums, artists and tracks.
@@ -53,7 +55,7 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 
 **Playlists and smart playlists**
 - Add a song, a selection or a whole album in one move: drag & drop onto a playlist, right-click "Add to playlist" with search and recently used lists on top, keyboard shortcut (Ctrl/Cmd+P), or the "+ Playlist" button in the album header. Duplicates are pointed out.
-- Folders, pinned favourites and a search in the sidebar; reorder by drag & drop.
+- Folders (nested), pinned favourites and a search in the sidebar; reorder by drag & drop.
 - Smart playlists with rules like Apple Music: field + condition + value, "all" or "any", nested groups, limits and sorting. Rules are translated to SQL and update live; the match count shows while you edit. Templates included.
 
 **Scrobbling**
@@ -70,11 +72,12 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 **DJ tools**
 - Keys shown as Camelot plus note name ("3A · Bbm"), switchable; Camelot, Open Key and note names are recognised.
 - "Matching tracks" for a track: same key, ±1 on the Camelot wheel or relative major/minor, BPM within ±6 % (half/double tempo included).
-- Detect missing BPM and keys from the audio, in the background; fills only empty fields, writing to tags is optional.
+- Detect missing BPM and keys from the audio, on request (Settings or right-click), running in the background; fills only empty fields, writing to tags is optional. BPM is mostly reliable, the key is an estimate.
 
 **Interface**
 - Dark design with an amber accent (switchable to pink or turquoise).
 - English and German.
+- Keyboard: Space play/pause, Ctrl/Cmd+F or K search, Alt+← back, Ctrl/Cmd+P add to playlist, Ctrl/Cmd+I edit tags, Esc clears the selection.
 
 ## Download
 
@@ -95,12 +98,16 @@ npm run tauri dev      # run in development mode
 npm run tauri build    # build an installer for your platform
 ```
 
-Run the Rust tests with:
+Run the checks with:
 
 ```sh
+npx tsc --noEmit        # type-check the frontend
 cd src-tauri
-cargo test
+cargo test              # Rust tests (search, ratings, smart playlists, scrobbling, …)
+cargo clippy --all-targets
 ```
+
+Tests marked `#[ignore]` are timing checks (10,000-file scan, search over 50,000 tracks) or need local audio files in `testdata/`. Run them with `cargo test --release -- --ignored --nocapture`.
 
 ## Setting up the online services
 

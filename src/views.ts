@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Disc3, Folder, ListMusic, Mic2, Music, Tags } from "lucide-react";
+import { Disc3, Folder, Mic2, Music, Tags } from "lucide-react";
 
 export type ViewId = "albums" | "artists" | "tracks" | "genres" | "folders";
 
@@ -15,5 +15,3 @@ export const LIBRARY_VIEWS: ViewDef[] = [
   { id: "genres", icon: Tags },
   { id: "folders", icon: Folder },
 ];
-
-export const PLAYLIST_ICON = ListMusic;

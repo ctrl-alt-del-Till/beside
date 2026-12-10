@@ -6,6 +6,7 @@ import {
   createPlaylist,
   deleteFolder,
   deletePlaylist,
+  moveFolder,
   movePlaylist,
   renameFolder,
   renamePlaylist,
@@ -36,6 +37,7 @@ type MenuState =
   | { kind: "playlist"; p: PlaylistInfo; x: number; y: number }
   | { kind: "folder"; f: FolderInfo; x: number; y: number }
   | { kind: "move"; p: PlaylistInfo; x: number; y: number }
+  | { kind: "move-folder"; f: FolderInfo; x: number; y: number }
   | { kind: "new"; x: number; y: number };
 
 type DialogState =
@@ -286,6 +288,22 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               {tree.folders.length === 0 && <div className="menu-empty">{t.sidebar.noFolders}</div>}
             </>
           )}
+          {menu.kind === "move-folder" && (
+            <>
+              <div className="menu-heading">{t.sidebar.moveTo(menu.f.name)}</div>
+              <button className="menu-item" disabled={menu.f.parentId === null} onClick={() => { setMenu(null); run(moveFolder(menu.f.id, null)); }}>
+                {t.sidebar.topLevel}
+              </button>
+              {/* Not into itself or one of its own subfolders. */}
+              {tree.folders
+                .filter((fo) => !isWithin(fo, menu.f.id, tree.folders))
+                .map((fo) => (
+                  <button key={fo.id} className="menu-item" disabled={menu.f.parentId === fo.id} onClick={() => { setMenu(null); run(moveFolder(menu.f.id, fo.id)); }}>
+                    <Folder size={14} /> {folderPath(fo, tree.folders)}
+                  </button>
+                ))}
+            </>
+          )}
           {menu.kind === "folder" && (
             <>
               <div className="menu-heading">{menu.f.name}</div>
@@ -297,6 +315,9 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
               </button>
               <button className="menu-item" onClick={() => { setMenu(null); setDialog({ kind: "rename-folder", f: menu.f }); }}>
                 {t.sidebar.rename}
+              </button>
+              <button className="menu-item" onClick={() => setMenu({ kind: "move-folder", f: menu.f, x: menu.x, y: menu.y })}>
+                {t.sidebar.moveToFolder}
               </button>
               <button className="menu-item danger" onClick={() => { setMenu(null); setDialog({ kind: "delete-folder", f: menu.f }); }}>
                 {t.sidebar.dissolveFolder}
@@ -375,6 +396,17 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
       )}
     </nav>
   );
+}
+
+/** True when `f` is the folder `id` or lies somewhere below it. */
+function isWithin(f: FolderInfo, id: number, all: FolderInfo[]): boolean {
+  let cur: FolderInfo | undefined = f;
+  while (cur) {
+    if (cur.id === id) return true;
+    const parentId: number | null = cur.parentId;
+    cur = parentId === null ? undefined : all.find((x) => x.id === parentId);
+  }
+  return false;
 }
 
 function folderPath(f: FolderInfo, all: FolderInfo[]): string {

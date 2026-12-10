@@ -163,7 +163,6 @@ pub fn run() {
             player_commands::player_jump,
             player_commands::player_queue,
             player_commands::player_set_spectrum,
-            player_commands::player_stop,
             scrobble::lastfm_status,
             scrobble::lastfm_reload,
             scrobble::lastfm_begin_auth,
