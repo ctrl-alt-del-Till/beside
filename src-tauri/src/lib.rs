@@ -3,6 +3,7 @@ pub mod errors;
 mod scrobble;
 mod library;
 mod media_keys;
+mod open_files;
 mod playback;
 mod player_commands;
 
@@ -15,6 +16,18 @@ use tauri::{Emitter, Manager};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must come first: a second start hands its files to the running app and quits.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let files = open_files::files_from_args(argv.into_iter().skip(1), std::path::Path::new(&cwd));
+            if files.is_empty() {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            } else {
+                open_files::open_files(app, files);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
@@ -63,16 +76,19 @@ pub fn run() {
                     PlayerEvent::Spectrum(levels) => handle.emit(playback::EVENT_SPECTRUM, levels),
                     PlayerEvent::Played { track_id, at } => {
                         let lib = handle.state::<Library>();
-                        if let Err(err) = lib.record_play(track_id, at) {
+                        // Files from outside the library (negative ids) are only scrobbled.
+                        if track_id > 0
+                            && let Err(err) = lib.record_play(track_id, at)
+                        {
                             eprintln!("could not record play: {err}");
                         }
-                        if let Some(info) = lib.track_info(track_id) {
+                        if let Some(info) = track_info(&handle, track_id) {
                             handle.state::<scrobble::Scrobbler>().scrobble(info, at);
                         }
                         handle.emit(playback::EVENT_PLAYED, track_id)
                     }
                     PlayerEvent::Started { track_id } => {
-                        if let Some(info) = handle.state::<Library>().track_info(track_id) {
+                        if let Some(info) = track_info(&handle, track_id) {
                             handle.state::<scrobble::Scrobbler>().now_playing(info);
                         }
                         Ok(())
@@ -85,6 +101,7 @@ pub fn run() {
             player_commands::restore_session(&library, &player);
             app.manage(library);
             app.manage(player_commands::SessionSaver::default());
+            app.manage(open_files::ExternalTracks::default());
             app.manage(player);
             app.manage(scrobbler);
             let lib = app.state::<Library>();
@@ -92,6 +109,9 @@ pub fn run() {
             lib.request_scan(app.handle().clone(), Scope::Full);
             lib.restart_watcher(app.handle());
             media_keys::init(app.handle());
+            // Started by opening files ("Open with"): they replace the restored queue.
+            let cwd = std::env::current_dir().unwrap_or_default();
+            open_files::open_files(app.handle(), open_files::files_from_args(std::env::args().skip(1), &cwd));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -187,11 +207,25 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                save_session(app);
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => save_session(app),
+            // macOS hands opened files over as an event, not as arguments.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Opened { urls } => {
+                let files = urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                open_files::open_files(app, files);
             }
+            _ => {}
         });
+}
+
+/// Scrobble data: from the library, or for opened files from outside it, from their tags.
+fn track_info(app: &tauri::AppHandle, track_id: i64) -> Option<scrobble::TrackInfo> {
+    if track_id < 0 {
+        app.try_state::<open_files::ExternalTracks>()?.info(track_id)
+    } else {
+        app.try_state::<Library>()?.track_info(track_id)
+    }
 }
 
 /// Saves queue and position (see `player_commands::SessionSaver`).

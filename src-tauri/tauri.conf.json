@@ -63,6 +63,49 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "FLAC",
+        "description": "FLAC audio",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "audio/flac"
+      },
+      {
+        "ext": [
+          "mp3"
+        ],
+        "name": "MP3",
+        "description": "MP3 audio",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "audio/mpeg"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "WAV",
+        "description": "WAV audio",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "audio/wav"
+      },
+      {
+        "ext": [
+          "m4a",
+          "aac"
+        ],
+        "name": "AAC",
+        "description": "AAC audio",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "audio/mp4"
+      }
     ]
   }
 }

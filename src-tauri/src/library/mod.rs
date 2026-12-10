@@ -303,6 +303,17 @@ impl Library {
     }
 
     /// Track data for Last.fm.
+    /// Library id of a file (exact path first; case-insensitive on Windows, where paths are).
+    pub fn track_id_by_path(&self, path: &Path) -> Option<i64> {
+        let conn = self.conn.lock().ok()?;
+        let p = path.to_string_lossy();
+        let exact = conn.query_row("SELECT id FROM tracks WHERE path = ?1", [p.as_ref()], |r| r.get(0)).ok();
+        if exact.is_some() || !cfg!(windows) {
+            return exact;
+        }
+        conn.query_row("SELECT id FROM tracks WHERE path = ?1 COLLATE NOCASE", [p.as_ref()], |r| r.get(0)).ok()
+    }
+
     pub fn track_info(&self, track_id: i64) -> Option<crate::scrobble::TrackInfo> {
         let conn = self.conn.lock().ok()?;
         conn.query_row(
