@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
-import { Disc3, Folder, Mic2, Music, Tags } from "lucide-react";
+import { BarChart3, Disc3, Folder, Mic2, Music, Tags } from "lucide-react";
 
-export type ViewId = "albums" | "artists" | "tracks" | "genres" | "folders";
+export type ViewId = "albums" | "artists" | "tracks" | "genres" | "folders" | "stats";
 
 export interface ViewDef {
   id: ViewId;
@@ -14,4 +14,5 @@ export const LIBRARY_VIEWS: ViewDef[] = [
   { id: "tracks", icon: Music },
   { id: "genres", icon: Tags },
   { id: "folders", icon: Folder },
+  { id: "stats", icon: BarChart3 },
 ];

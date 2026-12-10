@@ -873,3 +873,45 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .license-id { color: var(--text-muted); }
 .update-install { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .update-banner { position: fixed; right: 16px; bottom: calc(var(--player-h) + 16px); z-index: 50; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
+
+/* Statistics */
+.stats-periods { margin-bottom: 12px; }
+.stats-hint { margin: 0 0 20px; font-size: 13px; max-width: 760px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 32px; }
+.stat-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.stat-tile-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-tile-value { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.stat-tile-change { font-size: 12px; }
+.stats-view .section-title { margin-top: 8px; }
+.stats-view .section-head .btn { margin-left: 0; }
+.stats-view .section-head .btn:first-of-type { margin-left: auto; }
+.stats-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 32px; margin-bottom: 24px; }
+.stat-rank { list-style: none; margin: 0 0 32px; padding: 0; }
+.stat-rank-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.stat-rank-row:hover { background: var(--surface-hover); }
+.stat-rank-no { width: 24px; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.stat-rank-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; }
+.stat-rank-text > span, .stat-album > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-rank-title { color: var(--text); font-weight: 500; }
+.stat-rank-plays { font-size: 12px; white-space: nowrap; }
+.stat-thumb { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 4px; overflow: hidden; background: var(--surface); color: var(--text-muted); }
+.stat-thumb.round { border-radius: 50%; }
+.stat-thumb.large { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; }
+.stat-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.stat-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 20px 16px; margin-bottom: 32px; }
+.stat-album { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.stat-album .stat-thumb { margin-bottom: 6px; }
+.stat-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.stat-bars li { display: grid; grid-template-columns: 120px 1fr 60px; gap: 10px; align-items: center; }
+.stat-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-bar-track { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+.stat-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.stat-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.stat-timeline { margin-bottom: 32px; }
+.stat-timeline svg { width: 100%; height: auto; max-height: 220px; display: block; }
+.stat-col { fill: var(--accent); }
+.stat-col:hover { fill: var(--accent-soft); }
+.stat-axis { fill: var(--text-muted); color: var(--text-muted); font-size: 11px; }
+.stat-timeline .stat-axis { font-size: 13px; }
+.stat-heatmap { display: grid; grid-template-columns: 36px repeat(24, minmax(10px, 1fr)); gap: 3px; max-width: 760px; margin-bottom: 40px; align-items: center; }
+.stat-heat { aspect-ratio: 1; border-radius: 3px; background: var(--accent); }

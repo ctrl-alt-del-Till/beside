@@ -10,6 +10,8 @@ export interface AppActions {
   /** Adds directly to a known playlist (asks about duplicates first). */
   addToPlaylistDirect: (playlistId: number, trackIds: number[]) => void;
   toast: (message: string) => void;
+  /** Re-reads the playlist tree (after creating a playlist outside the sidebar). */
+  refreshPlaylists: () => void;
   /** Opens the smart playlist editor: for a new one (optionally prefilled) or to edit `id`. */
   editSmart: (init?: { id?: number; name?: string; rules?: import("./smart").SmartRules }) => void;
   /** Opens the tag editor for these tracks. */

@@ -32,6 +32,7 @@ import { useLibrary } from "./lib/useLibrary";
 import { usePlayer } from "./lib/usePlayer";
 import { QueueContext, useQueue } from "./lib/useQueue";
 import { QueuePanel } from "./components/QueuePanel";
+import { StatsView } from "./components/StatsView";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
 
 /** A page in the content area. Sub pages remember where they came from. */
@@ -188,6 +189,7 @@ export default function App() {
     addToPlaylist: playlists.openPicker,
     addToPlaylistDirect: playlists.addDirect,
     toast: playlists.toast,
+    refreshPlaylists: playlists.refresh,
     editSmart: async (init) => {
       if (init?.id !== undefined && !init.rules) {
         const p = await getPlaylist(init.id);
@@ -263,6 +265,9 @@ export default function App() {
         break;
       case "genre":
         page = <GenreView key={route.name} name={route.name} {...common} />;
+        break;
+      case "stats":
+        page = <StatsView revision={library.revision + dataRevision} />;
         break;
       case "playlist":
         page = (

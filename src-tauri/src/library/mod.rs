@@ -15,6 +15,7 @@ pub mod recommend;
 pub mod scanner;
 pub mod search;
 pub mod smart;
+pub mod stats;
 pub mod tag_writer;
 pub mod tags;
 pub mod views;

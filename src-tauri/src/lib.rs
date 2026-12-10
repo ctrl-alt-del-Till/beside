@@ -154,6 +154,8 @@ pub fn run() {
             library::search::search_library,
             library::search::search_filter_options,
             library::dj::matching_tracks,
+            library::stats::stats_listening,
+            library::stats::stats_library,
             library::analysis::analysis_status,
             library::analysis::analysis_start,
             library::analysis::analysis_cancel,
