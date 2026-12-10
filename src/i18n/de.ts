@@ -526,12 +526,10 @@ export const de = {
     members: "Mitglieder",
     links: {
       homepage: "Website",
-      bandcamp: "Bandcamp",
+      instagram: "Instagram",
       discogs: "Discogs",
-      wikipedia: "Wikipedia",
-      soundcloud: "SoundCloud",
-      youtube: "YouTube",
-      musicbrainz: "MusicBrainz",
+      lastfm: "Last.fm",
+      bandcamp: "Bandcamp",
     },
   },
 

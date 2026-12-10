@@ -114,7 +114,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRCNkU3OEFBRTdBRDk4NUQKUldSZG1LM25xbmh1UzJhekVURkJIM3FUMS9OQmZzNTJIbzkvbHpQNVd5cGZKRHdZRy9JMmNKN2gK",
       "endpoints": [
         "https://github.com/ctrl-alt-del-Till/beside/releases/latest/download/latest.json"
       ],

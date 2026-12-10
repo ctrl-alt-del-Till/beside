@@ -142,17 +142,32 @@ pub fn pick_artist(search: &Value, name: &str) -> Option<String> {
 }
 
 fn link_kind(rel_type: &str, url: &str) -> &'static str {
+    let host = url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or("").to_ascii_lowercase();
+    let on = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
     match rel_type {
         "official homepage" => "homepage",
-        "wikipedia" => "wikipedia",
-        "discogs" => "discogs",
-        "bandcamp" => "bandcamp",
-        "soundcloud" => "soundcloud",
-        "youtube" => "youtube",
-        "social network" => "social",
-        _ if url.contains("bandcamp.com") => "bandcamp",
+        _ if on("instagram.com") => "instagram",
+        _ if on("discogs.com") => "discogs",
+        _ if on("last.fm") || on("lastfm.de") || on("lastfm.com") => "lastfm",
+        _ if on("bandcamp.com") => "bandcamp",
         _ => "other",
     }
+}
+
+/// The links shown, in this order, at most one each; everything else on MusicBrainz is left out.
+const SHOWN_LINKS: [&str; 5] = ["homepage", "instagram", "discogs", "lastfm", "bandcamp"];
+
+/// Keeps the main links only. Also applied to cached entries, which may hold older, longer lists.
+fn main_links(links: Vec<Link>) -> Vec<Link> {
+    let mut out: Vec<Link> = Vec::new();
+    for l in links {
+        let kind = if l.kind == "homepage" { "homepage" } else { link_kind("", &l.url) };
+        if SHOWN_LINKS.contains(&kind) && !out.iter().any(|o| o.kind == kind) {
+            out.push(Link { kind: kind.to_string(), url: l.url });
+        }
+    }
+    out.sort_by_key(|l| SHOWN_LINKS.iter().position(|k| *k == l.kind));
+    out
 }
 
 /// Fills an ArtistInfo from a MusicBrainz artist lookup (inc=url-rels+artist-rels+genres).
@@ -190,13 +205,8 @@ pub fn parse_artist(v: &Value) -> (ArtistInfo, Option<String>) {
             }
         }
     }
-    // Homepage first, then the well-known services, the rest last.
-    let rank = |k: &str| ["homepage", "bandcamp", "discogs", "wikipedia", "soundcloud", "youtube", "social"].iter().position(|x| *x == k).unwrap_or(99);
-    links.sort_by_key(|l| rank(&l.kind));
+    let links = main_links(links);
     let mbid = s(v, "id");
-    if let Some(id) = &mbid {
-        links.push(Link { kind: "musicbrainz".into(), url: format!("https://musicbrainz.org/artist/{id}") });
-    }
     let info = ArtistInfo {
         mbid,
         kind: s(v, "type"),
@@ -351,7 +361,11 @@ fn name_key(name: &str) -> String {
 pub fn cached(conn: &rusqlite::Connection, name: &str, lang: &str) -> Option<ArtistInfo> {
     conn.query_row("SELECT json FROM artist_info WHERE name_key = ?1 AND lang = ?2", [name_key(name), lang.to_string()], |r| r.get::<_, String>(0))
         .ok()
-        .and_then(|j| serde_json::from_str(&j).ok())
+        .and_then(|j| serde_json::from_str::<ArtistInfo>(&j).ok())
+        .map(|mut info| {
+            info.links = main_links(std::mem::take(&mut info.links));
+            info
+        })
 }
 
 pub fn store(conn: &rusqlite::Connection, name: &str, lang: &str, info: &ArtistInfo) -> rusqlite::Result<()> {
@@ -473,7 +487,34 @@ mod tests {
         assert_eq!(info.members.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), vec!["Dave Gahan", "Vince Clarke"]);
         assert_eq!(info.members[1].end.as_deref(), Some("1981"));
         let kinds: Vec<&str> = info.links.iter().map(|l| l.kind.as_str()).collect();
-        assert_eq!(kinds, vec!["homepage", "discogs", "musicbrainz"], "non-http links are dropped");
+        assert_eq!(kinds, vec!["homepage", "discogs"], "non-http links are dropped");
+    }
+
+    #[test]
+    fn keeps_only_the_main_links() {
+        let l = |kind: &str, url: &str| Link { kind: kind.into(), url: url.into() };
+        let links = main_links(vec![
+            l("other", "https://www.youtube.com/tool"),
+            l("other", "https://bandcamp.com/x"),
+            l("other", "https://www.last.fm/music/Tool"),
+            l("social", "https://www.instagram.com/toolmusic/"),
+            l("social", "https://www.instagram.com/second/"),
+            l("discogs", "https://www.discogs.com/artist/37158"),
+            l("homepage", "https://toolband.com/"),
+            l("other", "https://twitter.com/toolmusic"),
+            l("musicbrainz", "https://musicbrainz.org/artist/x"),
+        ]);
+        let got: Vec<(&str, &str)> = links.iter().map(|l| (l.kind.as_str(), l.url.as_str())).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("homepage", "https://toolband.com/"),
+                ("instagram", "https://www.instagram.com/toolmusic/"),
+                ("discogs", "https://www.discogs.com/artist/37158"),
+                ("lastfm", "https://www.last.fm/music/Tool"),
+                ("bandcamp", "https://bandcamp.com/x"),
+            ]
+        );
     }
 
     #[test]
