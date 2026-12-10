@@ -28,7 +28,13 @@ function toPeriod(id: PeriodId): Period {
   }
 }
 
-const periodLabel = (id: PeriodId) => (id.startsWith("y") ? t.stats.review(Number(id.slice(1))) : t.stats.periods[id as "week" | "month" | "year" | "all"]);
+/** Review chips are "y2025"; "year" is this year. */
+const reviewYear = (id: PeriodId) => (/^y\d+$/.test(id) ? Number(id.slice(1)) : null);
+
+const periodLabel = (id: PeriodId) => {
+  const year = reviewYear(id);
+  return year !== null ? t.stats.review(year) : t.stats.periods[id as "week" | "month" | "year" | "all"];
+};
 
 /** "12 Std. 5 Min" up to a day, then "3 T. 4 Std.". */
 function listenTime(ms: number): string {
