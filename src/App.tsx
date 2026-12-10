@@ -38,7 +38,7 @@ import { countDuplicates } from "./lib/duplicates";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
 
 /** A page in the content area. Sub pages remember where they came from. */
-type Route =
+export type Route =
   | { view: ViewId }
   | { view: "album"; albumId: number }
   | { view: "artist"; name: string }
@@ -81,11 +81,12 @@ function backLabel(r: Route): string {
   }
 }
 
-export default function App() {
+/** `initialRoute`/`initialQuery` are only set by the README screenshot demo (demo.html). */
+export default function App({ initialRoute, initialQuery }: { initialRoute?: Route; initialQuery?: string } = {}) {
   /** Pages to go back to. `search` restores the search that was open when the user left it. */
   const [history, setHistory] = useState<{ route: Route; scroll: number; search?: { query: string; filters: SearchFilters } }[]>([]);
-  const [route, setRoute] = useState<Route>({ view: "albums" });
-  const [query, setQuery] = useState("");
+  const [route, setRoute] = useState<Route>(initialRoute ?? { view: "albums" });
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS);
   const searching = query.trim() !== "" || hasFilters(filters);
   const [settingsOpen, setSettingsOpen] = useState(false);

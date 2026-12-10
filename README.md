@@ -20,6 +20,20 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 > **Beta:** BeSide is feature-complete for daily use but still being polished. Expect rough edges,
 > and keep a backup of your music files if you let it write tags.
 
+<p align="center">
+  <img src="docs/screenshots/album.png" alt="Album view with ratings, comments and quality badges" width="900">
+</p>
+
+| Albums | Search |
+| --- | --- |
+| <img src="docs/screenshots/albums.png" alt="Album grid" width="440"> | <img src="docs/screenshots/search.png" alt="Search results grouped into albums, artists and tracks" width="440"> |
+
+<p align="center">
+  <img src="docs/screenshots/stats.png" alt="Listening statistics" width="900">
+</p>
+
+<sub>The screenshots show an invented demo library; `scripts/screenshots.sh` recreates them.</sub>
+
 ## Features
 
 **Library**

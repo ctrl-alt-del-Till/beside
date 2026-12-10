@@ -1,0 +1,209 @@
+// README screenshot demo: the real UI with an invented library instead of the Rust backend.
+// Open demo.html?shot=albums|album|search|stats (see scripts/screenshots.sh). Not shipped.
+
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+import { albums, COVERS, details, genreOf, history, NOW, rng, tracks } from "./data";
+import type { Period } from "../lib/stats";
+import type { TrackRow } from "../lib/views";
+
+localStorage.setItem("ui.lang", "en");
+localStorage.setItem("ui.detail.open", "0");
+
+const DAY = 86_400;
+const byId = new Map(tracks.map((t) => [t.id, t]));
+const playable = (t: TrackRow) => ({
+  id: t.id, title: t.title, artist: t.artist, album: t.album, albumId: t.albumId, durationMs: t.durationMs, format: t.format, cover: `demo${t.albumId}`,
+});
+const queue = details.get(1)!.tracks.map(playable);
+const playing = queue[2];
+
+const playlistTree = {
+  folders: [{ id: 1, name: "DJ Sets", parentId: null, position: 0, collapsed: false }],
+  playlists: [
+    { id: 1, name: "5 Stars", folderId: null, position: 0, pinned: true, trackCount: 64, durationMs: 15_840_000, lastUsedAt: NOW, smart: true },
+    { id: 2, name: "Sunday Morning", folderId: null, position: 1, pinned: true, trackCount: 38, durationMs: 9_120_000, lastUsedAt: NOW, smart: false },
+    { id: 3, name: "Warm-up 118–122", folderId: 1, position: 0, pinned: false, trackCount: 24, durationMs: 8_400_000, lastUsedAt: NOW, smart: true },
+    { id: 4, name: "Peak Time", folderId: 1, position: 1, pinned: false, trackCount: 31, durationMs: 11_200_000, lastUsedAt: NOW, smart: false },
+    { id: 5, name: "Road Trip", folderId: null, position: 2, pinned: false, trackCount: 52, durationMs: 12_480_000, lastUsedAt: NOW, smart: false },
+    { id: 6, name: "Focus", folderId: null, position: 3, pinned: false, trackCount: 45, durationMs: 14_100_000, lastUsedAt: NOW, smart: false },
+    { id: 7, name: "Never played", folderId: null, position: 4, pinned: false, trackCount: 112, durationMs: 27_600_000, lastUsedAt: NOW, smart: true },
+  ],
+};
+
+// ---------- Search ----------
+
+function search({ query }: { query: string }) {
+  const q = query.trim().toLowerCase();
+  const hit = (s: string | null) => !!s && s.toLowerCase().includes(q);
+  const trackHits = tracks.filter((t) => hit(t.title) || hit(t.artist) || hit(t.album) || hit(t.genre));
+  const albumHits = albums.filter((a) => hit(a.title) || hit(a.artist));
+  const artistNames = [...new Set([...albumHits.map((a) => a.artist), ...trackHits.map((t) => t.artist)])].slice(0, 5);
+  return {
+    albums: albumHits,
+    artists: artistNames.map((name) => ({ name, trackCount: tracks.filter((t) => t.artist === name).length, cover: `demo${tracks.find((t) => t.artist === name)!.albumId}` })),
+    tracks: trackHits,
+    trackTotal: trackHits.length,
+    corrected: false,
+    tookMs: 4,
+  };
+}
+
+// ---------- Statistics (same shape as src-tauri/src/library/stats.rs) ----------
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const dayKey = (s: number) => {
+  const d = new Date(s * 1000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const monthKey = (s: number) => dayKey(s).slice(0, 7);
+
+function range(p: Period): [number, number] {
+  if (p.kind === "days") return [NOW - p.days * DAY, NOW + 1];
+  if (p.kind === "year") return [new Date(p.year, 0, 1).getTime() / 1000, new Date(p.year + 1, 0, 1).getTime() / 1000];
+  return [0, NOW + 1];
+}
+
+function totals(from: number, to: number) {
+  const plays = history.filter((h) => h.at >= from && h.at < to).map((h) => byId.get(h.trackId)!);
+  return {
+    plays: plays.length,
+    listenMs: plays.reduce((s, t) => s + t.durationMs, 0),
+    tracks: new Set(plays.map((t) => t.id)).size,
+    artists: new Set(plays.map((t) => t.artist)).size,
+    albums: new Set(plays.map((t) => t.albumId)).size,
+  };
+}
+
+function countBy<T>(items: T[], key: (t: T) => string | number) {
+  const m = new Map<string | number, T[]>();
+  for (const i of items) m.set(key(i), [...(m.get(key(i)) ?? []), i]);
+  return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+}
+
+function listening({ period }: { period: Period }) {
+  const [from, to] = range(period);
+  const inRange = history.filter((h) => h.at >= from && h.at < to);
+  const plays = inRange.map((h) => byId.get(h.trackId)!);
+  const prev = period.kind === "days" ? totals(from - (to - 1 - from), from) : period.kind === "year" ? totals(...range({ kind: "year", year: period.year - 1 })) : null;
+  const bucket = period.kind === "days" && period.days <= 92 ? "day" : "month";
+  const heatmap = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const h of inRange) {
+    const d = new Date(h.at * 1000);
+    heatmap[d.getDay()][d.getHours()]++;
+  }
+  const historySince = history[0]?.at ?? null;
+  return {
+    from: period.kind === "all" ? historySince : from,
+    to,
+    totals: totals(from, to),
+    previous: prev,
+    topArtists: countBy(plays, (t) => t.artist).slice(0, 10).map(([name, ts]) => ({ name, plays: ts.length, listenMs: ts.reduce((s, t) => s + t.durationMs, 0), cover: `demo${ts[0].albumId}` })),
+    topAlbums: countBy(plays, (t) => t.albumId!).slice(0, 12).map(([id, ts]) => ({ id, title: ts[0].album, artist: ts[0].artist, cover: `demo${id}`, plays: ts.length })),
+    topTracks: countBy(plays, (t) => t.id).slice(0, 50).map(([, ts]) => ({ track: ts[0], plays: ts.length, cover: `demo${ts[0].albumId}` })),
+    bucket,
+    timeline: countBy(inRange, (h) => (bucket === "day" ? dayKey(h.at) : monthKey(h.at)))
+      .map(([key, hs]) => ({ key, plays: hs.length, listenMs: hs.reduce((s, h) => s + byId.get(h.trackId)!.durationMs, 0) }))
+      .sort((a, b) => String(a.key).localeCompare(String(b.key))),
+    heatmap,
+    genres: countBy(plays, (t) => t.genre ?? "").slice(0, 10).map(([genre, ts]) => ({ genre, plays: ts.length })),
+    historySince,
+    years: [...new Set(history.map((h) => new Date(h.at * 1000).getFullYear()))].sort((a, b) => b - a),
+  };
+}
+
+function libraryStats() {
+  const ratings = [0, 0, 0, 0, 0, 0];
+  tracks.forEach((t) => ratings[t.rating]++);
+  const formats = countBy(tracks, (t) => t.format).map(([genre, ts]) => ({ genre: String(genre), plays: ts.length }));
+  const r = rng(7);
+  const added = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 11 + i, 1);
+    return { key: monthKey(d.getTime() / 1000), listenMs: 0, plays: Math.floor(10 + r() * 80) };
+  });
+  return {
+    library: {
+      tracks: 4_812, albums: 402, artists: 236, sizeBytes: 168_400_000_000, durationMs: 1_155_000_000,
+      lossless: 3_610, neverPlayed: 1_204, totalPlays: 23_918, ratings: ratings.map((n) => n * 26), added, formats: formats.map((f) => ({ ...f, plays: f.plays * 26 })),
+    },
+    rediscover: tracks.filter((t) => t.albumId === 12 || t.albumId === 8).slice(0, 8).map((t) => ({ ...t, playCount: 14 + (t.id % 9) })),
+  };
+}
+
+// ---------- IPC ----------
+
+const handlers: Record<string, (args: never) => unknown> = {
+  library_status: () => ({ folders: ["D:\\Music"], trackCount: tracks.length, albumCount: albums.length, scanning: false }),
+  analysis_status: () => ({ running: false, missing: 0 }),
+  list_albums: () => [...albums].sort((a, b) => a.artist.localeCompare(b.artist)),
+  get_album: ({ albumId }: { albumId: number }) => details.get(albumId) ?? null,
+  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null }),
+  player_queue: () => queue,
+  playlist_tree: () => playlistTree,
+  duplicates_count: () => 0,
+  search_filter_options: () => ({ genres: [...new Set(tracks.map((t) => t.genre!))].sort(), formats: ["AAC", "ALAC", "FLAC", "MP3"], keys: ["8A", "9A", "10A", "11B", "5A"] }),
+  search_library: search,
+  recommend_local: ({ albumId }: { albumId: number | null }) => ({
+    local: albums
+      .filter((a) => a.id !== albumId && (genreOf(a.id) === genreOf(albumId ?? 0) || [13, 11, 17, 9, 6].includes(a.id)))
+      .slice(0, 6)
+      .map((album) => ({ album, reason: genreOf(album.id) === genreOf(albumId ?? 0) ? { kind: "genre", value: genreOf(album.id) } : { kind: "together", value: 3 } })),
+  }),
+  artist_info: () => ({ mbid: "demo", kind: "Person", country: "NL", area: "Rotterdam", begin: "2012", end: null, disambiguation: null, genres: ["electronic", "downtempo"], members: [], links: [], bio: null, image: null, fetchedAt: NOW }),
+  recommend_discover: () => [
+    { mbid: "a", name: "Mira Chen", comment: null, inLibrary: "Mira Chen" },
+    { mbid: "b", name: "Lumen Drift", comment: null, inLibrary: null },
+    { mbid: "c", name: "Static Bloom", comment: null, inLibrary: "Static Bloom" },
+    { mbid: "d", name: "Oda Marlow", comment: null, inLibrary: null },
+    { mbid: "e", name: "Tessellate", comment: null, inLibrary: null },
+  ],
+  stats_listening: listening,
+  stats_library: libraryStats,
+  app_setting_get: () => null,
+};
+
+mockIPC(
+  (cmd, args) => {
+    const h = handlers[cmd];
+    if (h) return h(args as never);
+    return null;
+  },
+  { shouldMockEvents: true },
+);
+
+// Covers: the app asks for `${key}_${size}.jpg` through the "cover" protocol.
+(window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => string } }).__TAURI_INTERNALS__.convertFileSrc = (p: string) =>
+  COVERS.get(p.replace(/_[ls]\.jpg$/, "")) ?? "";
+
+// A lively spectrum in the player bar.
+let tick = 0;
+setInterval(() => {
+  tick++;
+  const levels = Array.from({ length: 24 }, (_, i) => {
+    const base = 200 - i * 6 + Math.sin(tick / 4 + i / 2) * 30 + Math.sin(tick / 1.7 + i) * 20;
+    return Math.max(0, Math.min(255, Math.round(base)));
+  });
+  emit("player://spectrum", levels);
+}, 33);
+
+// The screenshot to show.
+const shot = new URLSearchParams(location.search).get("shot") ?? "albums";
+
+const { default: ReactDOM } = await import("react-dom/client");
+await import("@fontsource-variable/inter");
+await import("../styles.css");
+const { default: App } = await import("../App");
+const { applyTheme, loadTheme } = await import("../lib/theme");
+applyTheme(loadTheme());
+
+const props: Parameters<typeof App>[0] =
+  shot === "album"
+    ? { initialRoute: { view: "album" as const, albumId: 1 } }
+    : shot === "search"
+      ? { initialQuery: "night" }
+      : shot === "stats"
+        ? { initialRoute: { view: "stats" as const } }
+        : {};
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(<App {...props} />);

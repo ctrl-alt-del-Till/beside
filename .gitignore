@@ -28,3 +28,4 @@ testdata/
 
 # Last.fm API credentials (local only)
 lastfm.json
+dist-demo

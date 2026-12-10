@@ -936,3 +936,5 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .dup-size { width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
 .dup-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 8px 2px; }
 .dup-more { align-self: flex-start; }
+/* `.muted` carries a paragraph margin; not inside rows and tiles. */
+.stat-bars .muted, .stat-rank .muted, .stat-tile .muted, .stat-album .muted, .dup-row .muted, .dup-album .muted { margin: 0; }
