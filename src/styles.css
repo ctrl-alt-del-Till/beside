@@ -858,3 +858,18 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @media (max-width: 1200px) { .volume input { width: 64px; } }
 /* Too narrow for the analyser next to the volume controls. */
 @media (max-width: 1080px) { .spectrum { display: none; } }
+
+/* About dialog and update offer */
+.about-head { display: flex; align-items: center; gap: 16px; }
+.about-name { font-size: 20px; font-weight: 700; }
+.about-sources { margin: 0; display: grid; gap: 10px; }
+.about-sources > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.about-sources dd { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.about-dialog .picker-input { margin: 4px 0 8px; }
+.license-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.license-list li { display: grid; grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1.3fr); gap: 8px; padding: 4px 10px; }
+.license-list li:nth-child(odd) { background: var(--surface-hover); }
+.license-name, .license-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.license-id { color: var(--text-muted); }
+.update-install { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.update-banner { position: fixed; right: 16px; bottom: calc(var(--player-h) + 16px); z-index: 50; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }

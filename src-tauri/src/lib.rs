@@ -29,6 +29,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
         // (on Windows `http://cover.localhost/...`). Build URLs with `convertFileSrc(name, "cover")`.

@@ -8,6 +8,7 @@ import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/pla
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
+import { AboutDialog } from "./AboutDialog";
 import { analysisLabel, scanLabel } from "./ScanIndicator";
 import { SETTING_ANALYSIS_WRITE_TAGS } from "../lib/analysis";
 import { errorText } from "../lib/errors";
@@ -24,6 +25,7 @@ interface Props {
 export function SettingsDialog({ library, player, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const { status, progress, lastScan, error } = library;
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -171,6 +173,14 @@ export function SettingsDialog({ library, player, onClose }: Props) {
           </details>
         )}
       </section>
+
+      <section className="settings-section">
+        <h3>{t.about.section}</h3>
+        <button className="btn" onClick={() => setAboutOpen(true)}>
+          {t.about.open}
+        </button>
+      </section>
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
     </dialog>
   );
 }

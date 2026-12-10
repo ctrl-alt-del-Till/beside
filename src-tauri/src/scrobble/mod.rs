@@ -375,7 +375,19 @@ pub fn listenbrainz_set_scrobbling(scrobbling: bool, sc: State<'_, Scrobbler>) -
 /// Opens a web page (token page, Last.fm API page) in the browser.
 #[tauri::command]
 pub fn open_external(url: String, app: AppHandle) -> Result<(), String> {
-    const ALLOWED: [&str; 4] = ["https://listenbrainz.org/", "https://www.last.fm/", "https://musicbrainz.org/", "https://www.discogs.com/"];
+    const ALLOWED: [&str; 10] = [
+        "https://listenbrainz.org/",
+        "https://www.last.fm/",
+        "https://musicbrainz.org/",
+        "https://www.discogs.com/",
+        // "About BeSide": project page and data sources.
+        "https://github.com/ctrl-alt-del-Till/beside",
+        "https://lrclib.net/",
+        "https://www.wikidata.org/",
+        "https://www.wikipedia.org/",
+        "https://creativecommons.org/",
+        "https://tauri.app/",
+    ];
     if !ALLOWED.iter().any(|p| url.starts_with(p)) {
         return Err(crate::errors::err0("scrobble.url_refused"));
     }

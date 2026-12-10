@@ -1,0 +1,158 @@
+import { t } from "../i18n";
+import { getVersion } from "@tauri-apps/api/app";
+import { X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import licenses from "../generated/licenses.json";
+import { Logo } from "./Logo";
+import { openExternal } from "../lib/scrobble";
+import { errorText } from "../lib/errors";
+import { findUpdate, loadAutoUpdate, saveAutoUpdate, type Update } from "../lib/updates";
+import { UpdateInstall } from "./UpdateBanner";
+
+const REPO = "https://github.com/ctrl-alt-del-Till/beside";
+
+interface Pkg {
+  name: string;
+  version: string;
+  license: string;
+}
+
+/** Version, updates, data sources and the licenses of everything that ships with the app. */
+export function AboutDialog({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    ref.current?.showModal();
+    getVersion().then(setVersion, console.error);
+  }, []);
+
+  const sources: { name: string; url: string; text: string }[] = [
+    { name: "MusicBrainz", url: "https://musicbrainz.org/", text: t.about.srcMusicBrainz },
+    { name: "ListenBrainz", url: "https://listenbrainz.org/", text: t.about.srcListenBrainz },
+    { name: "Last.fm", url: "https://www.last.fm/", text: t.about.srcLastfm },
+    { name: "Wikipedia", url: "https://creativecommons.org/licenses/by-sa/4.0/", text: t.about.srcWikipedia },
+    { name: "Wikidata", url: "https://www.wikidata.org/", text: t.about.srcWikidata },
+    { name: "Discogs", url: "https://www.discogs.com/", text: t.about.srcDiscogs },
+    { name: "LRCLIB", url: "https://lrclib.net/", text: t.about.srcLrclib },
+  ];
+
+  return (
+    <dialog ref={ref} className="dialog about-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="dialog-header">
+        <h2>{t.about.title}</h2>
+        <button className="icon-btn" onClick={onClose} aria-label={t.common.close}>
+          <X size={18} />
+        </button>
+      </div>
+
+      <section className="settings-section about-head">
+        <Logo size={56} />
+        <div>
+          <div className="about-name">BeSide</div>
+          <div className="muted">{version && t.about.version(version)} · {t.about.tagline}</div>
+          <button className="link-btn" onClick={() => openExternal(REPO)}>
+            {t.about.project}
+          </button>
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t.about.updates}</h3>
+        <UpdateSettings />
+      </section>
+
+      <section className="settings-section">
+        <h3>{t.about.sources}</h3>
+        <dl className="about-sources">
+          {sources.map((s) => (
+            <div key={s.name}>
+              <dt>
+                <button className="link-btn" onClick={() => openExternal(s.url)}>
+                  {s.name}
+                </button>
+              </dt>
+              <dd>{s.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="settings-section">
+        <h3>{t.about.licenses}</h3>
+        <LicenseList />
+      </section>
+    </dialog>
+  );
+}
+
+function UpdateSettings() {
+  const [auto, setAuto] = useState(loadAutoUpdate);
+  const [state, setState] = useState<{ kind: "idle" | "checking" | "current" } | { kind: "found"; update: Update } | { kind: "error"; text: string }>({ kind: "idle" });
+
+  const checkNow = async () => {
+    setState({ kind: "checking" });
+    try {
+      const update = await findUpdate();
+      setState(update ? { kind: "found", update } : { kind: "current" });
+    } catch (e) {
+      setState({ kind: "error", text: errorText(e) });
+    }
+  };
+
+  return (
+    <>
+      <label className="setting-row check">
+        <span>
+          {t.about.autoUpdate}
+          <small>{t.about.autoUpdateHint}</small>
+        </span>
+        <input
+          type="checkbox"
+          checked={auto}
+          onChange={(e) => {
+            setAuto(e.target.checked);
+            saveAutoUpdate(e.target.checked);
+          }}
+        />
+      </label>
+      {state.kind === "found" ? (
+        <UpdateInstall update={state.update} />
+      ) : (
+        <div className="button-row">
+          <button className="btn" onClick={checkNow} disabled={state.kind === "checking"}>
+            {state.kind === "checking" ? t.about.checking : t.about.checkNow}
+          </button>
+          {state.kind === "current" && <span className="muted">{t.about.upToDate}</span>}
+          {state.kind === "error" && <span className="muted">{t.about.checkFailed(state.text)}</span>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function LicenseList() {
+  const [filter, setFilter] = useState("");
+  const all: (Pkg & { kind: string })[] = useMemo(
+    () => [...licenses.rust.map((p) => ({ ...p, kind: "Rust" })), ...licenses.npm.map((p) => ({ ...p, kind: "npm" }))],
+    [],
+  );
+  const f = filter.trim().toLowerCase();
+  const shown = f ? all.filter((p) => p.name.toLowerCase().includes(f) || p.license.toLowerCase().includes(f)) : all;
+  return (
+    <>
+      <p className="muted">{t.about.licensesHint(licenses.rust.length, licenses.npm.length)}</p>
+      <p className="muted">{t.about.builtWith}</p>
+      <input className="picker-input" placeholder={t.about.filter} value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <p className="muted">{t.about.packages(shown.length)}</p>
+      <ul className="license-list">
+        {shown.map((p) => (
+          <li key={`${p.kind}:${p.name}@${p.version}`}>
+            <span className="license-name">{p.name}</span>
+            <span className="muted">{p.version}</span>
+            <span className="license-id">{p.license}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

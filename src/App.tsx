@@ -24,6 +24,7 @@ import { SearchBar } from "./components/SearchBar";
 import { SearchView } from "./components/SearchView";
 import { hasFilters, NO_FILTERS, type SearchFilters } from "./lib/search";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { Sidebar } from "./components/Sidebar";
 import { togglePlay } from "./lib/player";
 import { ScrollContext } from "./lib/scroll";
@@ -326,6 +327,7 @@ export default function App() {
       {queue.open && <QueuePanel queue={queue} />}
       <PlayerBar player={player} queueOpen={queue.open} onToggleQueue={() => queue.setOpen(!queue.open)} />
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
+      <UpdateBanner />
       {playlists.ui}
       {tagEdit && (
         <TagEditor

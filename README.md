@@ -33,7 +33,8 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - FLAC, MP3, WAV, AAC/M4A and ALAC, decoded with [symphonia](https://github.com/pdeljanov/Symphonia).
 - Gapless playback: the next track is decoded ahead and joined seamlessly.
 - ReplayGain from tags, track or album mode.
-- Queue panel, media keys, volume, seeking.
+- Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
+- Open audio files from Explorer/Finder ("Open with"); files outside your library play without being added.
 - Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust.
 - The play button is a little record that turns at 33⅓ rpm.
 
@@ -56,6 +57,7 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 **Playlists and smart playlists**
 - Add a song, a selection or a whole album in one move: drag & drop onto a playlist, right-click "Add to playlist" with search and recently used lists on top, keyboard shortcut (Ctrl/Cmd+P), or the "+ Playlist" button in the album header. Duplicates are pointed out.
 - Folders (nested), pinned favourites and a search in the sidebar; reorder by drag & drop.
+- Import and export M3U/M3U8 playlists. On import, tracks are matched by path, then by file name, then by artist and title; anything not found is listed.
 - Smart playlists with rules like Apple Music: field + condition + value, "all" or "any", nested groups, limits and sorting. Rules are translated to SQL and update live; the match count shows while you edit. Templates included.
 
 **Scrobbling**
@@ -72,16 +74,23 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 **DJ tools**
 - Keys shown as Camelot plus note name ("3A · Bbm"), switchable; Camelot, Open Key and note names are recognised.
 - "Matching tracks" for a track: same key, ±1 on the Camelot wheel or relative major/minor, BPM within ±6 % (half/double tempo included).
+- Export playlists as Serato crates (playlist folders become sub-crates).
 - Detect missing BPM and keys from the audio, on request (Settings or right-click), running in the background; fills only empty fields, writing to tags is optional. BPM is mostly reliable, the key is an estimate.
 
 **Interface**
 - Dark design with an amber accent (switchable to pink or turquoise).
 - English and German.
+- Checks for updates at startup (can be switched off) and installs them after you agree.
 - Keyboard: Space play/pause, Ctrl/Cmd+F or K search, Alt+← back, Ctrl/Cmd+P add to playlist, Ctrl/Cmd+I edit tags, Esc clears the selection.
 
 ## Download
 
-There are no prebuilt installers yet. For now, build BeSide from source (see below).
+Installers for Windows and macOS are attached to the [releases](https://github.com/ctrl-alt-del-Till/beside/releases) (from the first release on; until then, build from source).
+Once installed, BeSide updates itself.
+
+The installers are not signed with a paid certificate yet:
+- **Windows** may show a SmartScreen warning: choose "More info", then "Run anyway".
+- **macOS** may refuse to open the app the first time: right-click it in Applications and choose "Open".
 
 ## Building from source
 
@@ -107,7 +116,21 @@ cargo test              # Rust tests (search, ratings, smart playlists, scrobbli
 cargo clippy --all-targets
 ```
 
+`npm run build` also regenerates `src/generated/licenses.json` (the licenses shown under
+Settings → About BeSide) from `cargo metadata` and `package-lock.json`.
+
 Tests marked `#[ignore]` are timing checks (10,000-file scan, search over 50,000 tracks) or need local audio files in `testdata/`. Run them with `cargo test --release -- --ignored --nocapture`.
+
+### Releasing
+
+1. Raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Commit, then tag and push: `git tag v0.9.1 && git push origin main v0.9.1`.
+3. The release workflow builds the installers and `latest.json` into a draft release. Publish the draft on GitHub.
+
+Updates are signed. The workflow needs the secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (from `npx tauri signer generate`); the matching public key is in
+`src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. Losing the private key means existing
+installations can no longer update themselves.
 
 ## Setting up the online services
 
@@ -137,16 +160,16 @@ Without this file, Last.fm stays switched off. Never commit this file.
 [Tauri 2](https://tauri.app), Rust, React, TypeScript, Vite, SQLite (rusqlite, FTS5), symphonia, cpal, lofty,
 notify, rustfft and TanStack Virtual.
 
-Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and LRCLIB.
+Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and LRCLIB. The full list of data sources and software licenses is in the app under Settings → About BeSide.
 
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
-- Prebuilt installers for Windows and macOS (GitHub Actions)
-- Export playlists as Serato crates
+- Listening statistics
+- Finding duplicate tracks
 - DSD (DSF) playback
 - Navidrome / Subsonic as a second source
-- Equalizer and themes
+- Equalizer, themes, sleep timer, mini player
 
 ## License
 
