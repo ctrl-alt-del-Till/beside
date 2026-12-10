@@ -126,6 +126,8 @@ pub struct Engine {
     /// `Shared::consumed` at the last tick, to measure listening time.
     last_consumed: u64,
     spectrum_on: bool,
+    /// Position of a restored session: where `Toggle` resumes while nothing is decoded yet.
+    resume_ms: Option<u64>,
     /// Analyser for the current output's sample rate.
     spectrum: Option<Spectrum>,
     tap_buf: Vec<f32>,
@@ -171,6 +173,7 @@ impl Engine {
             tracker: PlayTracker::default(),
             last_consumed: 0,
             spectrum_on: false,
+            resume_ms: None,
             spectrum: None,
             tap_buf: Vec::new(),
             last_spectrum: Instant::now(),
@@ -207,11 +210,25 @@ impl Engine {
                     self.stop();
                 }
             }
+            Command::Restore { tracks, index, position_ms } => {
+                // Only shown, nothing is opened yet: the device and decoder start with `Toggle`.
+                self.stop();
+                self.queue = tracks;
+                self.queue_changed();
+                if index < self.queue.len() {
+                    self.current = Some(index);
+                    self.resume_ms = Some(position_ms);
+                }
+                self.publish();
+            }
             Command::Enqueue(tracks) => self.enqueue(tracks),
             Command::Toggle => match self.status {
                 Status::Playing => self.set_paused(true),
                 Status::Paused => self.set_paused(false),
-                Status::Stopped if !self.queue.is_empty() => self.start_at(self.current.unwrap_or(0), 0, false),
+                Status::Stopped if !self.queue.is_empty() => {
+                    let ms = self.resume_ms.unwrap_or(0);
+                    self.start_at(self.current.unwrap_or(0), ms, false)
+                }
                 Status::Stopped => {}
             },
             Command::Next => match self.current {
@@ -299,6 +316,7 @@ impl Engine {
     /// Like `start_at`; with `keep_listen` the play-count tracker continues (seek within a track).
     fn start_at_keep(&mut self, index: usize, ms: u64, paused: bool, keep_listen: bool) {
         self.error = None;
+        self.resume_ms = None;
         if !self.ensure_output() {
             self.status = Status::Stopped;
             self.publish();
@@ -398,6 +416,7 @@ impl Engine {
             self.written = self.shared.consumed.load(Ordering::SeqCst);
         }
         self.shared.paused.store(false, Ordering::SeqCst);
+        self.resume_ms = None;
         self.source = None;
         self.next_source = None;
         self.pending.clear();
@@ -495,7 +514,12 @@ impl Engine {
         }
         if self.last_position.elapsed() >= POSITION_INTERVAL {
             self.last_position = Instant::now();
-            (self.emit)(PlayerEvent::Position(self.position()));
+            let position = self.position();
+            // Keeps `Player::state` current, e.g. for saving the session on exit.
+            if let Ok(mut snap) = self.snapshot.lock() {
+                snap.position_ms = position;
+            }
+            (self.emit)(PlayerEvent::Position(position));
         }
         self.tick_spectrum();
     }
@@ -523,7 +547,7 @@ impl Engine {
     }
 
     fn position(&self) -> u64 {
-        let (Some(seg), Some(out)) = (self.segments.front(), &self.output) else { return 0 };
+        let (Some(seg), Some(out)) = (self.segments.front(), &self.output) else { return self.resume_ms.unwrap_or(0) };
         let consumed = self.shared.consumed.load(Ordering::SeqCst);
         position_ms(seg, consumed, out.sample_rate)
     }

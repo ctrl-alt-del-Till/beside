@@ -7,6 +7,70 @@ use tauri::State;
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
+/// Track ids of the queue, comma-separated; only rewritten when the queue changes.
+const SETTING_SESSION_QUEUE: &str = "player.session.queue";
+/// `<index>:<position ms>` of the current track.
+const SETTING_SESSION_POSITION: &str = "player.session.position";
+
+/// Remembers the queue across restarts. Holds the queue revision last written, so a long
+/// queue (e.g. "play all") is not rewritten on every pause or track change.
+#[derive(Default)]
+pub struct SessionSaver {
+    saved_rev: std::sync::Mutex<Option<u64>>,
+}
+
+impl SessionSaver {
+    pub fn save(&self, lib: &Library, player: &Player) {
+        let state = player.state();
+        let Ok(mut saved_rev) = self.saved_rev.lock() else { return };
+        if *saved_rev != Some(state.queue_rev) {
+            // Files opened from outside the library (negative ids) are not restored.
+            let ids: Vec<String> = player.queue().iter().filter(|t| t.id > 0).map(|t| t.id.to_string()).collect();
+            if lib.set_setting(SETTING_SESSION_QUEUE, &ids.join(",")).is_err() {
+                return;
+            }
+            *saved_rev = Some(state.queue_rev);
+        }
+        // The index counts library tracks only, matching the ids saved above.
+        let index = state.index.map(|i| player.queue().iter().take(i).filter(|t| t.id > 0).count());
+        let value = match (index, state.track.as_ref().is_some_and(|t| t.id > 0)) {
+            (Some(i), true) => format!("{i}:{}", state.position_ms),
+            _ => String::new(),
+        };
+        let _ = lib.set_setting(SETTING_SESSION_POSITION, &value);
+    }
+}
+
+/// Puts the saved queue back, stopped at the saved position (nothing plays by itself).
+pub fn restore_session(lib: &Library, player: &Player) {
+    let ids: Vec<i64> = lib
+        .setting(SETTING_SESSION_QUEUE)
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    let (index, position_ms) = parse_position(&lib.setting(SETTING_SESSION_POSITION).unwrap_or_default());
+    let Ok(tracks) = lib.tracks_by_ids(&ids) else { return };
+    // Tracks deleted meanwhile drop out: keep pointing at the same track if it still exists.
+    let saved_id = ids.get(index).copied();
+    let (index, position_ms) = match tracks.iter().position(|t| Some(t.id) == saved_id) {
+        Some(i) => (i, position_ms),
+        None => (index.min(tracks.len().saturating_sub(1)), 0),
+    };
+    if !tracks.is_empty() {
+        player.send(Command::Restore { tracks, index, position_ms });
+    }
+}
+
+fn parse_position(s: &str) -> (usize, u64) {
+    let mut parts = s.split(':');
+    let index = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    let ms = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
+    (index, ms)
+}
 
 #[tauri::command]
 pub fn player_state(player: State<'_, Player>) -> PlayerState {
@@ -91,4 +155,16 @@ pub fn player_jump(index: usize, player: State<'_, Player>) {
 #[tauri::command]
 pub fn player_set_spectrum(enabled: bool, player: State<'_, Player>) {
     player.send(Command::Spectrum(enabled));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_position;
+
+    #[test]
+    fn session_position_parses_and_falls_back() {
+        assert_eq!(parse_position("3:61000"), (3, 61_000));
+        assert_eq!(parse_position(""), (0, 0));
+        assert_eq!(parse_position("x:y"), (0, 0));
+    }
 }

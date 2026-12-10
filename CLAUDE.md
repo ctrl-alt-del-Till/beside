@@ -140,15 +140,20 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 
 ## Später
 
-- DJ-Funktionen (in Arbeit): BPM und Tonart anzeigen und filtern, kompatible Tonarten nach Camelot-Rad vorschlagen, Playlists als Serato-Crates exportieren. Entschieden:
+- DJ-Funktionen (in Arbeit): BPM und Tonart anzeigen und filtern, kompatible Tonarten nach Camelot-Rad vorschlagen, Playlists als Serato-Crates exportieren (siehe unten). Entschieden:
   - Tonart-Anzeige „3A · Bbm“ (Camelot + Tonart), umschaltbar (nur Camelot / wie im Tag). Erkennt Camelot, Open Key und Notennamen.
   - Passende Titel: Reiter „DJ“ im Detailbereich und Rechtsklick „Passende Titel“. Kompatibel = gleiche Tonart, ±1 auf dem Rad, Dur/Moll-Wechsel; BPM ±6 %, halbe/doppelte BPM zählen mit.
   - Fehlende Tonart/BPM per eigener Audioanalyse in Rust (Onset-Autokorrelation, Chromagramm + Krumhansl-Profile; 2 min aus der Mitte). Nur manuell (Einstellungen „Fehlende ermitteln“, Rechtsklick „Tonart/BPM ermitteln“), füllt nur leere Felder. Ergebnis in die DB (`analyzed_*` übersteht Rescans), in die Datei-Tags nur per Einstellung (Standard aus).
   - Spektrum-Analyzer (fertig): LED-Segmente in der Player-Leiste, FFT in Rust (24 Bänder, 50 Hz–16 kHz, +3 dB/Oktave), Klick wechselt Stil (LED / Balken / aus). Frames nur, solange sichtbar und es spielt.
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
-- Equalizer, Themes.
-- Veröffentlichung auf GitHub, Spenden über Ko-fi (dann Repo-URL als Kontakt in die User-Agents für MusicBrainz/ListenBrainz): Lizenz wählen, README, Hinweisseite (Lizenzen der Abhängigkeiten, Quellen: Discogs, Wikipedia CC BY-SA, MusicBrainz, LRCLIB), GitHub Actions für Windows-/macOS-Installer, `FUNDING.yml`.
+- Themes.
+- Veröffentlichung auf GitHub (dann Repo-URL als Kontakt in die User-Agents für MusicBrainz/ListenBrainz): Lizenz wählen (offen), README, Hinweisseite (Lizenzen der Abhängigkeiten, Quellen: Discogs, Wikipedia CC BY-SA, MusicBrainz, LRCLIB), GitHub Actions für Windows-/macOS-Installer, automatische Updates. Keine Spenden (Ko-fi entschieden: nein).
+- Warteschlange und Position übersteht einen Neustart (startet pausiert).
+- Playlists als M3U/M3U8 importieren und exportieren. Import ordnet erst nach Pfad zu, dann nach Künstler:in + Titel + Dauer; was fehlt, wird übersprungen und gemeldet.
+- Playlists als Serato-Crates exportieren: Zielordner `_Serato_` wird jedes Mal gewählt.
+- Nur eine Instanz; „Öffnen mit“ aus Explorer/Finder spielt Dateien außerhalb der Bibliothek nur ab (keine Aufnahme in die Bibliothek).
+- Vorgemerkt: Schlaf-Timer, Mini-Player, Equalizer.
 - Infos zu Künstler:innen (fertig): MusicBrainz (Art, Land, Daten, Genres, Mitglieder, Links), Wikipedia-Auszug über Wikidata in UI-Sprache, Discogs-Bild/-Profil nur über den MusicBrainz-Link. Cache 30 Tage in `artist_info`.
 - Empfehlungen „Das könnte dich auch interessieren“ unter Album und Künstler:in (fertig; Hörfolge über `play_history`, ListenBrainz-Labs-API kann sich ändern): zwei Reihen, „In deiner Bibliothek“ (lokal per SQL berechnet: Genres/Stile, Jahre, BPM, gemeinsame Playlists, Hörfolge) und „Entdecken“ (ähnliche Künstler:innen über ListenBrainz, auch solche, die nicht in der Bibliothek sind).
 - Tags von Discogs holen (fertig): Rechtsklick „Bei Discogs suchen“ → Release wählen (vorhandene `DISCOGS_RELEASE_ID` lädt direkt) → Felder per Checkbox → Vergleich alt/neu je Track → erst dann schreiben. Anmeldung mit persönlichem Discogs-Token (wie ListenBrainz).

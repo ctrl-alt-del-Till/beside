@@ -64,6 +64,8 @@ pub struct PlayerState {
 pub enum Command {
     Play { tracks: Vec<PlayableTrack>, start: usize },
     Enqueue(Vec<PlayableTrack>),
+    /// Shows a saved queue after a restart, stopped at `position_ms` of `index`.
+    Restore { tracks: Vec<PlayableTrack>, index: usize, position_ms: u64 },
     Toggle,
     Next,
     Previous,

@@ -54,6 +54,9 @@ pub fn run() {
                 let _ = match event {
                     PlayerEvent::State(state) => {
                         media_keys::update(&handle, &state);
+                        // Off the playback thread: the database may be busy with a scan.
+                        let h = handle.clone();
+                        tauri::async_runtime::spawn_blocking(move || save_session(&h));
                         handle.emit(playback::EVENT_STATE, state)
                     }
                     PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
@@ -79,7 +82,9 @@ pub fn run() {
 
             let scrobbler = scrobble::Scrobbler::start(data_dir.join("library.db"), app.path().app_config_dir()?.join("lastfm.json"))?;
 
+            player_commands::restore_session(&library, &player);
             app.manage(library);
+            app.manage(player_commands::SessionSaver::default());
             app.manage(player);
             app.manage(scrobbler);
             let lib = app.state::<Library>();
@@ -177,6 +182,22 @@ pub fn run() {
             scrobble::open_external,
             scrobble::scrobble_flush,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                save_session(app);
+            }
+        });
+}
+
+/// Saves queue and position (see `player_commands::SessionSaver`).
+fn save_session(app: &tauri::AppHandle) {
+    if let (Some(saver), Some(lib), Some(player)) = (
+        app.try_state::<player_commands::SessionSaver>(),
+        app.try_state::<Library>(),
+        app.try_state::<Player>(),
+    ) {
+        saver.save(&lib, &player);
+    }
 }
