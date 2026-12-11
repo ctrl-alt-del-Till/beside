@@ -187,7 +187,7 @@ impl SpectrumAverage {
             self.buf.push(x);
             if self.buf.len() == FFT {
                 self.seen += 1;
-                if self.seen % SPECTRUM_STRIDE == 0 {
+                if self.seen.is_multiple_of(SPECTRUM_STRIDE) {
                     for (s, (&v, &w)) in self.scratch.iter_mut().zip(self.buf.iter().zip(&self.window)) {
                         *s = Complex::new(v * w, 0.0);
                     }
@@ -321,7 +321,7 @@ pub fn spectrogram(path: &Path, duration_ms: u64, cols: usize, rows: usize) -> R
         }
         ring.extend(chunk.chunks_exact(ch).map(|f| f.iter().sum::<f32>() / ch as f32));
         while ring.len() >= size {
-            if w % step == 0 {
+            if w.is_multiple_of(step) {
                 for (i, (b, &h)) in buf.iter_mut().zip(&window).enumerate() {
                     *b = Complex::new(ring[i] * h, 0.0);
                 }

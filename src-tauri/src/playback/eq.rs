@@ -35,7 +35,9 @@ impl Default for EqSettings {
 impl EqSettings {
     /// Clamped to the allowed ranges (values come from the UI and the settings table).
     pub fn sanitized(mut self) -> Self {
-        let clamp = |v: f32| if v.is_finite() { v.clamp(-MAX_GAIN_DB, MAX_GAIN_DB) } else { 0.0 };
+        fn clamp(v: f32) -> f32 {
+            if v.is_finite() { v.clamp(-MAX_GAIN_DB, MAX_GAIN_DB) } else { 0.0 }
+        }
         self.preamp_db = clamp(self.preamp_db);
         self.gains_db = self.gains_db.map(clamp);
         self
