@@ -45,6 +45,9 @@ pub enum CoverChange {
 
 /// Opens the file's main tag, creating it if the file has none yet.
 fn with_tag(path: &Path, edit: impl FnOnce(&mut Tag) -> Result<(), String>) -> Result<(), String> {
+    // lofty's generic tag drops plain `RATING` fields in FLAC files (MusicBee's 0–100 rating):
+    // remember them and put them back after saving.
+    let flac_ratings = vorbis_ratings(path)?;
     let mut file = lofty::read_from_path(path).map_err(|e| e.to_string())?;
     if file.primary_tag().is_none() {
         let tag_type = file.primary_tag_type();
@@ -52,7 +55,71 @@ fn with_tag(path: &Path, edit: impl FnOnce(&mut Tag) -> Result<(), String>) -> R
     }
     let tag = file.primary_tag_mut().ok_or_else(|| crate::errors::err0("tags.no_writable_tag"))?;
     edit(tag)?;
-    file.save_to_path(path, WriteOptions::default()).map_err(|e| e.to_string())
+    file.save_to_path(path, WriteOptions::default()).map_err(|e| e.to_string())?;
+    if let Some(ratings) = flac_ratings.filter(|r| !r.is_empty()) {
+        edit_vorbis(path, |vc| {
+            if vc.items().any(|(k, _)| k.eq_ignore_ascii_case("RATING")) {
+                return false;
+            }
+            for (k, v) in ratings {
+                vc.push(k, v);
+            }
+            true
+        })?;
+    }
+    Ok(())
+}
+
+/// Plain `RATING` fields of a FLAC file; None for other formats.
+fn vorbis_ratings(path: &Path) -> Result<Option<Vec<(String, String)>>, String> {
+    if lofty::file::FileType::from_path(path) != Some(lofty::file::FileType::Flac) {
+        return Ok(None);
+    }
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let file = lofty::flac::FlacFile::read_from(&mut f, lofty::config::ParseOptions::new()).map_err(|e| e.to_string())?;
+    Ok(Some(
+        file.vorbis_comments()
+            .map(|vc| {
+                vc.items()
+                    .filter(|(k, _)| k.eq_ignore_ascii_case("RATING"))
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    ))
+}
+
+/// Changes the Vorbis comments of a FLAC file directly; saves only if `edit` returns true.
+fn edit_vorbis(path: &Path, edit: impl FnOnce(&mut lofty::ogg::tag::VorbisComments) -> bool) -> Result<(), String> {
+    use std::io::{Seek, SeekFrom};
+    let mut f = std::fs::OpenOptions::new().read(true).write(true).open(path).map_err(|e| e.to_string())?;
+    let mut file = lofty::flac::FlacFile::read_from(&mut f, lofty::config::ParseOptions::new()).map_err(|e| e.to_string())?;
+    let mut vc = file.vorbis_comments().cloned().unwrap_or_default();
+    if !edit(&mut vc) {
+        return Ok(());
+    }
+    file.set_vorbis_comments(vc);
+    f.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    file.save_to(&mut f, WriteOptions::default()).map_err(|e| e.to_string())
+}
+
+/// FLAC: a plain `RATING` field on MusicBee's 0–100 scale (20 per star), as MusicBee, foobar2000
+/// with its default settings and Navidrome read it. Older versions of BeSide wrote
+/// `RATING:MusicBee`, which is removed.
+fn write_vorbis_rating(path: &Path, stars: u8) -> Result<(), String> {
+    edit_vorbis(path, |vc| {
+        let items: Vec<(String, String)> = vc.take_items().collect();
+        for (k, v) in items {
+            let upper = k.to_ascii_uppercase();
+            if upper != "RATING" && !upper.starts_with("RATING:") {
+                vc.push(k, v);
+            }
+        }
+        if stars > 0 {
+            vc.push("RATING".into(), (stars as u32 * 20).to_string());
+        }
+        true
+    })
 }
 
 fn number(field: &str, value: &str) -> Result<u32, String> {
@@ -135,6 +202,9 @@ pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<()
 /// which MusicBee, foobar2000 and most taggers understand.
 pub fn write_rating(path: &Path, stars: u8) -> Result<(), String> {
     let stars = stars.min(5);
+    if lofty::file::FileType::from_path(path) == Some(lofty::file::FileType::Flac) {
+        return write_vorbis_rating(path, stars);
+    }
     with_tag(path, |tag| {
         tag.remove_key(ItemKey::Popularimeter);
         if let Ok(rating) = StarRating::try_from(stars) {
@@ -246,7 +316,74 @@ mod tests {
         std::fs::write(path, b).unwrap();
     }
 
+    /// FLAC without audio frames, with these Vorbis comments.
+    fn write_flac(path: &Path, comments: &[&str]) {
+        let mut b = b"fLaC".to_vec();
+        b.extend_from_slice(&[0x00, 0, 0, 34]); // STREAMINFO, not last
+        b.extend_from_slice(&4096u16.to_be_bytes());
+        b.extend_from_slice(&4096u16.to_be_bytes());
+        b.extend_from_slice(&[0; 6]);
+        let packed: u64 = (44_100u64 << 44) | (1 << 41) | (15 << 36) | 44_100;
+        b.extend_from_slice(&packed.to_be_bytes());
+        b.extend_from_slice(&[0; 16]);
+        let mut vc = Vec::new();
+        vc.extend_from_slice(&4u32.to_le_bytes());
+        vc.extend_from_slice(b"test");
+        vc.extend_from_slice(&(comments.len() as u32).to_le_bytes());
+        for c in comments {
+            vc.extend_from_slice(&(c.len() as u32).to_le_bytes());
+            vc.extend_from_slice(c.as_bytes());
+        }
+        let len = vc.len() as u32;
+        b.extend_from_slice(&[0x84, (len >> 16) as u8, (len >> 8) as u8, len as u8]); // VORBIS_COMMENT, last
+        b.extend_from_slice(&vc);
+        std::fs::write(path, b).unwrap();
+    }
+
+    fn flac_ratings(path: &Path) -> Vec<(String, String)> {
+        vorbis_ratings(path).unwrap().unwrap()
+    }
+
+    #[test]
+    fn musicbee_flac_rating_is_read_written_and_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.flac");
+        write_flac(&path, &["TITLE=Song", "RATING=60"]);
+        assert_eq!(tags::read(&path).unwrap().rating, Some(3));
+
+        // Editing other fields keeps the rating.
+        write_tags(&path, &TagChanges { title: set("Song 2"), ..Default::default() }, &CoverChange::Keep).unwrap();
+        let m = tags::read(&path).unwrap();
+        assert_eq!((m.title.as_str(), m.rating), ("Song 2", Some(3)));
+
+        // Plain RATING on the 0–100 scale; the old RATING:MusicBee form goes.
+        write_flac(&path, &["TITLE=Song", "RATING:MusicBee=40", "Rating=Clean"]);
+        write_rating(&path, 4).unwrap();
+        assert_eq!(flac_ratings(&path), vec![("RATING".to_string(), "80".to_string())]);
+        assert_eq!(tags::read(&path).unwrap().rating, Some(4));
+        write_rating(&path, 0).unwrap();
+        assert!(flac_ratings(&path).is_empty());
+        assert_eq!(tags::read(&path).unwrap().title, "Song");
+    }
+
+    #[test]
+    fn star_scale_and_text_ratings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.flac");
+        write_flac(&path, &["TITLE=Song", "Rating=4"]);
+        assert_eq!(tags::read(&path).unwrap().rating, Some(4));
+        write_flac(&path, &["TITLE=Song", "Rating=Clean"]);
+        let m = tags::read(&path).unwrap();
+        assert_eq!((m.rating, m.explicit), (None, false));
+        write_flac(&path, &["TITLE=Song", "Rating=Explicit", "RATING=80"]);
+        let m = tags::read(&path).unwrap();
+        assert_eq!((m.rating, m.explicit), (Some(4), true));
+        write_flac(&path, &["TITLE=Song", "ITUNESADVISORY=1"]);
+        assert!(tags::read(&path).unwrap().explicit);
+    }
+
     fn png() -> Vec<u8> {
+
         let img = image::RgbImage::from_pixel(64, 64, image::Rgb([200, 100, 0]));
         let mut out = std::io::Cursor::new(Vec::new());
         img.write_to(&mut out, image::ImageFormat::Png).unwrap();

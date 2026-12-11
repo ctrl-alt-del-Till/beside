@@ -3,6 +3,7 @@
 pub mod analysis;
 pub mod artist_info;
 pub mod camelot;
+pub mod compilations;
 pub mod covers;
 pub mod discogs;
 pub mod dj;
@@ -268,7 +269,7 @@ fn list_albums_query(conn: &Connection) -> rusqlite::Result<Vec<AlbumSummary>> {
 }
 
 const PLAYABLE_COLUMNS: &str = "t.id, t.path, t.title, t.artist, t.album, t.album_id, t.duration_ms, t.format,
-     NULLIF(a.cover_path, ''), t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak";
+     NULLIF(a.cover_path, ''), t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak, t.explicit";
 
 fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
     Ok(PlayableTrack {
@@ -281,6 +282,7 @@ fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
         duration_ms: r.get::<_, i64>(6)?.max(0) as u64,
         format: r.get(7)?,
         cover: r.get(8)?,
+        explicit: r.get(13)?,
         replay_gain: ReplayGain {
             track_gain: r.get(9)?,
             track_peak: r.get(10)?,

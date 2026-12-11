@@ -28,6 +28,7 @@ export interface TrackRow {
   albumArtist: string;
   lastPlayed: number | null;
   addedAt: number;
+  explicit: boolean;
 }
 
 export interface AlbumRating {

@@ -1,4 +1,5 @@
 import { t, t as tr } from "../i18n";
+import { ExplicitBadge } from "./ExplicitBadge";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -213,6 +214,7 @@ export function TrackTable(props: Props) {
         return playing ? <Volume2 size={14} className="playing-icon" aria-label={tr.tracks.playing} /> : t.trackNo ?? "";
       case "title":
         return (
+          <>
           <button
             className="title-cell"
             title={t.title}
@@ -224,6 +226,8 @@ export function TrackTable(props: Props) {
           >
             {t.title}
           </button>
+          <ExplicitBadge explicit={t.explicit} />
+          </>
         );
       case "artist":
         return t.artist ? (

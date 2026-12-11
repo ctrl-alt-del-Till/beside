@@ -1,4 +1,6 @@
 //! Duplicate tracks: same artist and title (normalised) and nearly the same length.
+//! Only copies within the same album count as duplicates; the same song on another edition of
+//! the album or on another album is reported apart (the UI hides it unless asked).
 //! Nothing is deleted here on its own: files only go to the recycle bin through
 //! `duplicates_resolve`, which the UI calls after the user confirmed it.
 
@@ -19,7 +21,72 @@ const MAX_DURATION_DIFF_MS: i64 = 2_000;
 const VERSION_WORDS: &[&str] = &[
     "live", "remix", "mix", "edit", "version", "acoustic", "demo", "instrumental", "dub", "rework", "reprise", "unplugged",
     "karaoke", "a cappella", "acapella", "session", "rehearsal", "orchestral", "cover", "vip", "bootleg",
+    "revamped", "re recorded", "rerecorded", "redux", "reimagined", "extended",
 ];
+
+/// Words in album titles that name an edition of the same album ("Deluxe Edition", "2011 Remaster").
+const EDITION_WORDS: &[&str] = &[
+    "deluxe", "edition", "remaster", "remastered", "expanded", "anniversary", "special", "bonus", "tracks", "reissue",
+    "version", "limited", "collector", "collectors", "super", "legacy", "definitive", "cd", "disc", "mono", "stereo",
+    "hd", "hi", "res", "digital", "mp3", "flac", "bit", "khz",
+];
+
+/// How the tracks of a group relate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DupKind {
+    /// The same album twice (e.g. FLAC and MP3 copy): real duplicates.
+    SameAlbum,
+    /// Another edition of the album (deluxe, remaster, …).
+    Edition,
+    /// Different albums (studio album and best-of, live album, sampler, …).
+    OtherAlbums,
+}
+
+/// Album title without edition notes: "Violator (Deluxe Edition)" and "Violator - 2006 Remaster" → "violator".
+fn album_base(album: &str) -> String {
+    let folded = fold(album);
+    let mut out = String::new();
+    let mut depth = 0;
+    for c in folded.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = (depth - 1).max(0),
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    let head = out.split(" - ").next().unwrap_or("");
+    words(head)
+        .split(' ')
+        .filter(|w| !EDITION_WORDS.contains(w) && !is_year(w) && !is_ordinal(w))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// "2011" in "2011 Remaster"; small numbers stay ("Vol. 2" is another album).
+fn is_year(w: &str) -> bool {
+    w.len() == 4 && w.chars().all(|c| c.is_ascii_digit()) && (w.starts_with("19") || w.starts_with("20"))
+}
+
+fn is_ordinal(w: &str) -> bool {
+    ["st", "nd", "rd", "th"].iter().any(|s| w.strip_suffix(s).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())))
+}
+
+/// Kind of a group from its tracks' (album artist, album).
+pub fn classify(albums: &[(&str, &str)]) -> DupKind {
+    let key = |s: &str| s.trim().to_lowercase();
+    let first = albums[0];
+    let artist = super::scanner::album_artist_key(first.0);
+    if albums.iter().all(|a| key(a.1) == key(first.1) && super::scanner::album_artist_key(a.0) == artist) {
+        return DupKind::SameAlbum;
+    }
+    let base = album_base(first.1);
+    if !base.is_empty() && albums.iter().all(|a| album_base(a.1) == base && super::scanner::album_artist_key(a.0) == artist) {
+        return DupKind::Edition;
+    }
+    DupKind::OtherAlbums
+}
 
 /// Comparable title: folded, without bracketed or dashed additions like "(Remastered 2011)" or
 /// "- 2009 Remaster", but keeping those that name a different version ("(Live)", "(Radio Edit)").
@@ -121,6 +188,7 @@ pub struct DupTrack {
 pub struct DupGroup {
     /// Sorted ids, comma-separated (also what "not a duplicate" stores).
     pub signature: String,
+    pub kind: DupKind,
     pub tracks: Vec<DupTrack>,
     /// The suggested version to keep.
     pub keep: i64,
@@ -170,14 +238,30 @@ fn ignored(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
     conn.prepare("SELECT signature FROM duplicate_ignores")?.query_map([], |r| r.get(0))?.collect()
 }
 
-/// Groups without the ones marked "not a duplicate".
-fn current_groups(conn: &Connection) -> rusqlite::Result<Vec<Vec<i64>>> {
+/// Groups without the ones marked "not a duplicate", with their kind.
+fn current_groups(conn: &Connection) -> rusqlite::Result<Vec<(Vec<i64>, DupKind)>> {
+    let mut albums: HashMap<i64, (String, String)> = HashMap::new();
     let tracks = conn
-        .prepare("SELECT id, artist, title, duration_ms FROM tracks")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .prepare("SELECT id, artist, title, duration_ms, album_artist, album FROM tracks")?
+        .query_map([], |r| Ok(((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?))))?
+        .map(|row| {
+            row.map(|(t, album): ((i64, String, String, i64), (String, String))| {
+                albums.insert(t.0, album);
+                t
+            })
+        })
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let ignored = ignored(conn)?;
-    Ok(find_groups(&tracks).into_iter().filter(|g| !ignored.contains(&signature(g))).collect())
+    Ok(find_groups(&tracks)
+        .into_iter()
+        .filter(|g| !ignored.contains(&signature(g)))
+        .map(|g| {
+            let of: Vec<(&str, &str)> =
+                g.iter().filter_map(|id| albums.get(id)).map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            let kind = classify(&of);
+            (g, kind)
+        })
+        .collect())
 }
 
 pub fn report(conn: &Connection) -> rusqlite::Result<DuplicateReport> {
@@ -188,7 +272,7 @@ pub fn report(conn: &Connection) -> rusqlite::Result<DuplicateReport> {
          FROM tracks t LEFT JOIN albums a ON a.id = t.album_id WHERE t.id = ?1"
     ))?;
     let mut out = Vec::with_capacity(groups.len());
-    for ids in groups {
+    for (ids, kind) in groups {
         let mut tracks = Vec::with_capacity(ids.len());
         for id in &ids {
             tracks.push(stmt.query_row([id], |r| {
@@ -197,7 +281,7 @@ pub fn report(conn: &Connection) -> rusqlite::Result<DuplicateReport> {
         }
         let keep = best(&tracks).unwrap_or(ids[0]);
         tracks.sort_by_key(|d| (d.track.id != keep, d.track.id));
-        out.push(DupGroup { signature: signature(&ids), tracks, keep });
+        out.push(DupGroup { signature: signature(&ids), kind, tracks, keep });
     }
     let albums = album_pairs(&out);
     Ok(DuplicateReport { groups: out, albums })
@@ -287,7 +371,8 @@ pub async fn duplicates_find(lib: State<'_, Library>) -> Result<DuplicateReport,
 #[tauri::command]
 pub async fn duplicates_count(lib: State<'_, Library>) -> Result<usize, String> {
     let conn = lib.conn.lock().map_err(|e| e.to_string())?;
-    current_groups(&conn).map(|g| g.len()).map_err(|e| e.to_string())
+    // Only real duplicates (same album) make the sidebar entry appear.
+    current_groups(&conn).map(|g| g.iter().filter(|(_, k)| *k == DupKind::SameAlbum).count()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -359,6 +444,18 @@ pub async fn duplicates_resolve(keep: i64, remove: Vec<i64>, lib: State<'_, Libr
 mod tests {
     use super::*;
     use crate::db;
+
+    #[test]
+    fn kinds() {
+        assert_eq!(classify(&[("Pink Floyd", "The Dark Side of the Moon"), ("PINK FLOYD", "the dark side of the moon")]), DupKind::SameAlbum);
+        assert_eq!(classify(&[("Depeche Mode", "Violator"), ("Depeche Mode", "Violator (Deluxe Edition)")]), DupKind::Edition);
+        assert_eq!(classify(&[("Depeche Mode", "Violator - 2006 Remaster"), ("Depeche Mode", "Violator [20th Anniversary]")]), DupKind::Edition);
+        assert_eq!(classify(&[("Depeche Mode", "Violator"), ("Depeche Mode", "The Singles 86>98")]), DupKind::OtherAlbums);
+        assert_eq!(classify(&[("Mass", "Mass II"), ("Mass", "Mass III")]), DupKind::OtherAlbums);
+        assert_eq!(classify(&[("X", "Anatomy, Volume 1"), ("X", "Anatomy, Volume 2")]), DupKind::OtherAlbums);
+        assert_eq!(classify(&[("VA", "Hits"), ("Various Artists", "Hits")]), DupKind::SameAlbum);
+        assert_ne!(title_key("She Wolf (Revamped)"), title_key("She Wolf"));
+    }
 
     #[test]
     fn titles_drop_remaster_notes_but_keep_versions() {

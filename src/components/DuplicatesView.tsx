@@ -12,6 +12,7 @@ import { ConfirmDialog } from "./Dialogs";
 type Plan = { keep: number; remove: number[] }[];
 
 const PAGE = 100;
+const SHOW_OTHER_KEY = "ui.dup.showOther";
 const mb = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
 /**
@@ -27,6 +28,8 @@ export function DuplicatesView({ revision, onChanged }: { revision: number; onCh
   const [confirm, setConfirm] = useState<Plan | null>(null);
   const [failed, setFailed] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Also list the same song on other editions or albums (not counted as duplicates). */
+  const [showOther, setShowOther] = useState(() => localStorage.getItem(SHOW_OTHER_KEY) === "1");
 
   const load = () => findDuplicates().then(setReport, (e) => app.toast(errorText(e)));
   useEffect(() => {
@@ -66,17 +69,94 @@ export function DuplicatesView({ revision, onChanged }: { revision: number; onCh
   };
 
   const groups = report.groups;
-  const inAlbums = new Set(report.albums.flatMap((a) => a.groups));
-  const loose = groups.filter((_, i) => !inAlbums.has(i));
+  const same = groups.filter((g) => g.kind === "sameAlbum");
+  const editions = groups.filter((g) => g.kind === "edition");
+  const others = groups.filter((g) => g.kind === "otherAlbums");
+  const otherCount = editions.length + others.length;
+  const albums = showOther ? report.albums : [];
+  const sections: { title: string; hint?: string; items: DupGroup[] }[] = [
+    { title: t.duplicates.tracks, items: same },
+    ...(showOther
+      ? [
+          { title: t.duplicates.editions, hint: t.duplicates.editionsHint, items: editions },
+          { title: t.duplicates.otherAlbums, hint: t.duplicates.otherAlbumsHint, items: others },
+        ]
+      : []),
+  ].filter((sec) => sec.items.length > 0);
+  const total = sections.reduce((n, sec) => n + sec.items.length, 0);
+  let budget = shown;
+
+  const toggleOther = (on: boolean) => {
+    localStorage.setItem(SHOW_OTHER_KEY, on ? "1" : "0");
+    setShowOther(on);
+  };
+
+  const renderGroup = (g: DupGroup) => (
+    <div key={g.signature} className="dup-group">
+      {g.tracks.map((d) => {
+        const tr = d.track;
+        const kept = keepOf(g) === tr.id;
+        return (
+          <label key={tr.id} className={`dup-row${kept ? " kept" : ""}`}>
+            <input type="radio" name={g.signature} checked={kept} onChange={() => setChoice((c) => ({ ...c, [g.signature]: tr.id }))} aria-label={t.duplicates.keep} />
+            <span className="stat-thumb">{d.cover ? <img src={coverUrl(d.cover, "s")} alt="" draggable={false} /> : <Music size={14} />}</span>
+            <span className="dup-main">
+              <span className="dup-title">
+                {tr.title} <span className="muted">· {tr.artist}</span>
+                {tr.id === g.keep && <span className="dup-suggested">{t.duplicates.suggested}</span>}
+              </span>
+              <span className="muted">
+                {tr.album}
+                {tr.year ? ` · ${tr.year}` : ""} · {"★".repeat(tr.rating)}
+                {tr.rating ? " · " : ""}
+                {t.duplicates.plays(tr.playCount)}
+                {d.playlists > 0 && ` · ${t.duplicates.playlists(d.playlists)}`}
+              </span>
+              <span className="dup-path" title={tr.path}>
+                {tr.path}
+              </span>
+            </span>
+            <span className={`format-badge${isLossless(tr.format) ? " lossless" : ""}`}>
+              {tr.format} · {qualityText(tr)}
+            </span>
+            <span className="muted dup-size">{mb.format(d.fileSize / 1024 ** 2)} MB</span>
+            <button
+              className="icon-btn"
+              title={t.duplicates.reveal}
+              aria-label={t.duplicates.reveal}
+              onClick={(e) => {
+                e.preventDefault();
+                revealTracks([tr.id]).catch((err) => app.toast(errorText(err)));
+              }}
+            >
+              <FolderOpen size={16} />
+            </button>
+          </label>
+        );
+      })}
+      <div className="dup-actions">
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => ignoreDuplicates(g.tracks.map((d) => d.track.id)).then(changed, (e) => app.toast(errorText(e)))}
+        >
+          {t.duplicates.notDuplicate}
+        </button>
+        <button className="btn primary" disabled={busy} onClick={() => setConfirm(planFor([g]))}>
+          {t.duplicates.resolve}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <section className="view dup-view">
       <div className="view-head">
         <h1 className="view-title">{t.views.duplicates.label}</h1>
-        <span className="view-count">{t.duplicates.groups(groups.length)}</span>
-        {groups.length > 0 && (
+        <span className="view-count">{t.duplicates.groups(same.length)}</span>
+        {same.length > 0 && (
           <div className="view-head-actions">
-            <button className="btn" disabled={busy} onClick={() => setConfirm(planFor(groups))}>
+            <button className="btn" disabled={busy} onClick={() => setConfirm(planFor(same))}>
               {t.duplicates.resolveAll}
             </button>
           </div>
@@ -84,13 +164,19 @@ export function DuplicatesView({ revision, onChanged }: { revision: number; onCh
       </div>
       <p className="muted dup-hint">{t.duplicates.hint}</p>
       <p className="muted dup-hint">{t.duplicates.safety}</p>
-      {groups.length === 0 && <p className="muted">{t.duplicates.none}</p>}
+      {otherCount > 0 && (
+        <label className="dup-toggle">
+          <input type="checkbox" checked={showOther} onChange={(e) => toggleOther(e.target.checked)} />
+          {t.duplicates.showOther(otherCount)}
+        </label>
+      )}
+      {same.length === 0 && <p className="muted">{t.duplicates.none}</p>}
 
-      {report.albums.length > 0 && (
+      {albums.length > 0 && (
         <>
           <h2 className="section-title">{t.duplicates.albums}</h2>
           <div className="dup-albums">
-            {report.albums.map((a) => (
+            {albums.map((a) => (
               <div key={a.albums.join("|")} className="dup-album">
                 <div>
                   {a.albums.map((name) => (
@@ -109,67 +195,21 @@ export function DuplicatesView({ revision, onChanged }: { revision: number; onCh
         </>
       )}
 
-      {groups.length > 0 && <h2 className="section-title">{t.duplicates.tracks}</h2>}
-      {[...loose, ...groups.filter((_, i) => inAlbums.has(i))].slice(0, shown).map((g) => (
-        <div key={g.signature} className="dup-group">
-          {g.tracks.map((d) => {
-            const tr = d.track;
-            const kept = keepOf(g) === tr.id;
-            return (
-              <label key={tr.id} className={`dup-row${kept ? " kept" : ""}`}>
-                <input type="radio" name={g.signature} checked={kept} onChange={() => setChoice((c) => ({ ...c, [g.signature]: tr.id }))} aria-label={t.duplicates.keep} />
-                <span className="stat-thumb">{d.cover ? <img src={coverUrl(d.cover, "s")} alt="" draggable={false} /> : <Music size={14} />}</span>
-                <span className="dup-main">
-                  <span className="dup-title">
-                    {tr.title} <span className="muted">· {tr.artist}</span>
-                    {tr.id === g.keep && <span className="dup-suggested">{t.duplicates.suggested}</span>}
-                  </span>
-                  <span className="muted">
-                    {tr.album}
-                    {tr.year ? ` · ${tr.year}` : ""} · {"★".repeat(tr.rating)}
-                    {tr.rating ? " · " : ""}
-                    {t.duplicates.plays(tr.playCount)}
-                    {d.playlists > 0 && ` · ${t.duplicates.playlists(d.playlists)}`}
-                  </span>
-                  <span className="dup-path" title={tr.path}>
-                    {tr.path}
-                  </span>
-                </span>
-                <span className={`format-badge${isLossless(tr.format) ? " lossless" : ""}`}>
-                  {tr.format} · {qualityText(tr)}
-                </span>
-                <span className="muted dup-size">{mb.format(d.fileSize / 1024 ** 2)} MB</span>
-                <button
-                  className="icon-btn"
-                  title={t.duplicates.reveal}
-                  aria-label={t.duplicates.reveal}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    revealTracks([tr.id]).catch((err) => app.toast(errorText(err)));
-                  }}
-                >
-                  <FolderOpen size={16} />
-                </button>
-              </label>
-            );
-          })}
-          <div className="dup-actions">
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => ignoreDuplicates(g.tracks.map((d) => d.track.id)).then(changed, (e) => app.toast(errorText(e)))}
-            >
-              {t.duplicates.notDuplicate}
-            </button>
-            <button className="btn primary" disabled={busy} onClick={() => setConfirm(planFor([g]))}>
-              {t.duplicates.resolve}
-            </button>
+      {sections.map((sec) => {
+        const items = sec.items.slice(0, Math.max(0, budget));
+        budget -= sec.items.length;
+        if (items.length === 0) return null;
+        return (
+          <div key={sec.title}>
+            <h2 className="section-title">{sec.title}</h2>
+            {sec.hint && <p className="muted dup-hint">{sec.hint}</p>}
+            {items.map(renderGroup)}
           </div>
-        </div>
-      ))}
-      {groups.length > shown && (
+        );
+      })}
+      {total > shown && (
         <button className="btn dup-more" onClick={() => setShown((n) => n + PAGE)}>
-          {t.duplicates.more(Math.min(PAGE, groups.length - shown))}
+          {t.duplicates.more(Math.min(PAGE, total - shown))}
         </button>
       )}
 

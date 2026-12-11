@@ -1,6 +1,7 @@
 import { ListMusic, Music, X } from "lucide-react";
 import { useEffect } from "react";
 import { t } from "../i18n";
+import { ExplicitBadge } from "./ExplicitBadge";
 import { coverUrl } from "../lib/library";
 import { formatTime, jumpTo, type PlayableTrack } from "../lib/player";
 import { formatLongDuration } from "../lib/views";
@@ -68,7 +69,10 @@ function QueueItem({ track, current, onClick }: { track: PlayableTrack; current?
     >
       <span className="queue-cover">{track.cover ? <img src={coverUrl(track.cover, "s")} alt="" draggable={false} /> : <Music size={14} />}</span>
       <span className="queue-text">
-        <span className="queue-title">{track.title}</span>
+        <span className="queue-title">
+          {track.title}
+          <ExplicitBadge explicit={track.explicit} />
+        </span>
         <span className="queue-artist">{track.artist}</span>
       </span>
       <span className="queue-time">{formatTime(track.durationMs)}</span>

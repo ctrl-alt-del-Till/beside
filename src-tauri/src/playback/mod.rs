@@ -32,6 +32,8 @@ pub struct PlayableTrack {
     pub format: String,
     /// Cover cache key of the album.
     pub cover: Option<String>,
+    /// Explicit lyrics (shows the "E" badge).
+    pub explicit: bool,
     #[serde(skip)]
     pub replay_gain: ReplayGain,
 }

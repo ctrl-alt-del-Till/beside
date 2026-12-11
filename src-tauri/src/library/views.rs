@@ -35,10 +35,11 @@ pub struct TrackRow {
     pub album_artist: String,
     pub last_played: Option<i64>,
     pub added_at: i64,
+    pub explicit: bool,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -71,6 +72,7 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         album_artist: r.get(o + 20)?,
         last_played: r.get(o + 21)?,
         added_at: r.get(o + 22)?,
+        explicit: r.get(o + 23)?,
     })
 }
 

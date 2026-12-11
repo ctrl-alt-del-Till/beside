@@ -1,5 +1,6 @@
 import { errorText } from "../lib/errors";
 import { t } from "../i18n";
+import { ExplicitBadge } from "./ExplicitBadge";
 import { ListMusic, Music, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
@@ -65,6 +66,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
             <>
               <div className="np-title" title={track?.title}>
                 {track?.title ?? t.player.nothing}
+                <ExplicitBadge explicit={track?.explicit} />
               </div>
               <div className="np-artist" title={track?.artist}>
                 {track ? track.artist : "—"}

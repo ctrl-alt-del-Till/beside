@@ -2,6 +2,7 @@
 //!
 //! Independent of Tauri so it can be tested directly; progress goes through a callback.
 
+use super::compilations;
 use super::covers;
 use super::tags::{self, TrackMeta};
 use rayon::prelude::*;
@@ -181,7 +182,7 @@ pub fn scan(
         progress(&ScanProgress { phase: ScanPhase::Reading, done, total });
     }
 
-    // 4. Remove vanished files and albums without tracks.
+    // 4. Remove vanished files, join split compilations and remove albums without tracks.
     progress(&ScanProgress { phase: ScanPhase::Finishing, done: total, total });
     let tx = conn.transaction()?;
     {
@@ -190,6 +191,7 @@ pub fn scan(
             stmt.execute([path])?;
         }
     }
+    compilations::join_split_albums(&tx, &mut albums)?;
     tx.execute("DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks WHERE album_id IS NOT NULL)", [])?;
     tx.commit()?;
     summary.removed = to_remove.len();
@@ -275,9 +277,9 @@ fn upsert_track(
             path, title, artist, album_artist, album, album_id, track_no, disc_no, year, genre,
             duration_ms, format, bitrate, sample_rate, bit_depth, bpm, musical_key, comment,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak,
-            added_at, file_size, file_mtime, rating
+            added_at, file_size, file_mtime, rating, explicit
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
+                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
         ON CONFLICT(path) DO UPDATE SET
             title = excluded.title, artist = excluded.artist, album_artist = excluded.album_artist,
             album = excluded.album, album_id = excluded.album_id, track_no = excluded.track_no,
@@ -290,7 +292,7 @@ fn upsert_track(
             comment = excluded.comment,
             rg_track_gain = excluded.rg_track_gain, rg_track_peak = excluded.rg_track_peak,
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
-            file_size = excluded.file_size, file_mtime = excluded.file_mtime,
+            file_size = excluded.file_size, file_mtime = excluded.file_mtime, explicit = excluded.explicit,
             -- The library's rating wins; a rating from the file only fills an empty one.
             rating = CASE WHEN tracks.rating = 0 THEN excluded.rating ELSE tracks.rating END",
     )?
@@ -298,7 +300,7 @@ fn upsert_track(
         file.path, m.title, m.artist, m.album_artist, m.album, album_id, m.track_no, m.disc_no, m.year,
         m.genre, m.duration_ms as i64, m.format, m.bitrate, m.sample_rate, m.bit_depth, m.bpm,
         m.musical_key, m.comment, m.rg_track_gain, m.rg_track_peak, m.rg_album_gain, m.rg_album_peak,
-        now, file.size, file.mtime, m.rating.unwrap_or(0),
+        now, file.size, file.mtime, m.rating.unwrap_or(0), m.explicit,
     ])?;
     Ok(())
 }
@@ -308,18 +310,33 @@ pub fn album_key(s: &str) -> String {
     s.trim().to_lowercase()
 }
 
+/// Grouping key for album artists: like `album_key`, but "VA", "V.A." etc. count as "Various Artists".
+pub fn album_artist_key(s: &str) -> String {
+    if compilations::is_various(s) { album_key(compilations::VARIOUS_ARTISTS) } else { album_key(s) }
+}
+
 #[derive(Default)]
-struct AlbumCache {
+pub(super) struct AlbumCache {
     ids: HashMap<(String, String), i64>,
 }
 
 impl AlbumCache {
     /// Tracks without an album tag get no album.
     fn get_or_create(&mut self, tx: &Connection, m: &TrackMeta) -> rusqlite::Result<Option<i64>> {
-        if m.album.is_empty() {
+        self.id_for(tx, &m.album_artist, &m.album, m.year)
+    }
+
+    pub(super) fn id_for(
+        &mut self,
+        tx: &Connection,
+        album_artist: &str,
+        album: &str,
+        year: Option<u32>,
+    ) -> rusqlite::Result<Option<i64>> {
+        if album.is_empty() {
             return Ok(None);
         }
-        let key = (album_key(&m.album_artist), album_key(&m.album));
+        let key = (album_artist_key(album_artist), album_key(album));
         if let Some(&id) = self.ids.get(&key) {
             return Ok(Some(id));
         }
@@ -330,14 +347,14 @@ impl AlbumCache {
         {
             Some(id) => {
                 tx.prepare_cached("UPDATE albums SET year = COALESCE(year, ?2) WHERE id = ?1")?
-                    .execute(params![id, m.year])?;
+                    .execute(params![id, year])?;
                 id
             }
             None => {
                 tx.prepare_cached(
                     "INSERT INTO albums (artist, title, artist_key, title_key, year) VALUES (?1, ?2, ?3, ?4, ?5)",
                 )?
-                .execute(params![m.album_artist, m.album, key.0, key.1, m.year])?;
+                .execute(params![album_artist, album, key.0, key.1, year])?;
                 tx.last_insert_rowid()
             }
         };

@@ -246,6 +246,7 @@ export const de = {
 
   tracks: {
     playing: "Läuft",
+    explicit: "Explizite Inhalte",
     number: "Nummer",
     numberShort: "Nr.",
     sortBy: (col: string) => `Nach ${col} sortieren`,
@@ -684,12 +685,17 @@ export const de = {
 
   duplicates: {
     groups: (n: number) => (n === 1 ? "1 Gruppe" : `${nf.format(n)} Gruppen`),
-    hint: "Gleiche:r Künstler:in, gleicher Titel, fast gleiche Länge. Live-Aufnahmen, Remixe und Edits zählen als eigene Versionen. Vorgeschlagen wird die beste Version: verlustfrei vor höherer Bitrate, dann Cover und Tags, dann mehr Wiedergaben.",
+    hint: "Gleiche:r Künstler:in, gleicher Titel, fast gleiche Länge, im selben Album. Live-Aufnahmen, Remixe, Edits und Neuaufnahmen zählen als eigene Versionen. Vorgeschlagen wird die beste Version: verlustfrei vor höherer Bitrate, dann Cover und Tags, dann mehr Wiedergaben.",
     safety: "Gelöscht wird nichts ohne deine Bestätigung. Entfernte Dateien kommen in den Papierkorb; Bewertung, Kommentar, Play-Count und Playlist-Einträge gehen auf die behaltene Version über.",
     none: "Keine Duplikate gefunden.",
     albums: "Doppelte Alben",
     albumGroups: (n: number) => `${nf.format(n)} Titel doppelt`,
     tracks: "Doppelte Titel",
+    showOther: (n: number) => `Auch gleiche Songs auf verschiedenen Alben zeigen (${nf.format(n)})`,
+    editions: "Andere Ausgabe desselben Albums",
+    editionsHint: "Zum Beispiel Deluxe-Ausgabe oder Remaster. Oft gewollt, deshalb nicht als Duplikat gezählt.",
+    otherAlbums: "Auf verschiedenen Alben",
+    otherAlbumsHint: "Zum Beispiel Studioalbum und Best-of oder Sampler. Oft gewollt, deshalb nicht als Duplikat gezählt.",
     keep: "Behalten",
     suggested: "Vorschlag",
     playlists: (n: number) => (n === 1 ? "in 1 Playlist" : `in ${nf.format(n)} Playlists`),

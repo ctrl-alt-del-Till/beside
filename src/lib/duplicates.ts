@@ -8,8 +8,12 @@ export interface DupTrack {
   playlists: number;
 }
 
+/** sameAlbum: real duplicates; edition/otherAlbums: the same song on another release. */
+export type DupKind = "sameAlbum" | "edition" | "otherAlbums";
+
 export interface DupGroup {
   signature: string;
+  kind: DupKind;
   /** The suggested version first. */
   tracks: DupTrack[];
   keep: number;

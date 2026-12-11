@@ -13,6 +13,7 @@ export interface PlayableTrack {
   durationMs: number;
   format: string;
   cover: string | null;
+  explicit: boolean;
 }
 
 export interface PlayerState {

@@ -186,6 +186,12 @@ const MIGRATIONS: &[&str] = &[
         created_at  INTEGER NOT NULL
     );
     "#,
+    // v12: explicit lyrics flag. Ratings in FLAC files (plain RATING) were not read before:
+    // every file is read again on the next scan.
+    r#"
+    ALTER TABLE tracks ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0;
+    UPDATE tracks SET file_mtime = 0;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

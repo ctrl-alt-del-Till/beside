@@ -243,6 +243,7 @@ export const en: Messages = {
 
   tracks: {
     playing: "Playing",
+    explicit: "Explicit",
     number: "number",
     numberShort: "No.",
     sortBy: (col) => `Sort by ${col}`,
@@ -678,12 +679,17 @@ export const en: Messages = {
 
   duplicates: {
     groups: (n) => (n === 1 ? "1 group" : `${nf.format(n)} groups`),
-    hint: "Same artist, same title, nearly the same length. Live recordings, remixes and edits count as versions of their own. The best version is suggested: lossless before higher bitrate, then cover and tags, then more plays.",
+    hint: "Same artist, same title, nearly the same length, on the same album. Live recordings, remixes, edits and re-recordings count as versions of their own. The best version is suggested: lossless before higher bitrate, then cover and tags, then more plays.",
     safety: "Nothing is deleted without your confirmation. Removed files go to the recycle bin; rating, comment, play count and playlist entries move to the version you keep.",
     none: "No duplicates found.",
     albums: "Duplicate albums",
     albumGroups: (n) => `${nf.format(n)} tracks twice`,
     tracks: "Duplicate tracks",
+    showOther: (n) => `Also show the same song on different albums (${nf.format(n)})`,
+    editions: "Another edition of the same album",
+    editionsHint: "For example a deluxe edition or a remaster. Often wanted, so not counted as a duplicate.",
+    otherAlbums: "On different albums",
+    otherAlbumsHint: "For example a studio album and a best-of or a sampler. Often wanted, so not counted as a duplicate.",
     keep: "Keep",
     suggested: "Suggested",
     playlists: (n) => (n === 1 ? "in 1 playlist" : `in ${nf.format(n)} playlists`),

@@ -42,10 +42,14 @@ pub struct TrackMeta {
     pub rg_album_peak: Option<f64>,
     /// Star rating from the file (e.g. set in MusicBee), used for newly added tracks.
     pub rating: Option<u8>,
+    /// Compilation flag (TCMP, cpil, COMPILATION) set.
+    pub compilation: bool,
+    /// Explicit lyrics (iTunes advisory 1/4, or `RATING=Explicit` from download tools).
+    pub explicit: bool,
 }
 
 pub fn read(path: &Path) -> Result<TrackMeta, String> {
-    let (tagged, mp4_codec) = open(path)?;
+    let (tagged, mp4_codec, flac_explicit) = open(path)?;
     let props = tagged.properties();
 
     let format = format_name(tagged.file_type(), mp4_codec);
@@ -61,20 +65,30 @@ pub fn read(path: &Path) -> Result<TrackMeta, String> {
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
         fill_from_tag(&mut meta, tag);
     }
+    meta.explicit |= flac_explicit;
     apply_fallbacks(&mut meta, path);
     Ok(meta)
 }
 
 /// MP4 containers can hold AAC or ALAC; lofty's generic API hides the codec, so read them directly.
-fn open(path: &Path) -> Result<(TaggedFile, Option<Mp4Codec>), String> {
+/// FLAC is read directly too: lofty's generic tag leaves out `ITUNESADVISORY` there (third value).
+fn open(path: &Path) -> Result<(TaggedFile, Option<Mp4Codec>, bool), String> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if matches!(ext.as_str(), "m4a" | "mp4" | "alac") {
         let mut reader = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
         let mp4 = Mp4File::read_from(&mut reader, ParseOptions::new()).map_err(|e| e.to_string())?;
         let codec = mp4.properties().codec();
-        return Ok((mp4.into(), codec));
+        return Ok((mp4.into(), codec, false));
     }
-    Ok((lofty::read_from_path(path).map_err(|e| e.to_string())?, None))
+    if ext == "flac" {
+        let mut reader = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
+        let flac = lofty::flac::FlacFile::read_from(&mut reader, ParseOptions::new()).map_err(|e| e.to_string())?;
+        let explicit = flac.vorbis_comments().is_some_and(|vc| {
+            vc.items().any(|(k, v)| k.eq_ignore_ascii_case("ITUNESADVISORY") && matches!(v.trim(), "1" | "4"))
+        });
+        return Ok((flac.into(), None, explicit));
+    }
+    Ok((lofty::read_from_path(path).map_err(|e| e.to_string())?, None, false))
 }
 
 fn format_name(file_type: FileType, mp4_codec: Option<Mp4Codec>) -> String {
@@ -118,7 +132,15 @@ fn fill_from_tag(meta: &mut TrackMeta, tag: &Tag) {
     meta.rg_track_peak = item(ItemKey::ReplayGainTrackPeak).and_then(parse_gain);
     meta.rg_album_gain = item(ItemKey::ReplayGainAlbumGain).and_then(parse_gain);
     meta.rg_album_peak = item(ItemKey::ReplayGainAlbumPeak).and_then(parse_gain);
-    meta.rating = tag.ratings().next().map(|p| u8::from(p.rating())).filter(|&r| (1..=5).contains(&r));
+    meta.explicit = tag.get_strings(ItemKey::ParentalAdvisory).any(|v| matches!(v.trim(), "1" | "4"))
+        || tag.get_strings(ItemKey::Popularimeter).any(|v| v.trim().eq_ignore_ascii_case("explicit"));
+    meta.compilation = item(ItemKey::FlagCompilation).is_some_and(|v| v != "0");
+    meta.rating = tag
+        .ratings()
+        .next()
+        .map(|p| u8::from(p.rating()))
+        .or_else(|| tag.get_strings(ItemKey::Popularimeter).find_map(plain_rating))
+        .filter(|&r| (1..=5).contains(&r));
 }
 
 /// Fills empty fields so every track can be displayed and grouped.
@@ -127,7 +149,21 @@ fn apply_fallbacks(meta: &mut TrackMeta, path: &Path) {
         meta.title = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     }
     if meta.album_artist.is_empty() {
-        meta.album_artist = meta.artist.clone();
+        meta.album_artist = if meta.compilation && !meta.album.is_empty() {
+            super::compilations::VARIOUS_ARTISTS.to_string()
+        } else {
+            meta.artist.clone()
+        };
+    }
+}
+
+/// A plain `RATING` field: 1–5 stars (iTunes/Apple Music) or the 0–100 scale (MusicBee in FLAC:
+/// 20 = 1 star, 100 = 5 stars, half stars round up). Text such as "Clean"/"Explicit" is no rating.
+fn plain_rating(s: &str) -> Option<u8> {
+    match s.trim().parse::<u32>().ok()? {
+        v @ 1..=5 => Some(v as u8),
+        v @ 6..=100 => Some(((v + 10) / 20).clamp(1, 5) as u8),
+        _ => None,
     }
 }
 
@@ -157,6 +193,19 @@ pub fn parse_gain(s: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_ratings() {
+        assert_eq!(plain_rating("20"), Some(1));
+        assert_eq!(plain_rating("60"), Some(3));
+        assert_eq!(plain_rating("100"), Some(5));
+        assert_eq!(plain_rating("50"), Some(3));
+        assert_eq!(plain_rating("1"), Some(1));
+        assert_eq!(plain_rating("4"), Some(4));
+        assert_eq!(plain_rating("Clean"), None);
+        assert_eq!(plain_rating("0"), None);
+        assert_eq!(plain_rating("255"), None);
+    }
 
     #[test]
     fn year_parsing() {

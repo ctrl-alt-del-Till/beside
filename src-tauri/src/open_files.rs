@@ -59,6 +59,7 @@ impl ExternalTracks {
             duration_ms: meta.duration_ms,
             format: meta.format,
             cover: None,
+            explicit: meta.explicit,
             replay_gain: ReplayGain {
                 track_gain: meta.rg_track_gain,
                 track_peak: meta.rg_track_peak,
