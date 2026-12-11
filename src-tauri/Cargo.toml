@@ -1,6 +1,6 @@
 [package]
 name = "musikplayer"
-version = "0.9.1"
+version = "0.9.2"
 description = "Desktop music player"
 authors = []
 edition = "2024"
