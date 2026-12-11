@@ -92,13 +92,14 @@ pub fn focus(app: &AppHandle) {
     }
 }
 
+// Async on purpose: creating a window from a synchronous command deadlocks on Windows.
 #[tauri::command]
-pub fn mini_player_open(app: AppHandle) -> Result<(), String> {
+pub async fn mini_player_open(app: AppHandle) -> Result<(), String> {
     show_mini(&app).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn mini_player_close(app: AppHandle) -> Result<(), String> {
+pub async fn mini_player_close(app: AppHandle) -> Result<(), String> {
     show_main(&app).map_err(|e| e.to_string())
 }
 
@@ -108,7 +109,7 @@ pub fn mini_player_on_top(app: AppHandle) -> bool {
 }
 
 #[tauri::command]
-pub fn mini_player_set_on_top(on: bool, app: AppHandle) -> Result<(), String> {
+pub async fn mini_player_set_on_top(on: bool, app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         w.set_always_on_top(on).map_err(|e| e.to_string())?;
     }

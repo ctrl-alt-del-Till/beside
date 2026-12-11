@@ -989,9 +989,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   position: fixed; inset: 0; display: flex; gap: 12px; padding: 10px; overflow: hidden;
   background: var(--surface); border: 1px solid var(--line); user-select: none; -webkit-user-select: none;
 }
+/* Wide and low (the usual size): cover on the left, as high as the window, at most 40 % of its width. */
 .mini-cover {
-  flex: none; height: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #1f1f23;
-  display: flex; align-items: center; justify-content: center; color: var(--text-muted);
+  --size: min(calc(100vh - 22px), 40vw);
+  flex: none; width: var(--size); height: var(--size); align-self: center; border-radius: 6px; overflow: hidden;
+  background: #1f1f23; display: flex; align-items: center; justify-content: center; color: var(--text-muted);
 }
 .mini-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mini-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
@@ -1007,3 +1009,15 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .mini-controls .play-btn { transform: scale(0.85); }
 .mini-controls .play-btn:hover { transform: scale(0.92); }
 .mini-volume { flex: 0 1 90px !important; margin-left: auto !important; }
+.mini-main { gap: 4px; }
+/* Narrow: no room for the volume slider (the system volume still works). */
+@media (max-width: 380px) { .mini-volume { display: none; } }
+/* Tall: cover on top, as large as fits above the controls (like a small "now playing" screen). */
+@media (min-height: 260px) {
+  .mini { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .mini-cover { --size: min(calc(100vw - 26px), calc(100vh - 150px)); border-radius: 8px; }
+  .mini-main { flex: none; gap: 8px; }
+  .mini-title { font-size: 15px; }
+  .mini-controls { justify-content: center; }
+  .mini-controls .mini-volume { margin-left: 12px !important; }
+}
