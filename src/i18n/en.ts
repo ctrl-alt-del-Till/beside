@@ -726,6 +726,7 @@ export const en: Messages = {
     later: "Later",
     downloading: (pct) => (pct === null ? "Downloading …" : `Downloading … ${pct} %`),
     checkFailed: (detail) => `Check failed: ${detail}`,
+    offline: "GitHub can't be reached right now. Please try again later.",
     sources: "Data sources",
     srcMusicBrainz: "Artist info (data under CC0)",
     srcListenBrainz: "Scrobbling and similar artists",

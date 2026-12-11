@@ -96,7 +96,8 @@ function UpdateSettings() {
       const update = await findUpdate();
       setState(update ? { kind: "found", update } : { kind: "current" });
     } catch (e) {
-      setState({ kind: "error", text: errorText(e) });
+      const offline = e instanceof Error && e.message === "offline";
+      setState({ kind: "error", text: offline ? t.about.offline : errorText(e) });
     }
   };
 

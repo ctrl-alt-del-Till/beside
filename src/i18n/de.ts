@@ -732,6 +732,7 @@ export const de = {
     later: "Später",
     downloading: (pct: number | null) => (pct === null ? "Wird geladen …" : `Wird geladen … ${pct} %`),
     checkFailed: (detail: string) => `Suche fehlgeschlagen: ${detail}`,
+    offline: "GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.",
     sources: "Datenquellen",
     srcMusicBrainz: "Infos zu Künstler:innen (Daten unter CC0)",
     srcListenBrainz: "Scrobbeln und ähnliche Künstler:innen",
