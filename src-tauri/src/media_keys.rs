@@ -58,7 +58,9 @@ pub fn init(app: &AppHandle) {
 
 /// Mirrors the player state into the system controls. Callable from any thread.
 pub fn update(app: &AppHandle, state: &PlayerState) {
-    let cover_dir = app.state::<Library>().cover_dir.clone();
+    // The player may report before the library is managed (app start): nothing to show yet.
+    let Some(lib) = app.try_state::<Library>() else { return };
+    let cover_dir = lib.cover_dir.clone();
     let state = state.clone();
     let _ = app.run_on_main_thread(move || {
         CONTROLS.with(|c| {

@@ -85,21 +85,21 @@ pub fn run() {
                     PlayerEvent::Position(ms) => handle.emit(playback::EVENT_POSITION, ms),
                     PlayerEvent::Spectrum(levels) => handle.emit(playback::EVENT_SPECTRUM, levels),
                     PlayerEvent::Played { track_id, at } => {
-                        let lib = handle.state::<Library>();
                         // Files from outside the library (negative ids) are only scrobbled.
                         if track_id > 0
+                            && let Some(lib) = handle.try_state::<Library>()
                             && let Err(err) = lib.record_play(track_id, at)
                         {
                             eprintln!("could not record play: {err}");
                         }
-                        if let Some(info) = track_info(&handle, track_id) {
-                            handle.state::<scrobble::Scrobbler>().scrobble(info, at);
+                        if let (Some(info), Some(scrobbler)) = (track_info(&handle, track_id), handle.try_state::<scrobble::Scrobbler>()) {
+                            scrobbler.scrobble(info, at);
                         }
                         handle.emit(playback::EVENT_PLAYED, track_id)
                     }
                     PlayerEvent::Started { track_id } => {
-                        if let Some(info) = track_info(&handle, track_id) {
-                            handle.state::<scrobble::Scrobbler>().now_playing(info);
+                        if let (Some(info), Some(scrobbler)) = (track_info(&handle, track_id), handle.try_state::<scrobble::Scrobbler>()) {
+                            scrobbler.now_playing(info);
                         }
                         Ok(())
                     }
