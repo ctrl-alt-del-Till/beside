@@ -37,13 +37,14 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   };
 
   return (
-    <dialog ref={ref} className="dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="dialog settings-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-header">
         <h2>{t.settings.title}</h2>
         <button className="icon-btn" onClick={onClose} aria-label={t.common.close}>
           <X size={18} />
         </button>
       </div>
+      <div className="settings-grid">
 
       <section className="settings-section">
         <h3>{t.settings.folders}</h3>
@@ -187,6 +188,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         </button>
       </section>
       {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
+      </div>
     </dialog>
   );
 }
