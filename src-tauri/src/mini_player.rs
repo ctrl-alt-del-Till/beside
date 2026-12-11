@@ -67,14 +67,25 @@ pub fn show_main(app: &AppHandle) -> tauri::Result<()> {
         let _ = main.set_focus();
     }
     if let Some(mini) = app.get_webview_window(LABEL) {
-        // Destroyed, not hidden: a hidden window would keep the app alive after the main
-        // window is closed. Its position is saved first (destroying skips the plugin's save).
-        use tauri_plugin_window_state::AppHandleExt;
-        let _ = app.save_window_state(crate::WINDOW_STATE_FLAGS);
-        mini.destroy()?;
+        // Hidden, not destroyed: this runs on a request from the mini player itself, and
+        // destroying the webview that waits for the answer freezes WebView2. Closing the main
+        // window quits the app (see `quit_with_main`), so the hidden window does not linger.
+        mini.hide()?;
     }
     set_setting(app, SETTING_ACTIVE, false);
     Ok(())
+}
+
+/// Closing the main window quits BeSide, even while the (hidden) mini player window exists.
+pub fn quit_with_main(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let handle = app.clone();
+        main.on_window_event(move |e| {
+            if let WindowEvent::CloseRequested { .. } = e {
+                handle.exit(0);
+            }
+        });
+    }
 }
 
 /// At startup: whichever window was shown last.

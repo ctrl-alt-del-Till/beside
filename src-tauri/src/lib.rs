@@ -124,6 +124,7 @@ pub fn run() {
             let cwd = std::env::current_dir().unwrap_or_default();
             open_files::open_files(app.handle(), open_files::files_from_args(std::env::args().skip(1), &cwd));
             // The main window starts hidden (tauri.conf.json): show it or the mini player.
+            mini_player::quit_with_main(app.handle());
             mini_player::show_initial(app.handle())?;
             Ok(())
         })
