@@ -6,7 +6,8 @@ use super::Library;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State};
 
 /// "1": synced lyrics are also saved as `<song>.lrc`.
@@ -17,6 +18,12 @@ const API: &str = "https://lrclib.net/api";
 use crate::USER_AGENT;
 /// A search hit counts only if its duration is this close to the file's.
 const MAX_DURATION_DIFF_S: f64 = 5.0;
+/// Pause between two requests, so a whole album does not hit LRCLIB's rate limit.
+const MIN_REQUEST_GAP: Duration = Duration::from_millis(400);
+/// Tries per request when LRCLIB answers 429 (too many requests) or 503.
+const MAX_TRIES: u32 = 4;
+/// Longest wait before a retry, even if `Retry-After` asks for more.
+const MAX_RETRY_WAIT: Duration = Duration::from_secs(30);
 
 // ---------- LRC ----------
 
@@ -134,7 +141,10 @@ pub trait Http: Send + Sync {
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<(u16, String), String>;
 }
 
-pub struct UreqHttp(ureq::Agent);
+pub struct UreqHttp {
+    agent: ureq::Agent,
+    last: Mutex<Option<Instant>>,
+}
 
 impl UreqHttp {
     pub fn new() -> Self {
@@ -144,19 +154,48 @@ impl UreqHttp {
             .user_agent(USER_AGENT)
             .build()
             .into();
-        Self(agent)
+        Self { agent, last: Mutex::new(None) }
     }
+
+    /// Waits until `MIN_REQUEST_GAP` has passed since the previous request.
+    fn pace(&self) {
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(prev) = *last {
+            let since = prev.elapsed();
+            if since < MIN_REQUEST_GAP {
+                std::thread::sleep(MIN_REQUEST_GAP - since);
+            }
+        }
+        *last = Some(Instant::now());
+    }
+}
+
+/// Wait before retry number `attempt` (1, 2, …): `Retry-After` in seconds if the server sent
+/// it, otherwise 2, 4, 8 … seconds; never longer than `MAX_RETRY_WAIT`.
+fn retry_wait(retry_after: Option<&str>, attempt: u32) -> Duration {
+    let asked = retry_after.and_then(|v| v.trim().parse::<u64>().ok()).map(Duration::from_secs);
+    asked.unwrap_or(Duration::from_secs(1 << attempt.min(5))).min(MAX_RETRY_WAIT)
 }
 
 impl Http for UreqHttp {
     fn get(&self, path: &str, query: &[(&str, String)]) -> Result<(u16, String), String> {
-        let mut req = self.0.get(format!("{API}{path}"));
-        for (k, v) in query {
-            req = req.query(*k, v);
+        let mut attempt = 0;
+        loop {
+            attempt += 1;
+            self.pace();
+            let mut req = self.agent.get(format!("{API}{path}"));
+            for (k, v) in query {
+                req = req.query(*k, v);
+            }
+            let mut r = req.call().map_err(|e| crate::errors::err("lyrics.unreachable", e))?;
+            let status = r.status().as_u16();
+            if matches!(status, 429 | 503) && attempt < MAX_TRIES {
+                let header = r.headers().get("retry-after").and_then(|v| v.to_str().ok());
+                std::thread::sleep(retry_wait(header, attempt));
+                continue;
+            }
+            return Ok((status, r.body_mut().read_to_string().map_err(|e| e.to_string())?));
         }
-        let mut r = req.call().map_err(|e| crate::errors::err("lyrics.unreachable", e))?;
-        let status = r.status().as_u16();
-        Ok((status, r.body_mut().read_to_string().map_err(|e| e.to_string())?))
     }
 }
 
@@ -407,6 +446,14 @@ mod tests {
     }
 
     const Q: Query = Query { artist: "Björk", title: "Jóga", album: "Homogenic", duration_s: 305.4 };
+
+    #[test]
+    fn retry_waits_follow_retry_after_with_a_cap() {
+        assert_eq!(retry_wait(Some("3"), 1), Duration::from_secs(3));
+        assert_eq!(retry_wait(Some("600"), 1), MAX_RETRY_WAIT);
+        assert_eq!(retry_wait(None, 1), Duration::from_secs(2));
+        assert_eq!(retry_wait(Some("Wed, 21 Oct 2026 07:28:00 GMT"), 2), Duration::from_secs(4));
+    }
 
     #[test]
     fn exact_match_is_used_directly() {
