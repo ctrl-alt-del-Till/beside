@@ -3,6 +3,7 @@
 
 pub mod convert;
 pub(crate) mod decoder;
+pub mod eq;
 mod engine;
 mod output;
 pub mod spectrum;
@@ -77,6 +78,7 @@ pub enum Command {
     ReplayGain(ReplayGainMode),
     /// Spectrum frames on/off (off when the analyser is hidden: no work then).
     Spectrum(bool),
+    Equalizer(eq::EqSettings),
     Stop,
 }
 

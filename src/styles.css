@@ -949,3 +949,37 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .stat-bars .muted, .stat-rank .muted, .stat-tile .muted, .stat-album .muted, .dup-row .muted, .dup-album .muted { margin: 0; }
 .license-texts { margin: 12px 0 0; max-height: 360px; overflow: auto; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 11px; line-height: 1.45; color: var(--text-muted); white-space: pre-wrap; user-select: text; }
 .license-list + .btn { margin-top: 12px; }
+
+/* Equalizer */
+.eq-dialog { width: min(640px, calc(100vw - 48px)); }
+.eq-dialog .dialog-header { gap: 16px; }
+.eq-dialog .dialog-header h2 { margin-right: auto; }
+.eq-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+.eq-switch input, .eq-auto input { accent-color: var(--accent); }
+.eq-presets { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.eq-presets .picker-input { flex: 1; margin: 0; }
+.eq-body.off .eq-curve, .eq-body.off .eq-sliders { opacity: 0.45; }
+.eq-curve { display: block; width: 100%; height: 80px; margin-bottom: 8px; }
+.eq-zero { stroke: var(--line); stroke-width: 1; }
+.eq-area { fill: var(--accent); opacity: 0.12; }
+.eq-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.eq-sliders { display: flex; align-items: stretch; justify-content: space-between; gap: 4px; padding: 8px 0 4px; }
+.eq-divider { width: 1px; background: var(--line); margin: 20px 6px; }
+.eq-band { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 44px; }
+.eq-value { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.eq-label { font-size: 11px; color: var(--text-muted); }
+.eq-band.preamp .eq-label { color: var(--text); }
+/* A rotated horizontal range: works the same in WebView2 and WKWebView. */
+.eq-track { position: relative; width: 28px; height: 160px; }
+.eq-range {
+  position: absolute; left: 50%; top: 50%; width: 160px; transform: translate(-50%, -50%) rotate(-90deg);
+  flex: none; height: 4px;
+  background: linear-gradient(to right, var(--line) var(--lo), var(--text) var(--lo), var(--text) var(--hi), var(--line) var(--hi));
+}
+.eq-range:hover:not(:disabled) {
+  background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--line) var(--hi));
+}
+.eq-range::-webkit-slider-thumb { opacity: 1; width: 14px; height: 14px; }
+.eq-body:not(.off) .eq-range { background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--line) var(--hi)); }
+.eq-auto { margin-top: 12px; }
+.eq-footer { display: flex; justify-content: flex-end; margin-top: 8px; }

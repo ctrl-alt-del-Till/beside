@@ -126,6 +126,7 @@ pub struct Engine {
     /// `Shared::consumed` at the last tick, to measure listening time.
     last_consumed: u64,
     spectrum_on: bool,
+    eq: super::eq::EqSettings,
     /// Position of a restored session: where `Toggle` resumes while nothing is decoded yet.
     resume_ms: Option<u64>,
     /// Analyser for the current output's sample rate.
@@ -173,6 +174,7 @@ impl Engine {
             tracker: PlayTracker::default(),
             last_consumed: 0,
             spectrum_on: false,
+            eq: super::eq::EqSettings::default(),
             resume_ms: None,
             spectrum: None,
             tap_buf: Vec::new(),
@@ -269,13 +271,19 @@ impl Engine {
                     s.clear();
                 }
             }
+            Command::Equalizer(settings) => {
+                self.eq = settings.sanitized();
+                if let Some(out) = &mut self.output {
+                    out.set_eq(&self.eq);
+                }
+            }
             Command::Stop => self.stop(),
         }
     }
 
     fn ensure_output(&mut self) -> bool {
         if self.output.is_none() {
-            match Output::open(self.shared.clone()) {
+            match Output::open(self.shared.clone(), &self.eq) {
                 Ok(out) => {
                     self.written = self.shared.consumed.load(Ordering::SeqCst);
                     self.spectrum = Some(Spectrum::new(out.sample_rate));

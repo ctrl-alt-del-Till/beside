@@ -2,11 +2,14 @@
 
 use crate::library::Library;
 use crate::playback::convert::ReplayGainMode;
+use crate::playback::eq::EqSettings;
 use crate::playback::{Command, PlayableTrack, Player, PlayerState};
 use tauri::State;
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
+/// Equalizer settings as JSON.
+const SETTING_EQ: &str = "player.eq";
 /// Track ids of the queue, comma-separated; only rewritten when the queue changes.
 const SETTING_SESSION_QUEUE: &str = "player.session.queue";
 /// `<index>:<position ms>` of the current track.
@@ -149,6 +152,27 @@ pub fn player_set_replay_gain(mode: ReplayGainMode, lib: State<'_, Library>, pla
 #[tauri::command]
 pub fn player_jump(index: usize, player: State<'_, Player>) {
     player.send(Command::JumpTo(index));
+}
+
+pub fn load_eq(lib: &Library) -> EqSettings {
+    lib.setting(SETTING_EQ).and_then(|v| serde_json::from_str::<EqSettings>(&v).ok()).unwrap_or_default().sanitized()
+}
+
+#[tauri::command]
+pub fn player_get_eq(lib: State<'_, Library>) -> EqSettings {
+    load_eq(&lib)
+}
+
+/// New equalizer settings, heard at once. `persist` is false while a slider is dragged
+/// (many calls per second) and true when it is let go.
+#[tauri::command]
+pub fn player_set_eq(settings: EqSettings, persist: bool, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    let settings = settings.sanitized();
+    player.send(Command::Equalizer(settings));
+    if persist {
+        lib.set_setting(SETTING_EQ, &serde_json::to_string(&settings).map_err(|e| e.to_string())?)?;
+    }
+    Ok(())
 }
 
 /// Spectrum frames on or off (the analyser in the player bar is hidden or switched off).

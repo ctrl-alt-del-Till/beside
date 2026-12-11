@@ -1,7 +1,8 @@
 import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { ExplicitBadge } from "./ExplicitBadge";
-import { ListMusic, Music, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { ListMusic, Music, SkipBack, SkipForward, SlidersVertical, Volume1, Volume2, VolumeX } from "lucide-react";
+import { EqualizerDialog } from "./EqualizerDialog";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
 import { Spectrum } from "./Spectrum";
@@ -26,6 +27,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
   const track = player?.track ?? null;
   const playing = player?.status === "playing";
   const duration = player?.durationMs ?? 0;
+  const [eqOpen, setEqOpen] = useState(false);
 
   // While dragging, the slider shows the drag position instead of the live one.
   const [scrub, setScrub] = useState<number | null>(null);
@@ -116,6 +118,10 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
 
       <div className="volume">
         <Spectrum playing={playing} />
+        <button className={`icon-btn${eqOpen ? " active" : ""}`} aria-label={t.eq.open} title={t.eq.open} onClick={() => setEqOpen(true)}>
+          <SlidersVertical size={18} />
+        </button>
+        {eqOpen && <EqualizerDialog onClose={() => setEqOpen(false)} />}
         <button
           className={`icon-btn${queueOpen ? " active" : ""}`}
           aria-label={t.player.queue}
