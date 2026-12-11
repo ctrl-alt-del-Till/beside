@@ -107,6 +107,17 @@
         "role": "Viewer",
         "rank": "Alternate",
         "mimeType": "audio/mp4"
+      },
+      {
+        "ext": [
+          "dsf",
+          "dff"
+        ],
+        "name": "DSD",
+        "description": "DSD audio",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "audio/dsd"
       }
     ],
     "macOS": {

@@ -63,7 +63,10 @@ export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange
 export const setTrackComment = (trackId: number, comment: string) =>
   invoke<string | null>("set_track_comment", { trackId, comment });
 
-const LOSSLESS = new Set(["FLAC", "ALAC", "WAV"]);
+const LOSSLESS = new Set(["FLAC", "ALAC", "WAV", "DSF", "DFF"]);
+export const isDsd = (format: string) => format === "DSF" || format === "DFF";
+/** "DSD64", "DSD128" … from the DSD sample rate. */
+export const dsdLabel = (rate: number | null) => `DSD${rate ? Math.round(rate / 44100) : ""}`;
 export const isLossless = (format: string) => LOSSLESS.has(format);
 
 /** Hi-Res: lossless with more than CD quality (24 bit or above 48 kHz). */
@@ -74,8 +77,14 @@ const nf = new Intl.NumberFormat(locale);
 const khz = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
 /** e.g. "912 kbps · 44,1 kHz" (format shown separately as badge). */
-export function qualityText(t: Pick<TrackRow, "bitrate" | "sampleRate">): string {
+export function qualityText(t: Pick<TrackRow, "bitrate" | "sampleRate"> & { format?: string }): string {
   const parts: string[] = [];
+  if (t.format && isDsd(t.format)) {
+    // "DSD64 · 2.8 MHz": kbps and kHz say little for a 1-bit stream.
+    parts.push(dsdLabel(t.sampleRate));
+    if (t.sampleRate) parts.push(`${khz.format(t.sampleRate / 1_000_000)} MHz`);
+    return parts.join(" · ");
+  }
   if (t.bitrate) parts.push(`${nf.format(t.bitrate)} kbps`);
   if (t.sampleRate) parts.push(`${khz.format(t.sampleRate / 1000)} kHz`);
   return parts.join(" · ");

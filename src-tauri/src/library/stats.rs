@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 
-const LOSSLESS: &str = "('FLAC', 'ALAC', 'WAV')";
+const LOSSLESS: &str = "('FLAC', 'ALAC', 'WAV', 'DSF', 'DFF')";
 
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)

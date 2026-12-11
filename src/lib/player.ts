@@ -23,6 +23,8 @@ export interface SignalPath {
   format: string;
   sourceRate: number | null;
   sourceBits: number | null;
+  /** DSD converted to PCM at this rate. */
+  dsdPcmRate: number | null;
   resampled: boolean;
   replayGainDb: number | null;
   eq: boolean;

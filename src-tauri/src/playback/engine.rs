@@ -587,11 +587,13 @@ impl Engine {
         let out = self.output.as_ref()?;
         let track = self.current.and_then(|i| self.queue.get(i))?;
         let gain = gain_factor(&track.replay_gain, self.replay_gain);
+        let dsd_pcm = matches!(track.format.as_str(), "DSF" | "DFF").then(|| super::dsd::pcm_rate(track.sample_rate.unwrap_or(super::dsd::DSD64)));
         Some(SignalPath {
             format: track.format.clone(),
             source_rate: track.sample_rate,
             source_bits: track.bit_depth,
-            resampled: track.sample_rate.is_some_and(|r| r != out.sample_rate),
+            dsd_pcm_rate: dsd_pcm,
+            resampled: dsd_pcm.or(track.sample_rate).is_some_and(|r| r != out.sample_rate),
             replay_gain_db: (gain != 1.0).then(|| 20.0 * gain.log10()),
             eq: self.eq.enabled,
             attenuated: self.volume < 1.0,

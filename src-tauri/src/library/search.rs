@@ -225,7 +225,7 @@ pub struct SearchFilters {
 }
 
 /// SQL condition for Hi-Res tracks on `t` (same rule as `isHiRes` in the frontend).
-pub const HI_RES_SQL: &str = "(t.format IN ('FLAC', 'ALAC', 'WAV') AND (t.bit_depth >= 24 OR t.sample_rate > 48000))";
+pub const HI_RES_SQL: &str = "(t.format IN ('FLAC', 'ALAC', 'WAV', 'DSF', 'DFF') AND (t.bit_depth >= 24 OR t.sample_rate > 48000))";
 
 impl SearchFilters {
     pub fn is_empty(&self) -> bool {

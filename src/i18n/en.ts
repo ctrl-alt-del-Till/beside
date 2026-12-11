@@ -220,6 +220,7 @@ export const en: Messages = {
     source: "File",
     device: "Device",
     resampled: (from, to) => `Sample rate converted ${from} → ${to}`,
+    dsdToPcm: (to) => `DSD converted to PCM (${to})`,
     replayGain: (db) => `ReplayGain ${db} dB`,
     eq: "Equalizer on",
     volume: "Volume below 100 %",

@@ -3,6 +3,7 @@
 
 pub mod convert;
 pub(crate) mod decoder;
+pub mod dsd;
 pub mod eq;
 mod engine;
 mod output;
@@ -76,6 +77,8 @@ pub struct SignalPath {
     pub format: String,
     pub source_rate: Option<u32>,
     pub source_bits: Option<u8>,
+    /// DSD converted to PCM at this rate (None for PCM files).
+    pub dsd_pcm_rate: Option<u32>,
     /// The track is converted to the device's sample rate.
     pub resampled: bool,
     /// ReplayGain applied, in dB (None when off or no gain in the tags).

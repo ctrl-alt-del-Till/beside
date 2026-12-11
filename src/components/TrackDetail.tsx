@@ -27,7 +27,7 @@ export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
     [t.columns.album, track.album || "–"],
     [t.columns.duration, formatTime(track.durationMs)],
     [t.columns.genre, track.genre ?? "–"],
-    [t.columns.quality, [track.format, qualityText(track), track.bitDepth ? `${track.bitDepth} bit` : ""].filter(Boolean).join(" · ")],
+    [t.columns.quality, [track.format, qualityText(track), track.bitDepth && track.bitDepth > 1 ? `${track.bitDepth} bit` : ""].filter(Boolean).join(" · ")],
   ];
   if (track.year) facts.push([t.columns.year, String(track.year)]);
   if (track.bpm) facts.push([t.columns.bpm, String(Math.round(track.bpm))]);

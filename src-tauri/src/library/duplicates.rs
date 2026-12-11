@@ -212,7 +212,7 @@ pub struct DuplicateReport {
 }
 
 fn is_lossless(format: &str) -> bool {
-    matches!(format, "FLAC" | "ALAC" | "WAV")
+    matches!(format, "FLAC" | "ALAC" | "WAV" | "DSF" | "DFF")
 }
 
 /// Which version to keep: lossless, then bitrate, sample rate and bit depth, then cover and

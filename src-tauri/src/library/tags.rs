@@ -9,7 +9,7 @@ use std::io::BufReader;
 use std::path::Path;
 
 /// File extensions the scanner picks up (lowercase).
-pub const SUPPORTED_EXTENSIONS: &[&str] = &["flac", "mp3", "wav", "m4a", "mp4", "aac", "alac"];
+pub const SUPPORTED_EXTENSIONS: &[&str] = &["flac", "mp3", "wav", "m4a", "mp4", "aac", "alac", "dsf", "dff"];
 
 pub fn is_supported(path: &Path) -> bool {
     path.extension()
@@ -100,6 +100,8 @@ fn format_name(file_type: FileType, mp4_codec: Option<Mp4Codec>) -> String {
         (FileType::Flac, _) => "FLAC",
         (FileType::Mpeg, _) => "MP3",
         (FileType::Wav, _) => "WAV",
+        (FileType::Dsf, _) => "DSF",
+        (FileType::Dff, _) => "DFF",
         _ => "?",
     }
     .to_string()
@@ -193,6 +195,20 @@ pub fn parse_gain(s: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dsf_properties() {
+        use crate::playback::dsd::{DSD64, tests::{sigma_delta, write_dsf}};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Tone.dsf");
+        let tone = sigma_delta(1_000.0, 0.3, DSD64, 1.0);
+        write_dsf(&path, &tone, &tone);
+        assert!(is_supported(&path));
+        let m = read(&path).unwrap();
+        assert_eq!((m.format.as_str(), m.sample_rate, m.bit_depth), ("DSF", Some(DSD64), Some(1)));
+        assert!((m.duration_ms as i64 - 1_000).abs() < 20, "{}", m.duration_ms);
+        assert_eq!(m.title, "Tone");
+    }
 
     #[test]
     fn plain_ratings() {

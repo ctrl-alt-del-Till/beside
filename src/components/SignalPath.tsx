@@ -2,7 +2,7 @@ import { locale, t } from "../i18n";
 import { Check, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PlayableTrack, SignalPath as Path } from "../lib/player";
-import { isHiRes, isLossless } from "../lib/views";
+import { dsdLabel, isDsd, isHiRes, isLossless } from "../lib/views";
 
 const khz = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const rate = (hz: number) => `${khz.format(hz / 1000)} kHz`;
@@ -10,6 +10,7 @@ const db = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay
 
 /** "24/96" style short quality, e.g. for the player bar. */
 function shortQuality(track: PlayableTrack): string {
+  if (isDsd(track.format)) return `${track.format} ${dsdLabel(track.sampleRate)}`;
   if (!isLossless(track.format) || !track.sampleRate) return track.format;
   const bits = track.bitDepth ? `${track.bitDepth}/` : "";
   return `${track.format} ${bits}${khz.format(track.sampleRate / 1000)}`;
@@ -50,11 +51,15 @@ export function SignalPathButton({ track, signal }: { track: PlayableTrack; sign
 
 function Steps({ s }: { s: Path }) {
   const changes: string[] = [];
-  if (s.resampled && s.sourceRate) changes.push(t.quality.resampled(rate(s.sourceRate), rate(s.outputRate)));
+  if (s.dsdPcmRate) changes.push(t.quality.dsdToPcm(rate(s.dsdPcmRate)));
+  const pcmRate = s.dsdPcmRate ?? s.sourceRate;
+  if (s.resampled && pcmRate) changes.push(t.quality.resampled(rate(pcmRate), rate(s.outputRate)));
   if (s.replayGainDb !== null) changes.push(t.quality.replayGain(db.format(s.replayGainDb)));
   if (s.eq) changes.push(t.quality.eq);
   if (s.attenuated) changes.push(t.quality.volume);
-  const source = [s.format, s.sourceBits ? `${s.sourceBits} bit` : null, s.sourceRate ? rate(s.sourceRate) : null].filter(Boolean).join(" · ");
+  const source = s.dsdPcmRate
+    ? [s.format, dsdLabel(s.sourceRate), s.sourceRate ? `${khz.format(s.sourceRate / 1_000_000)} MHz` : null].filter(Boolean).join(" · ")
+    : [s.format, s.sourceBits ? `${s.sourceBits} bit` : null, s.sourceRate ? rate(s.sourceRate) : null].filter(Boolean).join(" · ");
   return (
     <>
       <div className="signal-step">

@@ -142,7 +142,7 @@ export function rulesFromSearch(query: string, f: SearchFilters): SmartRules {
   if (f.hiRes)
     rules.push(
       group("all", [
-        group("any", ["FLAC", "ALAC", "WAV"].map((v) => rule("format", "is", v))),
+        group("any", ["FLAC", "ALAC", "WAV", "DSF", "DFF"].map((v) => rule("format", "is", v))),
         group("any", [rule("bitDepth", "greater", "23"), rule("sampleRate", "greater", "48")]),
       ]),
     );

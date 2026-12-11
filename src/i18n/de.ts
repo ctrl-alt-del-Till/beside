@@ -222,6 +222,7 @@ export const de = {
     source: "Datei",
     device: "Gerät",
     resampled: (from: string, to: string) => `Abtastrate ${from} → ${to} umgerechnet`,
+    dsdToPcm: (to: string) => `DSD in PCM gewandelt (${to})`,
     replayGain: (db: string) => `ReplayGain ${db} dB`,
     eq: "Equalizer an",
     volume: "Lautstärke unter 100 %",

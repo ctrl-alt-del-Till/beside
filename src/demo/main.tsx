@@ -192,7 +192,7 @@ function spectrogram({ trackId }: { trackId: number }) {
 }
 
 const signal = {
-  format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, resampled: true, replayGainDb: -3.4,
+  format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, dsdPcmRate: null, resampled: true, replayGainDb: -3.4,
   eq: true, attenuated: true, device: "Speakers (Topping E30 II)", outputRate: 48_000, outputChannels: 2, outputFormat: "F32",
 };
 

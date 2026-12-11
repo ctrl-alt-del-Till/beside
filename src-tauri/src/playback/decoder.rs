@@ -1,4 +1,5 @@
-//! Decodes one audio file with symphonia into interleaved f32 at the file's own rate.
+//! Decodes one audio file into interleaved f32 at the file's own rate: symphonia for PCM and
+//! compressed formats, our own reader for DSD (converted to PCM, see `dsd`).
 
 use std::fs::File;
 use std::path::Path;
@@ -12,18 +13,66 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Time, TimeBase};
 
 pub struct TrackDecoder {
-    format: Box<dyn FormatReader>,
-    decoder: Box<dyn AudioDecoder>,
-    track_id: u32,
-    time_base: Option<TimeBase>,
+    inner: Inner,
     pub sample_rate: u32,
     pub channels: usize,
-    /// Frames to drop after an accurate seek landed before the target.
-    skip_frames: usize,
+}
+
+enum Inner {
+    Symphonia(Box<SymphoniaDecoder>),
+    Dsd(Box<super::dsd::DsdDecoder>),
 }
 
 impl TrackDecoder {
     pub fn open(path: &Path) -> Result<Self, String> {
+        let inner = if super::dsd::is_dsd_path(path) {
+            Inner::Dsd(Box::new(super::dsd::DsdDecoder::open(path)?))
+        } else {
+            Inner::Symphonia(Box::new(SymphoniaDecoder::open(path)?))
+        };
+        let (sample_rate, channels) = match &inner {
+            Inner::Symphonia(d) => (d.sample_rate, d.channels),
+            Inner::Dsd(d) => (d.sample_rate, d.channels),
+        };
+        Ok(Self { inner, sample_rate, channels })
+    }
+
+    /// Decodes the next piece into `out` (interleaved, `self.channels` wide).
+    /// Returns `false` at the end of the stream.
+    pub fn next_chunk(&mut self, out: &mut Vec<f32>) -> Result<bool, String> {
+        let more = match &mut self.inner {
+            Inner::Symphonia(d) => d.next_chunk(out)?,
+            Inner::Dsd(d) => d.next_chunk(out)?,
+        };
+        (self.sample_rate, self.channels) = match &self.inner {
+            Inner::Symphonia(d) => (d.sample_rate, d.channels),
+            Inner::Dsd(d) => (d.sample_rate, d.channels),
+        };
+        Ok(more)
+    }
+
+    /// Seeks to `ms` and returns the position actually reached in ms.
+    pub fn seek(&mut self, ms: u64) -> Result<u64, String> {
+        match &mut self.inner {
+            Inner::Symphonia(d) => d.seek(ms),
+            Inner::Dsd(d) => d.seek(ms),
+        }
+    }
+}
+
+struct SymphoniaDecoder {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn AudioDecoder>,
+    track_id: u32,
+    time_base: Option<TimeBase>,
+    sample_rate: u32,
+    channels: usize,
+    /// Frames to drop after an accurate seek landed before the target.
+    skip_frames: usize,
+}
+
+impl SymphoniaDecoder {
+    fn open(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let mss = MediaSourceStream::new(Box::new(file), Default::default());
         let mut hint = Hint::new();
@@ -55,9 +104,7 @@ impl TrackDecoder {
         })
     }
 
-    /// Decodes the next packet into `out` (interleaved, `self.channels` wide).
-    /// Returns `false` at the end of the stream.
-    pub fn next_chunk(&mut self, out: &mut Vec<f32>) -> Result<bool, String> {
+    fn next_chunk(&mut self, out: &mut Vec<f32>) -> Result<bool, String> {
         loop {
             let packet = match self.format.next_packet() {
                 Ok(Some(p)) => p,
@@ -90,8 +137,7 @@ impl TrackDecoder {
         }
     }
 
-    /// Seeks to `ms` and returns the position actually reached in ms.
-    pub fn seek(&mut self, ms: u64) -> Result<u64, String> {
+    fn seek(&mut self, ms: u64) -> Result<u64, String> {
         let to = SeekTo::Time { time: Time::from_millis_u64(ms), track_id: Some(self.track_id) };
         let seeked = self.format.seek(SeekMode::Accurate, to).map_err(|e| e.to_string())?;
         self.decoder.reset();

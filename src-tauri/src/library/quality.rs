@@ -245,7 +245,7 @@ pub fn find_cutoff(db: &[f32], sample_rate: u32) -> Option<u32> {
 }
 
 pub fn verdict(format: &str, sample_rate: u32, bits: Option<u8>, cutoff: Option<u32>, effective_bits: Option<u8>) -> Verdict {
-    if !matches!(format, "FLAC" | "ALAC" | "WAV") {
+    if !matches!(format, "FLAC" | "ALAC" | "WAV" | "DSF" | "DFF") {
         return Verdict::NotApplicable;
     }
     match cutoff {
