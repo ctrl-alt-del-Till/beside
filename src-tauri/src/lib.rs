@@ -7,6 +7,7 @@ pub const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"), " ( h
 mod scrobble;
 mod library;
 mod media_keys;
+mod mini_player;
 mod open_files;
 mod playback;
 mod player_commands;
@@ -16,6 +17,10 @@ use playback::convert::ReplayGainMode;
 use playback::{Player, PlayerEvent};
 use tauri::http::{Response, StatusCode};
 use tauri::{Emitter, Manager};
+use tauri_plugin_window_state::StateFlags;
+
+/// What the window-state plugin remembers. Not visibility: `mini_player` decides which window shows.
+pub const WINDOW_STATE_FLAGS: StateFlags = StateFlags::all().difference(StateFlags::VISIBLE);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -24,10 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let files = open_files::files_from_args(argv.into_iter().skip(1), std::path::Path::new(&cwd));
             if files.is_empty() {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
+                mini_player::focus(app);
             } else {
                 open_files::open_files(app, files);
             }
@@ -37,7 +39,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         // Window size, position and maximized state survive a restart.
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(WINDOW_STATE_FLAGS).build())
         // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
         // (on Windows `http://cover.localhost/...`). Build URLs with `convertFileSrc(name, "cover")`.
         .register_uri_scheme_protocol("cover", |ctx, request| {
@@ -121,6 +123,8 @@ pub fn run() {
             // Started by opening files ("Open with"): they replace the restored queue.
             let cwd = std::env::current_dir().unwrap_or_default();
             open_files::open_files(app.handle(), open_files::files_from_args(std::env::args().skip(1), &cwd));
+            // The main window starts hidden (tauri.conf.json): show it or the mini player.
+            mini_player::show_initial(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -207,6 +211,11 @@ pub fn run() {
             player_commands::player_queue,
             player_commands::player_set_spectrum,
             player_commands::player_get_eq,
+            mini_player::mini_player_open,
+            mini_player::mini_player_close,
+            mini_player::mini_player_on_top,
+            mini_player::mini_player_set_on_top,
+            mini_player::app_quit,
             player_commands::player_set_eq,
             scrobble::lastfm_status,
             scrobble::lastfm_reload,

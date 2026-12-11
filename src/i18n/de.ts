@@ -184,6 +184,14 @@ export const de = {
     spectrumTitle: (current: string, next: string) => `Spektrum: ${current} · Klick: ${next}`,
   },
 
+  mini: {
+    open: "Mini-Player",
+    back: "Großes Fenster",
+    quit: "BeSide beenden",
+    pin: "Immer im Vordergrund",
+    unpin: "Nicht mehr im Vordergrund",
+  },
+
   eq: {
     title: "Equalizer",
     open: "Equalizer",

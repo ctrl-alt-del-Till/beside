@@ -182,6 +182,14 @@ export const en: Messages = {
     spectrumTitle: (current, next) => `Spectrum: ${current} · click: ${next}`,
   },
 
+  mini: {
+    open: "Mini player",
+    back: "Full window",
+    quit: "Quit BeSide",
+    pin: "Always on top",
+    unpin: "Stop staying on top",
+  },
+
   eq: {
     title: "Equalizer",
     open: "Equalizer",

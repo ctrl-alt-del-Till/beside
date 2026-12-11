@@ -1,8 +1,9 @@
 import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { ExplicitBadge } from "./ExplicitBadge";
-import { ListMusic, Music, SkipBack, SkipForward, SlidersVertical, Volume1, Volume2, VolumeX } from "lucide-react";
+import { ListMusic, Music, PictureInPicture2, SkipBack, SkipForward, SlidersVertical, Volume1, Volume2, VolumeX } from "lucide-react";
 import { EqualizerDialog } from "./EqualizerDialog";
+import { openMiniPlayer } from "../lib/mini";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
 import { Spectrum } from "./Spectrum";
@@ -122,6 +123,9 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
           <SlidersVertical size={18} />
         </button>
         {eqOpen && <EqualizerDialog onClose={() => setEqOpen(false)} />}
+        <button className="icon-btn" aria-label={t.mini.open} title={t.mini.open} onClick={() => openMiniPlayer().catch(console.error)}>
+          <PictureInPicture2 size={18} />
+        </button>
         <button
           className={`icon-btn${queueOpen ? " active" : ""}`}
           aria-label={t.player.queue}
