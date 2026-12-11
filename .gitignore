@@ -29,3 +29,4 @@ testdata/
 # Last.fm API credentials (local only)
 lastfm.json
 dist-demo
+public/third-party-licenses.txt

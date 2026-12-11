@@ -50,6 +50,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <div>
           <div className="about-name">BeSide</div>
           <div className="muted">{version && t.about.version(version)} · {t.about.tagline}</div>
+          <div className="muted">{t.about.copyright}</div>
           <button className="link-btn" onClick={() => openExternal(REPO)}>
             {t.about.project}
           </button>
@@ -130,6 +131,29 @@ function UpdateSettings() {
   );
 }
 
+/** The full third-party license texts (public/third-party-licenses.txt, made by scripts/licenses.mjs). */
+function LicenseTexts() {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const toggle = () => {
+    setOpen((o) => !o);
+    if (text === undefined) {
+      fetch("third-party-licenses.txt")
+        .then((r) => (r.ok ? r.text() : null))
+        .then((s) => setText(s && !s.trimStart().startsWith("<") ? s : null), () => setText(null));
+    }
+  };
+  return (
+    <>
+      <button className="btn" onClick={toggle}>
+        {open ? t.about.hideTexts : t.about.showTexts}
+      </button>
+      {open && text === null && <p className="muted">{t.about.textsMissing}</p>}
+      {open && text && <pre className="license-texts">{text}</pre>}
+    </>
+  );
+}
+
 function LicenseList() {
   const [filter, setFilter] = useState("");
   const all: (Pkg & { kind: string })[] = useMemo(
@@ -153,6 +177,7 @@ function LicenseList() {
           </li>
         ))}
       </ul>
+      <LicenseTexts />
     </>
   );
 }

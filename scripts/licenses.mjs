@@ -1,10 +1,13 @@
 // Collects the licenses of everything that ships inside BeSide: the Rust crates the app links
 // (normal and build dependencies, all platforms) and the npm packages of the frontend bundle
-// (no dev dependencies). Writes src/generated/licenses.json for the "About" dialog.
+// (no dev dependencies). Writes
+//   src/generated/licenses.json        names, versions and license ids (for the "About" dialog)
+//   public/third-party-licenses.txt    the full license texts, as MIT/Apache/BSD require when
+//                                      the program is passed on (loaded by the "About" dialog)
 // Runs before every `npm run build`; run it by hand with `node scripts/licenses.mjs`.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -35,7 +38,7 @@ function rustCrates() {
   seen.delete(rootId);
   return [...seen]
     .map((id) => byId.get(id))
-    .map((p) => ({ name: p.name, version: p.version, license: p.license ?? p.license_file ?? "?", url: p.repository ?? p.homepage ?? "" }));
+    .map((p) => ({ name: p.name, version: p.version, license: p.license ?? p.license_file ?? "?", url: p.repository ?? p.homepage ?? "", dir: dirname(p.manifest_path) }));
 }
 
 function npmPackages() {
@@ -47,6 +50,7 @@ function npmPackages() {
       version: p.version,
       license: p.license ?? "?",
       url: "",
+      dir: join(root, path),
     }));
 }
 
@@ -55,8 +59,52 @@ const sort = (list) => {
   return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 };
 
-const result = { rust: sort(rustCrates()), npm: sort(npmPackages()) };
+const LICENSE_FILE = /^(licen[cs]e|copying|notice|unlicense|copyright)([-._].*)?$/i;
+
+/** License files in a package's folder (LICENSE, LICENSE-MIT, COPYING, NOTICE …). */
+function licenseFiles(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && LICENSE_FILE.test(e.name) && !/\.(rs|js|ts|json|toml|html)$/i.test(e.name))
+    .map((e) => ({ name: e.name, text: readFileSync(join(dir, e.name), "utf8").replace(/\r\n/g, "\n").trim() }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const rust = sort(rustCrates());
+const npm = sort(npmPackages());
+const strip = (list) => list.map(({ dir: _dir, ...rest }) => rest);
+const result = { rust: strip(rust), npm: strip(npm) };
 const target = join(root, "src", "generated", "licenses.json");
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, JSON.stringify(result, null, 1) + "\n");
-console.log(`licenses: ${result.rust.length} crates, ${result.npm.length} npm packages`);
+
+// Full texts, each distinct text once with the packages that use it.
+const byText = new Map();
+const withoutFile = [];
+for (const p of [...rust.map((x) => ({ ...x, kind: "Rust" })), ...npm.map((x) => ({ ...x, kind: "npm" }))]) {
+  const files = licenseFiles(p.dir);
+  if (!files.length) {
+    withoutFile.push(p);
+    continue;
+  }
+  for (const f of files) {
+    const entry = byText.get(f.text) ?? { file: f.name, users: [] };
+    entry.users.push(`${p.name} ${p.version} (${p.kind}, ${p.license})`);
+    byText.set(f.text, entry);
+  }
+}
+const rule = "=".repeat(78);
+let out = `BeSide includes the following third-party software. Their licenses are reproduced below.\n` +
+  `The Rust standard library is included under the MIT or Apache-2.0 license (see the texts below).\n\n`;
+for (const [text, { file, users }] of byText) {
+  out += `${rule}\n${file} — used by:\n  ${users.join("\n  ")}\n${rule}\n\n${text}\n\n`;
+}
+if (withoutFile.length) {
+  out += `${rule}\nThese packages ship no license file; the standard text of the named license applies\n` +
+    `(https://spdx.org/licenses/), as reproduced above for the same license:\n  ` +
+    withoutFile.map((p) => `${p.name} ${p.version} (${p.kind}, ${p.license})`).join("\n  ") + `\n${rule}\n`;
+}
+const textTarget = join(root, "public", "third-party-licenses.txt");
+mkdirSync(dirname(textTarget), { recursive: true });
+writeFileSync(textTarget, out);
+console.log(`licenses: ${rust.length} crates, ${npm.length} npm packages, ${byText.size} distinct texts, ${withoutFile.length} without a file`);

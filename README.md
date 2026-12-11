@@ -132,8 +132,8 @@ cargo test              # Rust tests (search, ratings, smart playlists, scrobbli
 cargo clippy --all-targets
 ```
 
-`npm run build` also regenerates `src/generated/licenses.json` (the licenses shown under
-Settings → About BeSide) from `cargo metadata` and `package-lock.json`.
+`npm run build` also regenerates `src/generated/licenses.json` and `public/third-party-licenses.txt` (the
+licenses and their full texts shown under Settings → About BeSide) from `cargo metadata` and `package-lock.json`.
 
 Tests marked `#[ignore]` are timing checks (10,000-file scan, search over 50,000 tracks) or need local audio files in `testdata/`. Run them with `cargo test --release -- --ignored --nocapture`.
 

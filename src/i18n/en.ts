@@ -733,6 +733,10 @@ export const en: Messages = {
       `BeSide is built on ${nf.format(rust)} Rust crates and ${nf.format(npm)} JavaScript packages, all under free licenses. The full license text is in each package's source code.`,
     builtWith: "Built with Tauri. Font: Inter (SIL Open Font License 1.1), icons: Lucide (ISC).",
     filter: "Search package or license",
+    copyright: "© 2026 ctrl-alt-del-Till. All rights reserved. BeSide is free to use.",
+    showTexts: "Show full license texts",
+    hideTexts: "Hide license texts",
+    textsMissing: "The license texts are missing from this build. They are created by “node scripts/licenses.mjs” (runs with every “npm run build”).",
     packages: (n) => (n === 1 ? "1 package" : `${nf.format(n)} packages`),
   },
 };

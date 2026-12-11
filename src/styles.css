@@ -938,3 +938,5 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .dup-more { align-self: flex-start; }
 /* `.muted` carries a paragraph margin; not inside rows and tiles. */
 .stat-bars .muted, .stat-rank .muted, .stat-tile .muted, .stat-album .muted, .dup-row .muted, .dup-album .muted { margin: 0; }
+.license-texts { margin: 12px 0 0; max-height: 360px; overflow: auto; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: 11px; line-height: 1.45; color: var(--text-muted); white-space: pre-wrap; user-select: text; }
+.license-list + .btn { margin-top: 12px; }

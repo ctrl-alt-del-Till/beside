@@ -739,6 +739,10 @@ export const de = {
       `BeSide baut auf ${nf.format(rust)} Rust-Crates und ${nf.format(npm)} JavaScript-Paketen auf, alle unter freien Lizenzen. Der volle Lizenztext liegt jeweils im Quellcode des Pakets.`,
     builtWith: "Gebaut mit Tauri. Schrift: Inter (SIL Open Font License 1.1), Symbole: Lucide (ISC).",
     filter: "Paket oder Lizenz suchen",
+    copyright: "© 2026 ctrl-alt-del-Till. Alle Rechte vorbehalten. BeSide ist kostenlos.",
+    showTexts: "Volle Lizenztexte anzeigen",
+    hideTexts: "Lizenztexte ausblenden",
+    textsMissing: "Die Lizenztexte fehlen in diesem Build. Sie entstehen mit „node scripts/licenses.mjs“ (läuft bei jedem „npm run build“).",
     packages: (n: number) => (n === 1 ? "1 Paket" : `${nf.format(n)} Pakete`),
   },
 };
