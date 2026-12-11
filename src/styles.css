@@ -984,16 +984,20 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .eq-band.preamp .eq-label { color: var(--text); }
 /* A rotated horizontal range: works the same in WebView2 and WKWebView. */
 .eq-track { position: relative; width: 28px; height: 160px; }
-.eq-range {
+input[type="range"].eq-range, input[type="range"].eq-range:hover:not(:disabled) {
   position: absolute; left: 50%; top: 50%; width: 160px; transform: translate(-50%, -50%) rotate(-90deg);
-  flex: none; height: 4px;
-  background: linear-gradient(to right, var(--line) var(--lo), var(--text) var(--lo), var(--text) var(--hi), var(--line) var(--hi));
+  flex: none; height: 16px; background: transparent;
 }
-.eq-range:hover:not(:disabled) {
+/* Track drawn on the runnable track, so the thumb sits on it; the fill grows from 0 dB. */
+input[type="range"].eq-range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--line) var(--lo), var(--text-muted) var(--lo), var(--text-muted) var(--hi), var(--line) var(--hi));
+}
+.eq-body:not(.off) input[type="range"].eq-range::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--line) var(--hi));
 }
-.eq-range::-webkit-slider-thumb { opacity: 1; width: 14px; height: 14px; }
-.eq-body:not(.off) .eq-range { background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--line) var(--hi)); }
+input[type="range"].eq-range::-webkit-slider-thumb { opacity: 1; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--text); }
+input[type="range"].eq-range:hover::-webkit-slider-thumb, input[type="range"].eq-range:focus-visible::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 0 3px var(--accent-tint); }
 .eq-auto { margin-top: 12px; }
 .eq-footer { display: flex; justify-content: flex-end; margin-top: 8px; }
 

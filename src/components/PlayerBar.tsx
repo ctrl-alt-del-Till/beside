@@ -124,7 +124,6 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
         <button className={`icon-btn${eqOpen ? " active" : ""}`} aria-label={t.eq.open} title={t.eq.open} onClick={() => setEqOpen(true)}>
           <SlidersVertical size={18} />
         </button>
-        {eqOpen && <EqualizerDialog onClose={() => setEqOpen(false)} />}
         <button className="icon-btn" aria-label={t.mini.open} title={t.mini.open} onClick={() => openMiniPlayer().catch(console.error)}>
           <PictureInPicture2 size={18} />
         </button>
@@ -155,6 +154,8 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
           aria-label={t.player.volume}
         />
       </div>
+      {/* Outside .volume: its input styles must not reach the dialog's sliders. */}
+      {eqOpen && <EqualizerDialog onClose={() => setEqOpen(false)} />}
     </footer>
   );
 }
