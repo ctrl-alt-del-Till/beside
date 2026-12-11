@@ -101,12 +101,19 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 
 ## Download
 
-Installers for Windows and macOS are attached to the [releases](https://github.com/ctrl-alt-del-Till/beside/releases) (from the first release on; until then, build from source).
+Installers for Windows and macOS are attached to the [releases](https://github.com/ctrl-alt-del-Till/beside/releases):
+- **Windows**: `BeSide_<version>_x64-setup.exe` installs for your user only, without admin rights, into `%LOCALAPPDATA%\BeSide`. The `.msi` installs for all users into `C:\Program Files\BeSide`.
+- **macOS** (Apple Silicon and Intel): `BeSide_<version>_universal.dmg`, drag BeSide into Applications.
+
 Once installed, BeSide updates itself.
 
-The installers are not signed with a paid certificate yet:
-- **Windows** may show a SmartScreen warning: choose "More info", then "Run anyway".
-- **macOS** may refuse to open the app the first time: right-click it in Applications and choose "Open".
+### First start: security warnings
+
+The installers are not signed with a paid certificate, so Windows and macOS warn the first time. This is expected:
+- **Windows** shows "Windows protected your PC" (SmartScreen): click "More info", then "Run anyway". This is needed once per download.
+- **macOS** says BeSide "cannot be opened" or that Apple cannot check it: click "Done", then open System Settings → Privacy & Security, scroll down to the message about BeSide and click "Open Anyway". Confirm with your password. This is needed once.
+  On macOS 14 and older, right-clicking BeSide in Applications and choosing "Open" also works.
+  If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/BeSide.app` in Terminal, then open it again.
 
 ## Building from source
 
