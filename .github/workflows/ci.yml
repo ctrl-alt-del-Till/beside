@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Faster CI builds: see .github/cargo-ci.toml. Release (release.yml) and local builds unaffected.
+env:
+  CARGO_INCREMENTAL: 0
+
 jobs:
   check:
     strategy:
@@ -29,7 +33,7 @@ jobs:
         run: npm run build
       - name: Clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --all-targets --locked --config ../.github/cargo-ci.toml -- -D warnings
       - name: Tests
         working-directory: src-tauri
-        run: cargo test --locked
+        run: cargo test --locked --config ../.github/cargo-ci.toml
