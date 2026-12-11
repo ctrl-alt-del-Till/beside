@@ -28,6 +28,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          # A new cache when the CI build settings change (otherwise a stale cache is kept forever).
+          key: ${{ hashFiles('.github/cargo-ci.toml') }}
       - run: npm ci
       - name: Frontend build (licenses, type check, bundle)
         run: npm run build
