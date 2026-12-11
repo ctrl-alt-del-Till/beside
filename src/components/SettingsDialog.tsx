@@ -19,6 +19,7 @@ import {
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
+import { NavidromeSettings } from "./NavidromeSettings";
 import { AboutDialog } from "./AboutDialog";
 import { analysisLabel, scanLabel } from "./ScanIndicator";
 import { SETTING_ANALYSIS_WRITE_TAGS } from "../lib/analysis";
@@ -144,6 +145,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       <section className="settings-section">
         <h3>{t.quality.title}</h3>
         <QualitySetting library={library} />
+      </section>
+
+      <section className="settings-section">
+        <h3>Navidrome</h3>
+        <NavidromeSettings />
       </section>
 
       <section className="settings-section">

@@ -1,7 +1,6 @@
 //! Decodes one audio file into interleaved f32 at the file's own rate: symphonia for PCM and
 //! compressed formats, our own reader for DSD (converted to PCM, see `dsd`).
 
-use std::fs::File;
 use std::path::Path;
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
@@ -88,8 +87,7 @@ struct SymphoniaDecoder {
 
 impl SymphoniaDecoder {
     fn open(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mss = MediaSourceStream::new(Box::new(file), Default::default());
+        let mss = MediaSourceStream::new(super::open_media(path)?, Default::default());
         let mut hint = Hint::new();
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             hint.with_extension(ext);

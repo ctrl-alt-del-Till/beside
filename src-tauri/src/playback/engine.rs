@@ -11,7 +11,6 @@ use super::spectrum::Spectrum;
 use super::tracker::PlayTracker;
 use super::{Command, PlayableTrack, PlayerEvent, PlayerState, SignalPath, Status};
 use std::collections::VecDeque;
-use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -64,7 +63,7 @@ struct Source {
 
 impl Source {
     fn open(index: usize, track: &PlayableTrack, out_rate: u32, out_channels: usize, gain: f32, dop: bool) -> Result<Self, String> {
-        let decoder = TrackDecoder::open_with(Path::new(&track.path), dop)?;
+        let decoder = TrackDecoder::open_with(track.media_path(), dop)?;
         // DoP words must stay untouched.
         let gain = if dop { 1.0 } else { gain };
         let converter = (decoder.sample_rate != out_rate)
@@ -157,7 +156,7 @@ fn exclusive_request(track: &PlayableTrack, exclusive: bool, dop_wanted: bool) -
     if !exclusive {
         return None;
     }
-    let path = Path::new(&track.path);
+    let path = track.media_path();
     if super::dsd::is_dsd_path(path) {
         let r = super::dsd::DsdReader::open(path).ok()?;
         return Some(if dop_wanted {

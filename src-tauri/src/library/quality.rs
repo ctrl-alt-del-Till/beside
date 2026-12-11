@@ -400,7 +400,8 @@ fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Ca
             params.extend(ids.iter().map(|id| Box::new(*id) as Box<dyn ToSql>));
             format!("id IN ({})", vec!["?"; ids.len()].join(", "))
         }
-        None => "quality_at IS NULL".into(),
+        // The whole library: Navidrome songs only on request (each would be downloaded).
+        None => "quality_at IS NULL AND path NOT LIKE 'navidrome:%'".into(),
     };
     let mut stmt = conn.prepare(&format!("SELECT id, path, format, bit_depth FROM tracks WHERE {scope} ORDER BY path"))?;
     let rows = stmt.query_map(rusqlite::params_from_iter(params.iter().map(|p| p.as_ref())), |r| {

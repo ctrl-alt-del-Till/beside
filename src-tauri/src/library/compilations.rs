@@ -78,7 +78,7 @@ fn target_album_artist(album_artists: &[&str]) -> Option<String> {
 }
 
 /// Joins albums that fell apart by album artist (see module docs). Returns the tracks changed.
-pub(super) fn join_split_albums(tx: &Connection, albums: &mut AlbumCache) -> rusqlite::Result<usize> {
+pub(crate) fn join_split_albums(tx: &Connection, albums: &mut AlbumCache) -> rusqlite::Result<usize> {
     struct Row {
         id: i64,
         album_artist: String,

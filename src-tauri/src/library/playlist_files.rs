@@ -194,7 +194,8 @@ pub fn match_entries(conn: &Connection, entries: &[M3uEntry]) -> rusqlite::Resul
 pub fn write_m3u(tracks: &[TrackRow], target: &Path) -> String {
     let dir = target.parent().unwrap_or(Path::new(""));
     let mut out = String::from("#EXTM3U\n");
-    for t in tracks {
+    // Navidrome songs have no file path another program could open.
+    for t in tracks.iter().filter(|t| !crate::navidrome::is_remote(&t.path)) {
         let secs = t.duration_ms.div_ceil(1000);
         let label = if t.artist.is_empty() { t.title.clone() } else { format!("{} - {}", t.artist, t.title) };
         let path = Path::new(&t.path);

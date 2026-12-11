@@ -7,6 +7,7 @@ pub const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"), " ( h
 mod scrobble;
 mod library;
 mod media_keys;
+mod navidrome;
 mod mini_player;
 mod open_files;
 mod playback;
@@ -112,6 +113,7 @@ pub fn run() {
             player.send(playback::Command::Device(player_commands::load_device(&library)));
             player.send(player_commands::output_mode_command(player_commands::load_output_mode(&library)));
             player_commands::restore_session(&library, &player);
+            navidrome::commands::load(&library);
             app.manage(library);
             app.manage(player_commands::SessionSaver::default());
             app.manage(open_files::ExternalTracks::default());
@@ -220,6 +222,10 @@ pub fn run() {
             library::quality::quality_spectrogram,
             player_commands::player_devices,
             player_commands::player_get_output_mode,
+            navidrome::commands::navidrome_status,
+            navidrome::commands::navidrome_connect,
+            navidrome::commands::navidrome_sync,
+            navidrome::commands::navidrome_disconnect,
             player_commands::player_set_output_mode,
             player_commands::player_set_device,
             mini_player::mini_player_open,

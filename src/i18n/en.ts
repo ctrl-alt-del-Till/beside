@@ -24,6 +24,7 @@ export const en: Messages = {
     reading: (done, total) => `Reading tags … ${done} / ${total}`,
     finishing: "Cleaning up …",
     covers: (done, total) => `Loading covers … ${done} / ${total}`,
+    remote: (n) => `Syncing with Navidrome … ${n}`,
     analysing: (done, total) => `Detecting key/BPM … ${done} / ${total}`,
     checkingQuality: (done, total) => `Checking sound quality … ${done} / ${total}`,
   },
@@ -675,6 +676,13 @@ export const en: Messages = {
     "listenbrainz.invalid_token": () => "This token is invalid. Copy it again from listenbrainz.org/settings.",
     "lastfm.not_configured": () => "Last.fm is not set up (lastfm.json is missing).",
     "lastfm.api": (code, message) => `Last.fm error ${code}: ${message}`,
+    "navidrome.unreachable": (detail) => `Navidrome not reachable: ${detail}`,
+    "navidrome.not_subsonic": (status) => `No Navidrome/Subsonic server answers at this address (status ${status})`,
+    "navidrome.auth": () => "User name or password is wrong",
+    "navidrome.failed": (detail) => `Navidrome reports an error: ${detail}`,
+    "navidrome.not_found": () => "This track is no longer on the Navidrome server",
+    "navidrome.not_connected": () => "Not connected to Navidrome. Sign in under Settings.",
+    "navidrome.read_only": () => "Navidrome tracks are not files here: tags and lyrics can be written for local tracks only",
     "discogs.unreachable": (detail) => `Discogs unreachable: ${detail}`,
     "discogs.http_status": (status) => `Discogs responded with status ${status}`,
     "discogs.invalid_token": () => "The Discogs token is invalid. Create a new one at discogs.com/settings/developers.",
@@ -696,6 +704,25 @@ export const en: Messages = {
     "playlists.no_serato": (path) => `There is no _Serato_ folder in ${path}. Choose the _Serato_ folder itself or the folder that contains it.`,
   },
 
+
+  navidrome: {
+    intro:
+      "Plays your Navidrome library in BeSide (Subsonic API). Tracks you also have locally play from the file; Navidrome steps in when the file cannot be reached. Ratings and play counts stay in BeSide.",
+    urlPlaceholder: "Server address, e.g. http://nas:4533",
+    user: "User name",
+    password: "Password",
+    passwordHint: "The password is not stored, only a key derived from it.",
+    counts: (only, linked) => `${only} tracks only on Navidrome · ${linked} local tracks with a copy there`,
+    syncing: "Syncing …",
+    lastSync: (when) => `Last synced: ${when}`,
+    notSynced: "Not synced yet",
+    syncNow: "Sync now",
+    hint: "Syncs on every start. Navidrome tracks can be played, rated and added to playlists; writing tags, lyrics and covers into files works for local tracks only.",
+    disconnectConfirm:
+      "Disconnect from Navidrome? Tracks that are only on Navidrome leave the library, with their ratings, play counts and playlist entries in BeSide. Local tracks stay as they are.",
+    badge: "Navidrome",
+    streamed: "Streamed from Navidrome",
+  },
 
   discogs: {
     intro: "For importing tags from Discogs. Create a personal token in your Discogs account under Settings → Developers and paste it here.",

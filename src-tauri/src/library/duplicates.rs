@@ -406,6 +406,10 @@ pub async fn duplicates_resolve(keep: i64, remove: Vec<i64>, lib: State<'_, Libr
     let mut trashed = Vec::new();
     let mut failed = Vec::new();
     for (id, path) in paths {
+        if crate::navidrome::is_remote(&path.to_string_lossy()) {
+            failed.push(format!("{}: Navidrome", path.display()));
+            continue;
+        }
         match trash::delete(&path) {
             Ok(()) => trashed.push(id),
             Err(e) => failed.push(format!("{}: {e}", path.display())),

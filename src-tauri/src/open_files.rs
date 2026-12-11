@@ -56,6 +56,7 @@ impl ExternalTracks {
             artist: meta.artist,
             album: meta.album,
             album_id: None,
+            fallback: None,
             duration_ms: meta.duration_ms,
             format: meta.format,
             cover: None,

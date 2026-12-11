@@ -130,7 +130,8 @@ fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Ca
             params.extend(ids.iter().map(|id| Box::new(*id) as Box<dyn ToSql>));
             format!("id IN ({})", vec!["?"; ids.len()].join(", "))
         }
-        None => "analyzed_at IS NULL".into(),
+        // The whole library: Navidrome songs only on request (each would be downloaded).
+        None => "analyzed_at IS NULL AND path NOT LIKE 'navidrome:%'".into(),
     };
     let sql = format!(
         "SELECT id, path, duration_ms, {NEEDS_BPM}, {NEEDS_KEY} FROM tracks

@@ -362,6 +362,9 @@ pub struct SaveItem {
 
 /// Writes the lyrics into the files' tags and, if enabled, synced lyrics as `.lrc` next to them.
 pub fn save_one(path: &Path, item: &SaveItem, write_lrc: bool) -> Result<(), String> {
+    if crate::navidrome::is_remote(&path.to_string_lossy()) {
+        return Err(crate::errors::err0("navidrome.read_only"));
+    }
     super::tag_writer::write_lyrics(path, Some(&item.plain))?;
     if write_lrc && let Some(s) = item.synced.as_deref().filter(|s| looks_like_lrc(s)) {
         std::fs::write(lrc_path(path), s).map_err(|e| crate::errors::err("lyrics.lrc_write", e))?;

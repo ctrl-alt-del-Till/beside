@@ -35,6 +35,7 @@ souvlaki = "0.9.3"
 rtrb = "0.4.1"
 ureq = "3.6.0"
 md5 = "0.8.1"
+tempfile = "3.27.0"
 tauri-plugin-opener = "2"
 rustfft = "6.4"
 tauri-plugin-single-instance = "2"
@@ -61,7 +62,6 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
-tempfile = "3.27.0"
 
 # Decoding and resampling are far too slow unoptimized; keep dependencies fast in `tauri dev`.
 [profile.dev.package."*"]

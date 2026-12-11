@@ -17,6 +17,7 @@ pub mod tracker;
 
 use convert::{ReplayGain, ReplayGainMode};
 use serde::Serialize;
+use std::path::Path;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -45,6 +46,30 @@ pub struct PlayableTrack {
     pub explicit: bool,
     #[serde(skip)]
     pub replay_gain: ReplayGain,
+    /// Navidrome copy of a local track, played when the file cannot be reached.
+    #[serde(skip)]
+    pub fallback: Option<String>,
+}
+
+impl PlayableTrack {
+    /// What to open: the file, or its Navidrome copy if the file is not there.
+    pub fn media_path(&self) -> &Path {
+        match &self.fallback {
+            Some(f) if !crate::navidrome::is_remote(&self.path) && !Path::new(&self.path).exists() => Path::new(f),
+            _ => Path::new(&self.path),
+        }
+    }
+}
+
+/// A file or a Navidrome stream, as a seekable source for the decoders.
+pub fn open_media(path: &Path) -> Result<Box<dyn symphonia::core::io::MediaSource>, String> {
+    let text = path.to_string_lossy();
+    if let Some(id) = crate::navidrome::song_id(&text) {
+        let config = crate::navidrome::current().ok_or_else(|| crate::errors::err0("navidrome.not_connected"))?;
+        return Ok(Box::new(crate::navidrome::stream::HttpSource::open(&config.stream_url(id))?));
+    }
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Box::new(file))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]

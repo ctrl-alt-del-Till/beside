@@ -200,6 +200,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE tracks ADD COLUMN quality_bits INTEGER;
     ALTER TABLE tracks ADD COLUMN quality_verdict TEXT;
     "#,
+    // v14: Navidrome. Songs only on the server are rows with a `navidrome:` path; a local track
+    // that also exists there remembers the song id as its fallback.
+    r#"
+    ALTER TABLE tracks ADD COLUMN remote_id TEXT;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

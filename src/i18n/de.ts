@@ -25,6 +25,7 @@ export const de = {
     reading: (done: string, total: string) => `Lese Tags … ${done} / ${total}`,
     finishing: "Räume auf …",
     covers: (done: string, total: string) => `Lade Cover … ${done} / ${total}`,
+    remote: (n: string) => `Gleiche mit Navidrome ab … ${n}`,
     analysing: (done: string, total: string) => `Ermittle Tonart/BPM … ${done} / ${total}`,
     checkingQuality: (done: string, total: string) => `Prüfe Klangqualität … ${done} / ${total}`,
   },
@@ -680,6 +681,13 @@ export const de = {
     "listenbrainz.invalid_token": () => "Dieser Token ist ungültig. Kopiere ihn neu von listenbrainz.org/settings.",
     "lastfm.not_configured": () => "Last.fm ist nicht eingerichtet (lastfm.json fehlt).",
     "lastfm.api": (code: string, message: string) => `Last.fm-Fehler ${code}: ${message}`,
+    "navidrome.unreachable": (detail: string) => `Navidrome nicht erreichbar: ${detail}`,
+    "navidrome.not_subsonic": (status: string) => `Unter dieser Adresse antwortet kein Navidrome-/Subsonic-Server (Status ${status})`,
+    "navidrome.auth": () => "Benutzername oder Passwort stimmt nicht",
+    "navidrome.failed": (detail: string) => `Navidrome meldet einen Fehler: ${detail}`,
+    "navidrome.not_found": () => "Diesen Titel gibt es auf dem Navidrome-Server nicht mehr",
+    "navidrome.not_connected": () => "Nicht mit Navidrome verbunden. Melde dich in den Einstellungen an.",
+    "navidrome.read_only": () => "Navidrome-Titel liegen nicht als Datei vor: Tags und Songtexte lassen sich nur bei lokalen Titeln schreiben",
     "discogs.unreachable": (detail: string) => `Discogs nicht erreichbar: ${detail}`,
     "discogs.http_status": (status: string) => `Discogs antwortet mit Status ${status}`,
     "discogs.invalid_token": () => "Der Discogs-Token ist ungültig. Erzeuge ihn neu unter discogs.com/settings/developers.",
@@ -701,6 +709,25 @@ export const de = {
     "playlists.no_serato": (path: string) => `In ${path} gibt es keinen _Serato_-Ordner. Wähle den Ordner _Serato_ selbst oder den Ordner, der ihn enthält.`,
   },
 
+
+  navidrome: {
+    intro:
+      "Spielt deine Navidrome-Bibliothek in BeSide ab (Subsonic-API). Titel, die du auch lokal hast, spielt BeSide lokal; Navidrome springt ein, wenn die Datei nicht erreichbar ist. Bewertungen und Play-Counts bleiben in BeSide.",
+    urlPlaceholder: "Server-Adresse, z. B. http://nas:4533",
+    user: "Benutzername",
+    password: "Passwort",
+    passwordHint: "Das Passwort wird nicht gespeichert, nur ein daraus abgeleiteter Schlüssel.",
+    counts: (only: string, linked: string) => `${only} Titel nur auf Navidrome · ${linked} lokale Titel mit Kopie dort`,
+    syncing: "Gleiche ab …",
+    lastSync: (when: string) => `Zuletzt abgeglichen: ${when}`,
+    notSynced: "Noch nicht abgeglichen",
+    syncNow: "Jetzt abgleichen",
+    hint: "Abgeglichen wird bei jedem Start. Navidrome-Titel lassen sich abspielen, bewerten und in Playlists legen; Tags, Songtexte und Cover in Dateien schreiben geht nur bei lokalen Titeln.",
+    disconnectConfirm:
+      "Verbindung zu Navidrome trennen? Titel, die nur auf Navidrome liegen, verschwinden aus der Bibliothek – samt ihren Bewertungen, Play-Counts und Playlist-Einträgen in BeSide. Lokale Titel bleiben unverändert.",
+    badge: "Navidrome",
+    streamed: "Von Navidrome gestreamt",
+  },
 
   discogs: {
     intro:

@@ -9,7 +9,7 @@ export interface LibraryStatus {
   scanning: boolean;
 }
 
-export type ScanPhase = "discovering" | "reading" | "finishing" | "covers";
+export type ScanPhase = "discovering" | "reading" | "finishing" | "covers" | "remote";
 
 export interface ScanProgress {
   phase: ScanPhase;

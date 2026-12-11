@@ -1,4 +1,5 @@
 import { errorText } from "../lib/errors";
+import { isRemotePath } from "../lib/navidrome";
 import { t } from "../i18n";
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { PanelRightOpen } from "lucide-react";
@@ -74,13 +75,19 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedRows, app, onDelete]);
 
+  // Navidrome songs: no file to write into or to show.
+  const fileActions = !menu?.rows.some((r) => isRemotePath(r.path));
   const actions: RowAction[] = [
     { label: t.menu.play, onClick: (rows) => playTracks(rows.map((r) => r.id), 0) },
     { label: t.menu.enqueue, onClick: (rows) => enqueue(rows.map((r) => r.id)) },
     { label: t.menu.addToPlaylistKey, onClick: (rows) => app.addToPlaylist(rows.map((r) => r.id)) },
-    { label: t.menu.editTagsKey, onClick: (rows) => app.editTags(rows) },
-    { label: t.menu.findLyrics, onClick: (rows) => app.findLyrics(rows) },
-    { label: t.menu.discogs, onClick: (rows) => app.findDiscogs(rows) },
+    ...(fileActions
+      ? [
+          { label: t.menu.editTagsKey, onClick: (rows: TrackRow[]) => app.editTags(rows) },
+          { label: t.menu.findLyrics, onClick: (rows: TrackRow[]) => app.findLyrics(rows) },
+          { label: t.menu.discogs, onClick: (rows: TrackRow[]) => app.findDiscogs(rows) },
+        ]
+      : []),
     ...(menu?.rows.some((r) => !r.bpm || !r.musicalKey?.trim())
       ? [
           {
@@ -101,7 +108,9 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           (e) => app.toast(errorText(e)),
         ),
     },
-    { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) },
+    ...(fileActions
+      ? [{ label: t.menu.reveal, onClick: (rows: TrackRow[]) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) }]
+      : []),
     ...(extraActions ?? []),
   ];
 

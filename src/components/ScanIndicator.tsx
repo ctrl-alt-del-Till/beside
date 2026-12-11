@@ -25,6 +25,8 @@ export function scanLabel(progress: ScanProgress | null): string {
       return t.scan.finishing;
     case "covers":
       return t.scan.covers(formatCount(progress.done), formatCount(progress.total));
+    case "remote":
+      return t.scan.remote(formatCount(progress.done));
   }
 }
 

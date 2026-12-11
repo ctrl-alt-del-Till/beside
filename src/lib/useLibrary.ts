@@ -67,7 +67,7 @@ export function useLibrary(): LibraryState {
       onScanFinished((r) => {
         setProgress(null);
         if ("Ok" in r) setLastScan(r.Ok);
-        else setError(r.Err);
+        else setError(errorText(r.Err));
         setRevision((n) => n + 1);
         refresh();
         refreshAnalysis();

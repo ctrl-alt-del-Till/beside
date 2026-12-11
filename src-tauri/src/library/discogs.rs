@@ -477,7 +477,15 @@ fn tracks(lib: &Library, ids: &[i64]) -> Result<Vec<TrackRef>, String> {
             })
             .ok()
         })
-        .collect())
+        .collect::<Vec<TrackRef>>())
+    .and_then(|list| {
+        // Tags are written into the files; Navidrome songs have none here.
+        if list.iter().any(|t| crate::navidrome::is_remote(&t.path.to_string_lossy())) {
+            Err(crate::errors::err0("navidrome.read_only"))
+        } else {
+            Ok(list)
+        }
+    })
 }
 
 /// A DISCOGS_RELEASE_ID already in the file (ID3v2 TXXX or Vorbis comment).

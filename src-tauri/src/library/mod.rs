@@ -58,20 +58,30 @@ pub struct Library {
     quality: quality::QualityState,
 }
 
-/// Scan requests waiting for the scan thread. A full scan supersedes everything else.
+/// Scan requests waiting for the scan thread. A full scan supersedes the other folder scans;
+/// the Navidrome sync runs after them.
 #[derive(Default)]
 struct ScanQueue {
     full: bool,
     subtrees: Vec<PathBuf>,
+    remote: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Job {
+    Local(Scope),
+    Remote,
 }
 
 impl ScanQueue {
-    fn take(&mut self) -> Option<Scope> {
+    fn take(&mut self) -> Option<Job> {
         if std::mem::take(&mut self.full) {
             self.subtrees.clear();
-            Some(Scope::Full)
+            Some(Job::Local(Scope::Full))
         } else if !self.subtrees.is_empty() {
-            Some(Scope::Subtrees(watcher::collapse_nested(std::mem::take(&mut self.subtrees))))
+            Some(Job::Local(Scope::Subtrees(watcher::collapse_nested(std::mem::take(&mut self.subtrees)))))
+        } else if std::mem::take(&mut self.remote) {
+            Some(Job::Remote)
         } else {
             None
         }
@@ -122,10 +132,23 @@ impl Library {
         match scope {
             Scope::Full => {
                 queue.full = true;
+                // A full scan (app start, folders changed) also brings Navidrome up to date.
+                queue.remote = crate::navidrome::current().is_some();
                 self.cancel.store(true, Ordering::SeqCst);
             }
             Scope::Subtrees(dirs) => queue.subtrees.extend(dirs),
         }
+        self.start_scan_thread(app, queue);
+    }
+
+    /// Syncs with Navidrome in the scan thread (after any folder scan that is waiting).
+    pub fn request_remote_sync(&self, app: AppHandle) {
+        let mut queue = self.queue.lock().expect("scan queue poisoned");
+        queue.remote = true;
+        self.start_scan_thread(app, queue);
+    }
+
+    fn start_scan_thread(&self, app: AppHandle, queue: std::sync::MutexGuard<'_, ScanQueue>) {
         // Checked under the queue lock, so the thread cannot stop between push and check.
         if self.scanning.swap(true, Ordering::SeqCst) {
             return;
@@ -141,10 +164,10 @@ impl Library {
             .name("library-scan".into())
             .spawn(move || {
                 loop {
-                    let scope = {
+                    let job = {
                         let mut q = queue.lock().expect("scan queue poisoned");
                         match q.take() {
-                            Some(scope) => scope,
+                            Some(job) => job,
                             None => {
                                 scanning.store(false, Ordering::SeqCst);
                                 break;
@@ -152,6 +175,27 @@ impl Library {
                         }
                     };
                     cancel.store(false, Ordering::SeqCst);
+                    let scope = match job {
+                        Job::Local(scope) => scope,
+                        Job::Remote => {
+                            let Some(config) = crate::navidrome::current() else { continue };
+                            let mut throttle = ProgressThrottle::default();
+                            let result = db::open(&db_path).map_err(|e| e.to_string()).and_then(|mut conn| {
+                                crate::navidrome::sync::sync(&mut conn, &config, &cover_dir, &cancel, |p| {
+                                    if throttle.should_emit(p) {
+                                        let _ = app.emit(EVENT_SCAN_PROGRESS, p);
+                                    }
+                                })
+                            });
+                            if let Err(err) = &result {
+                                eprintln!("navidrome sync failed: {err}");
+                            }
+                            crate::navidrome::commands::finished(&app, &result);
+                            // Views refresh as after a scan; a failed sync is shown in the settings only.
+                            let _ = app.emit(EVENT_SCAN_FINISHED, Ok::<_, String>(result.unwrap_or_default()));
+                            continue;
+                        }
+                    };
                     let result = db::open(&db_path).and_then(|mut conn| {
                         let dirs: Vec<PathBuf> = folders(&conn)?.into_iter().map(PathBuf::from).collect();
                         let mut throttle = ProgressThrottle::default();
@@ -272,12 +316,20 @@ fn list_albums_query(conn: &Connection) -> rusqlite::Result<Vec<AlbumSummary>> {
 }
 
 const PLAYABLE_COLUMNS: &str = "t.id, t.path, t.title, t.artist, t.album, t.album_id, t.duration_ms, t.format,
-     NULLIF(a.cover_path, ''), t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak, t.explicit, t.sample_rate, t.bit_depth";
+     NULLIF(a.cover_path, ''), t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak, t.explicit, t.sample_rate, t.bit_depth,
+     t.remote_id";
 
 fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
+    let path: String = r.get(1)?;
+    // The song id is enough for streaming; the file suffix tells the decoders the format.
+    let fallback = r.get::<_, Option<String>>(16)?.map(|id| {
+        let suffix = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("flac").to_string();
+        crate::navidrome::song_path("_", &id, &suffix)
+    });
     Ok(PlayableTrack {
         id: r.get(0)?,
-        path: r.get(1)?,
+        fallback,
+        path,
         title: r.get(2)?,
         artist: r.get(3)?,
         album: r.get(4)?,
@@ -347,7 +399,16 @@ impl Library {
             return None;
         }
         let conn = self.conn.lock().ok()?;
-        conn.query_row("SELECT path FROM tracks WHERE id = ?1", [track_id], |r| r.get::<_, String>(0)).ok().map(PathBuf::from)
+        conn.query_row("SELECT path FROM tracks WHERE id = ?1", [track_id], |r| r.get::<_, String>(0))
+            .ok()
+            .filter(|p| !crate::navidrome::is_remote(p))
+            .map(PathBuf::from)
+    }
+
+    /// Runs `f` on the UI connection.
+    pub fn with_conn<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        f(&conn).map_err(|e| e.to_string())
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
@@ -485,10 +546,13 @@ mod tests {
         let mut q = ScanQueue::default();
         assert_eq!(q.take(), None);
         q.subtrees = vec![PathBuf::from("/m/a/x"), PathBuf::from("/m/a")];
-        assert_eq!(q.take(), Some(Scope::Subtrees(vec![PathBuf::from("/m/a")])));
+        assert_eq!(q.take(), Some(Job::Local(Scope::Subtrees(vec![PathBuf::from("/m/a")]))));
         q.subtrees.push(PathBuf::from("/m/b"));
         q.full = true;
-        assert_eq!(q.take(), Some(Scope::Full));
+        q.remote = true;
+        assert_eq!(q.take(), Some(Job::Local(Scope::Full)));
+        // The Navidrome sync comes after the folder scan.
+        assert_eq!(q.take(), Some(Job::Remote));
         assert_eq!(q.take(), None);
     }
 

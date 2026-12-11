@@ -6,7 +6,6 @@
 //! 88.2 kHz (DSD64) or 176.4 kHz (DSD128 and up). SACD's 0 dB is 50 % modulation, so the result is
 //! raised by 6 dB and limited to full scale.
 
-use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -36,7 +35,7 @@ enum Layout {
 
 /// Raw DSD reader.
 pub struct DsdReader {
-    file: BufReader<File>,
+    file: BufReader<Box<dyn symphonia::core::io::MediaSource>>,
     pub channels: usize,
     pub dsd_rate: u32,
     /// Bytes per channel with audio (the last DSF block is padded).
@@ -81,7 +80,7 @@ fn read_id(r: &mut impl Read) -> std::io::Result<[u8; 4]> {
 impl DsdReader {
     pub fn open(path: &Path) -> Result<Self, String> {
         let err = |e: std::io::Error| format!("{}: {e}", path.display());
-        let mut f = BufReader::new(File::open(path).map_err(err)?);
+        let mut f = BufReader::new(super::open_media(path)?);
         let id = read_id(&mut f).map_err(err)?;
         let r = match &id {
             b"DSD " => Self::open_dsf(f),
@@ -91,7 +90,7 @@ impl DsdReader {
         r.map_err(err)
     }
 
-    fn open_dsf(mut f: BufReader<File>) -> std::io::Result<Self> {
+    fn open_dsf(mut f: BufReader<Box<dyn symphonia::core::io::MediaSource>>) -> std::io::Result<Self> {
         // "DSD " chunk: size (28), file size, metadata pointer.
         let _size = read_u64_le(&mut f)?;
         let _file_size = read_u64_le(&mut f)?;
@@ -129,7 +128,7 @@ impl DsdReader {
         })
     }
 
-    fn open_dff(mut f: BufReader<File>) -> std::io::Result<Self> {
+    fn open_dff(mut f: BufReader<Box<dyn symphonia::core::io::MediaSource>>) -> std::io::Result<Self> {
         let _frm_size = read_u64_be(&mut f)?;
         if &read_id(&mut f)? != b"DSD " {
             return Err(std::io::Error::other("DFF: not a DSD form"));

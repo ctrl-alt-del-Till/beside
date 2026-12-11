@@ -1,9 +1,10 @@
 import { t, t as tr } from "../i18n";
+import { isRemotePath } from "../lib/navidrome";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { DrBadge, verdictText } from "./QualityInfo";
 import { isSuspicious } from "../lib/quality";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
+import { AlertTriangle, Cloud, ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatTime } from "../lib/player";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
@@ -271,6 +272,11 @@ export function TrackTable(props: Props) {
       case "quality":
         return (
           <span className="quality">
+            {isRemotePath(t.path) && (
+              <span className="remote-badge" title={tr.navidrome.streamed} aria-label={tr.navidrome.streamed}>
+                <Cloud size={13} />
+              </span>
+            )}
             <span className={`format-badge${isLossless(t.format) ? " lossless" : ""}`}>{t.format}</span>
             {isHiRes(t) && <span className="hires-badge" title={t.bitDepth ? tr.quality.hiResHint(t.bitDepth) : undefined}>{tr.quality.hiRes}</span>}
             <span className="ellipsis">{qualityText(t)}</span>

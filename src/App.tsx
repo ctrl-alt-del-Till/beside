@@ -1,4 +1,5 @@
 import { errorText } from "./lib/errors";
+import { isRemotePath } from "./lib/navidrome";
 import { t } from "./i18n";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -209,9 +210,10 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
       setSmartEdit({ id: init?.id, name: init?.name ?? t.sidebar.newSmart, rules: init?.rules ?? emptyRules() });
     },
     dataChanged,
-    editTags: (tracks) => tracks.length && setTagEdit(tracks),
-    findLyrics: (tracks) => tracks.length && setLyricsFor(tracks),
-    findDiscogs: (tracks) => tracks.length && setDiscogsFor(tracks),
+    // Navidrome songs are no files here: nothing to write tags or lyrics into.
+    editTags: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setTagEdit(tracks)),
+    findLyrics: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setLyricsFor(tracks)),
+    findDiscogs: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setDiscogsFor(tracks)),
   };
 
   const saveSmart = async (name: string, rules: SmartRules) => {

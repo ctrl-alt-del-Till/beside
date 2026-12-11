@@ -19,7 +19,12 @@ pub struct EditResult {
 fn paths_for(lib: &Library, ids: &[i64]) -> Result<Vec<PathBuf>, String> {
     let conn = lib.conn.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn.prepare_cached("SELECT path FROM tracks WHERE id = ?1").map_err(|e| e.to_string())?;
-    Ok(ids.iter().filter_map(|id| stmt.query_row([id], |r| r.get::<_, String>(0)).ok()).map(PathBuf::from).collect())
+    let paths: Vec<String> = ids.iter().filter_map(|id| stmt.query_row([id], |r| r.get::<_, String>(0)).ok()).collect();
+    // Navidrome songs are no files here: nothing to edit or show.
+    if paths.iter().any(|p| crate::navidrome::is_remote(p)) {
+        return Err(crate::errors::err0("navidrome.read_only"));
+    }
+    Ok(paths.into_iter().map(PathBuf::from).collect())
 }
 
 /// Writes the changes into every file, then rescans their folders so the library follows.

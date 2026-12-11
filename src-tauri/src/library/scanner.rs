@@ -28,6 +28,8 @@ pub enum ScanPhase {
     Reading,
     Finishing,
     Covers,
+    /// Songs fetched from Navidrome so far (`done`).
+    Remote,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -195,6 +197,8 @@ pub fn scan(
     tx.execute("DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks WHERE album_id IS NOT NULL)", [])?;
     tx.commit()?;
     summary.removed = to_remove.len();
+    // A new file may be the twin of a Navidrome song: the local one takes over.
+    crate::navidrome::sync::reconcile(conn)?;
 
     // 5. Extract covers for albums that have not been checked yet.
     if update_covers(conn, cover_dir, cancel, &mut progress)? {
@@ -216,7 +220,8 @@ fn update_covers(
         let mut stmt = conn.prepare(
             "SELECT a.id, (SELECT t.path FROM tracks t WHERE t.album_id = a.id
                            ORDER BY t.disc_no, t.track_no, t.path LIMIT 1)
-             FROM albums a WHERE a.cover_path IS NULL",
+             FROM albums a WHERE a.cover_path IS NULL
+               AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND t.path LIKE 'navidrome:%')",
         )?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         rows.collect::<rusqlite::Result<_>>()?
@@ -259,7 +264,8 @@ fn finish(mut summary: ScanSummary, started: Instant) -> ScanSummary {
 }
 
 fn load_existing(conn: &Connection) -> rusqlite::Result<HashMap<String, Existing>> {
-    let mut stmt = conn.prepare("SELECT path, file_size, file_mtime FROM tracks")?;
+    // Navidrome songs are not files: the folder scan leaves them alone.
+    let mut stmt = conn.prepare("SELECT path, file_size, file_mtime FROM tracks WHERE path NOT LIKE 'navidrome:%'")?;
     let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, Existing { size: r.get(1)?, mtime: r.get(2)? })))?;
     rows.collect()
 }
@@ -318,7 +324,7 @@ pub fn album_artist_key(s: &str) -> String {
 }
 
 #[derive(Default)]
-pub(super) struct AlbumCache {
+pub(crate) struct AlbumCache {
     ids: HashMap<(String, String), i64>,
 }
 
@@ -328,7 +334,7 @@ impl AlbumCache {
         self.id_for(tx, &m.album_artist, &m.album, m.year)
     }
 
-    pub(super) fn id_for(
+    pub(crate) fn id_for(
         &mut self,
         tx: &Connection,
         album_artist: &str,
