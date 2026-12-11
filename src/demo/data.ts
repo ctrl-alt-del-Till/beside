@@ -63,6 +63,13 @@ const COMMENTS: Record<number, string> = {
   9: "DJ; peak time; dance floor;",
 };
 
+/** Typical DR values per genre (loud club music low, jazz and ambient high). */
+const DR_BY_GENRE: Record<string, number> = {
+  Electronic: 9, Indie: 9, "Post-Rock": 11, Soul: 11, Jazz: 14, Ambient: 14, "Synth-pop": 7, Folk: 13, House: 6, Rock: 8, Techno: 6,
+};
+/** Tracks of "Midnight Transit" that look converted from MP3 (for the quality screenshots). */
+export const LOSSY_SOURCE = new Set([903, 906]);
+
 const DAY = 86_400;
 export const NOW = Math.floor(Date.now() / 1000);
 
@@ -151,9 +158,10 @@ ALBUMS.forEach((a, i) => {
       lastPlayed: plays ? NOW - Math.floor(r() * 60) * DAY : null,
       addedAt: NOW - Math.floor((2026 - Math.min(a.year, 2026)) * 40 + r() * 300) * DAY,
       explicit: false,
-      dr: null,
-      qualityVerdict: null,
-      qualityCutoff: null,
+      // Deterministic (no extra random numbers, so the other screenshots stay as they were).
+      dr: Math.max(4, (DR_BY_GENRE[a.genre] ?? 9) + ((id * 7 + n * 3) % 4) - 1),
+      qualityVerdict: !lossless ? "na" : LOSSY_SOURCE.has(id * 100 + n + 1) ? "lossy" : "ok",
+      qualityCutoff: !lossless ? (a.format === "MP3" ? 19_500 : 20_000) : LOSSY_SOURCE.has(id * 100 + n + 1) ? 16_000 : null,
     };
   });
   tracks.push(...albumTracks);

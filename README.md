@@ -15,7 +15,9 @@
 **BeSide** takes its name from the B-side of a record, where the gems away from the hits live, and from
 *beside*: the music at your side. It plays your local files, keeps your library fast with tens of
 thousands of tracks, and adds the things a collector and DJ wants: a search you understand at once,
-a beautiful album view, quick playlists, smart playlists, scrobbling and harmonic mixing helpers.
+a beautiful album view, quick playlists, smart playlists, scrobbling, harmonic mixing helpers for DJs
+and tools for audiophiles: equalizer, output device choice, a signal path view and a sound quality
+check that measures dynamic range and spots fake hi-res or MP3-sourced "lossless" files.
 
 > **Beta:** BeSide is feature-complete for daily use but still being polished. Expect rough edges,
 > and keep a backup of your music files if you let it write tags.
@@ -28,6 +30,29 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 | --- | --- |
 | <img src="docs/screenshots/albums.png" alt="Album grid" width="440"> | <img src="docs/screenshots/search.png" alt="Search results grouped into albums, artists and tracks" width="440"> |
 
+### For DJs
+
+Keys in Camelot notation, BPM, and "matching tracks" for the selected song: compatible keys on the
+Camelot wheel and BPM within ±6 %, right in the detail panel.
+
+<p align="center">
+  <img src="docs/screenshots/dj.png" alt="DJ tab in the detail panel with matching tracks by key and BPM" width="900">
+</p>
+
+### For audiophiles
+
+| Signal path | Equalizer |
+| --- | --- |
+| <img src="docs/screenshots/signal.png" alt="Signal path from the file to the output device" width="440"> | <img src="docs/screenshots/eq.png" alt="10-band equalizer with presets" width="440"> |
+| What happens to the sound on its way to your DAC: resampling, ReplayGain, EQ, volume. | Ten bands, presets of your own and automatic headroom so nothing clips. |
+
+| Sound quality check | Spectrogram |
+| --- | --- |
+| <img src="docs/screenshots/quality.png" alt="DR values per track and album, a suspicious track flagged" width="440"> | <img src="docs/screenshots/spectrogram.png" alt="Spectrogram with a hard cut at 16 kHz" width="440"> |
+| DR value per track and album; lossless files that look converted from MP3, upsampled or padded to 24 bit are flagged. | The whole track at a glance: a sharp edge at 16 kHz gives away an MP3 source. |
+
+### Statistics
+
 <p align="center">
   <img src="docs/screenshots/stats.png" alt="Listening statistics" width="900">
 </p>
@@ -39,10 +64,11 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 **Library**
 - Pick your music folders; the scan runs in the background and never blocks the UI.
 - Folders are watched: new, changed and removed files show up automatically.
+- Compilations stay together: tracks in one folder with the same album title but different artists become one album (under their common main artist or "Various Artists"); the compilation flag and spellings like "VA" are understood.
 - Tags and covers are read with [lofty](https://github.com/Serial-ATA/lofty-rs) into SQLite; covers are cached as thumbnails.
 - Views: albums (cover grid), album detail, artists, tracks, genres, folders, statistics.
 - Statistics: listening time, top artists, albums and tracks (save them as a playlist), plays over time, when you listen (weekday × hour), genres, library figures and tracks worth rediscovering; per week, month, year or all time, plus a review of past years.
-- Duplicates: finds the same recording in several files (e.g. FLAC and MP3), suggests the best version and, only after you confirm, merges ratings, play counts and playlist entries into it and moves the other files to the recycle bin.
+- Duplicates: finds the same recording twice within an album (e.g. as FLAC and as MP3), suggests the best version and, only after you confirm, merges ratings, play counts and playlist entries into it and moves the other files to the recycle bin. The same song on another edition or another album (best-of, live album, sampler) is not counted, but can be shown with a switch; re-recordings are versions of their own.
 - Stays responsive with 50,000+ tracks (virtualised lists, search under 50 ms).
 
 **Playback**
@@ -50,6 +76,9 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - Gapless playback: the next track is decoded ahead and joined seamlessly.
 - ReplayGain from tags, track or album mode.
 - Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
+- 10-band equalizer (31 Hz–16 kHz, ±12 dB) with preamp, automatic headroom against clipping and presets, including your own; changes are heard at once.
+- Mini player: a small frameless window with cover, transport, progress and volume, optionally always on top; stacks when narrow, side by side when wide.
+- Window size and position are remembered.
 - Open audio files from Explorer/Finder ("Open with"); files outside your library play without being added.
 - Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust.
 - The play button is a little record that turns at 33⅓ rpm.
@@ -58,16 +87,17 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - Album header with large cover, year, track count, total length and an album rating averaged from the rated tracks (half stars, e.g. "4.2 · from 6 of 10 tracks").
 - Rate tracks with five stars right in the row; click the set star again to clear it.
 - Comments: truncated in the list, full text in a popover on hover or focus, edit with a double-click.
-- Quality badge per track (e.g. "FLAC · 912 kbps · 44.1 kHz"), lossless formats highlighted.
+- Quality badge per track (e.g. "FLAC · 912 kbps · 44.1 kHz"), lossless formats highlighted, Hi-Res marked.
+- An "E" next to tracks with explicit lyrics (iTunes advisory or `RATING=Explicit` from download tools).
 - Columns can be shown/hidden, resized and sorted; multi-select with Ctrl/Cmd and Shift.
 - Detail panel for the selected track: full comment, play count and last played, lyrics (synced lyrics follow along and let you jump to a line) and a DJ tab.
 - Tag editor for one or many files at once, including covers. Ratings and comments can be written back into the files (optional).
-- Ratings already in your files (e.g. from MusicBee, foobar2000 or Mp3tag) are picked up on scan; ratings set in BeSide are kept on a rescan.
+- Ratings already in your files (e.g. from MusicBee, iTunes/Apple Music, foobar2000 or Mp3tag) are picked up on scan, in FLAC both on the 1–5 and the 0–100 scale; ratings set in BeSide are kept on a rescan.
 
 **Search**
 - One field for everything: artists, albums, titles, genres and comments, with results while you type, grouped into albums, artists and tracks.
 - Typo-tolerant ("Beatels" finds "Beatles") and umlaut-aware (ä = ae).
-- Filter chips for genre, rating, format, BPM range and key.
+- Filter chips for genre, rating, format, Hi-Res, BPM range and key.
 - Save the current search with its chips as a smart playlist.
 
 **Playlists and smart playlists**
@@ -92,6 +122,13 @@ a beautiful album view, quick playlists, smart playlists, scrobbling and harmoni
 - "Matching tracks" for a track: same key, ±1 on the Camelot wheel or relative major/minor, BPM within ±6 % (half/double tempo included).
 - Export playlists as Serato crates (playlist folders become sub-crates).
 - Detect missing BPM and keys from the audio, on request (Settings or right-click), running in the background; fills only empty fields, writing to tags is optional. BPM is mostly reliable, the key is an estimate.
+
+**For audiophiles**
+- Choose the output device (e.g. your DAC); if it is unplugged, BeSide falls back to the system default and switches back when it returns.
+- Signal path: a click on the quality in the player bar shows the way from the file to the device (sample rate conversion, ReplayGain, EQ, volume) and whether the sound arrives unchanged. Honest about it: in shared mode the operating system still mixes.
+- Hi-Res badge and filter (lossless with 24 bit or above 48 kHz), smart playlist fields for bit depth and sample rate.
+- Sound quality check, on request and in the background: dynamic range (DR value, as the DR meter computes it) per track and album, and an authenticity check for lossless files: a hard cut below 20.5 kHz suggests an MP3/AAC source, nothing above 22–24 kHz in a high-rate file suggests upsampling, and 24-bit files that only use 16 bit are flagged. Always phrased as a suspicion.
+- Spectrogram of any track in the detail panel.
 
 **Interface**
 - Dark design with an amber accent (switchable to pink or turquoise).
@@ -188,9 +225,9 @@ Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
-- DSD (DSF) playback
+- DSD (DSF) playback and an exclusive, bit-perfect output mode (WASAPI exclusive, CoreAudio)
 - Navidrome / Subsonic as a second source
-- Equalizer, themes, sleep timer, mini player
+- Themes, sleep timer
 
 ## License
 

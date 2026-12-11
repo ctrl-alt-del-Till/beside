@@ -1,19 +1,31 @@
 // README screenshot demo: the real UI with an invented library instead of the Rust backend.
-// Open demo.html?shot=albums|album|search|stats (see scripts/screenshots.sh). Not shipped.
+// Open demo.html?shot=albums|album|search|stats|dj|quality|spectrogram|signal|eq (see scripts/screenshots.sh). Not shipped.
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
-import { albums, COVERS, details, genreOf, history, NOW, rng, tracks } from "./data";
+import { albums, COVERS, details, genreOf, history, LOSSY_SOURCE, NOW, rng, tracks } from "./data";
 import type { Period } from "../lib/stats";
 import type { TrackRow } from "../lib/views";
 
+// The screenshot to show.
+const shot = new URLSearchParams(location.search).get("shot") ?? "albums";
+
 localStorage.setItem("ui.lang", "en");
-localStorage.setItem("ui.detail.open", "0");
+localStorage.setItem("ui.detail.open", ["dj", "quality", "spectrogram"].includes(shot) ? "1" : "0");
+localStorage.setItem("ui.detail.tab", shot === "dj" ? "dj" : "details");
+// Album table columns per shot (the DR column starts hidden in the app).
+const albumHidden: Record<string, string[]> = {
+  dj: ["artist", "genre", "comment", "quality", "dr", "plays", "lastPlayed", "added", "year"],
+  quality: ["artist", "genre", "comment", "bpm", "key", "plays", "lastPlayed", "added", "year"],
+  spectrogram: ["artist", "genre", "comment", "bpm", "key", "plays", "lastPlayed", "added", "year"],
+};
+localStorage.setItem("columns:album", JSON.stringify({ widths: {}, hidden: albumHidden[shot] ?? ["artist", "year", "bpm", "key", "plays", "lastPlayed", "added", "dr"], seen: ["dr"] }));
 
 const DAY = 86_400;
 const byId = new Map(tracks.map((t) => [t.id, t]));
 const playable = (t: TrackRow) => ({
-  id: t.id, title: t.title, artist: t.artist, album: t.album, albumId: t.albumId, durationMs: t.durationMs, format: t.format, cover: `demo${t.albumId}`,
+  id: t.id, title: t.title, artist: t.artist, album: t.album, albumId: t.albumId, durationMs: t.durationMs, format: t.format,
+  sampleRate: t.sampleRate, bitDepth: t.bitDepth, explicit: t.explicit, cover: `demo${t.albumId}`,
 });
 const queue = details.get(1)!.tracks.map(playable);
 const playing = queue[2];
@@ -131,6 +143,59 @@ function libraryStats() {
   };
 }
 
+// ---------- DJ, quality, signal path ----------
+
+const CAMELOT_NUM = (c: string | null) => (c ? Number(c.slice(0, -1)) : 0);
+function matchingTracks({ trackId }: { trackId: number }) {
+  const ref = byId.get(trackId)!;
+  return tracks
+    .filter((t) => t.id !== trackId && t.bpm && ref.bpm && t.camelot && ref.camelot)
+    .map((t) => {
+      const [a, b] = [CAMELOT_NUM(ref.camelot), CAMELOT_NUM(t.camelot)];
+      const sameMode = ref.camelot!.slice(-1) === t.camelot!.slice(-1);
+      const dist = Math.min(Math.abs(a - b), 12 - Math.abs(a - b));
+      const relation = sameMode && dist === 0 ? "same" : sameMode && dist === 1 ? "adjacent" : !sameMode && dist === 0 ? "relative" : null;
+      const bpmDiff = ((t.bpm! - ref.bpm!) / ref.bpm!) * 100;
+      return { track: t, relation, tempo: 1, bpmDiff: Math.round(bpmDiff * 10) / 10 };
+    })
+    .filter((m) => m.relation && Math.abs(m.bpmDiff) <= 6)
+    .sort((x, y) => Math.abs(x.bpmDiff) - Math.abs(y.bpmDiff))
+    .slice(0, 12);
+}
+
+/** A believable spectrogram: music energy falling with frequency, beats over time; a wall at 16 kHz for the "lossy" tracks. */
+function spectrogram({ trackId }: { trackId: number }) {
+  const cols = 600;
+  const rows = 256;
+  const rate = 44_100;
+  const cut = LOSSY_SOURCE.has(trackId) ? 16_000 : null;
+  const r = rng(trackId);
+  const buf = new ArrayBuffer(8 + cols * rows);
+  const view = new DataView(buf);
+  view.setUint16(0, cols, true);
+  view.setUint16(2, rows, true);
+  view.setUint32(4, rate, true);
+  const data = new Uint8Array(buf, 8);
+  for (let row = 0; row < rows; row++) {
+    const f = ((rows - 1 - row) / rows) * (rate / 2);
+    for (let col = 0; col < cols; col++) {
+      const intro = Math.min(1, col / 40) * Math.min(1, (cols - col) / 30);
+      const beat = (col % 12 < 2 ? 18 : 0) * Math.max(0, 1 - f / 12_000);
+      const breakdown = col > 330 && col < 380 ? -25 : 0;
+      let db = -18 - 34 * Math.log10(1 + f / 600) + beat + breakdown + (r() - 0.5) * 10;
+      db = db * intro - 120 * (1 - intro);
+      if (cut && f > cut) db = -112 + (r() - 0.5) * 6;
+      data[row * cols + col] = Math.max(0, Math.min(255, Math.round(((db + 120) / 120) * 255)));
+    }
+  }
+  return buf;
+}
+
+const signal = {
+  format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, resampled: true, replayGainDb: -3.4,
+  eq: true, attenuated: true, device: "Speakers (Topping E30 II)", outputRate: 48_000, outputChannels: 2, outputFormat: "F32",
+};
+
 // ---------- IPC ----------
 
 const handlers: Record<string, (args: never) => unknown> = {
@@ -138,7 +203,13 @@ const handlers: Record<string, (args: never) => unknown> = {
   analysis_status: () => ({ running: false, missing: 0 }),
   list_albums: () => [...albums].sort((a, b) => a.artist.localeCompare(b.artist)),
   get_album: ({ albumId }: { albumId: number }) => details.get(albumId) ?? null,
-  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null }),
+  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal }),
+  quality_status: () => ({ running: false, missing: 0 }),
+  matching_tracks: matchingTracks,
+  quality_spectrogram: spectrogram,
+  player_get_eq: () => ({ enabled: true, preampDb: 0, autoPreamp: true, gainsDb: [4, 3.5, 2, 0.5, -1, -1, 0, 1.5, 3, 3.5] }),
+  player_set_eq: () => null,
+  player_devices: () => ({ devices: [{ id: "1", name: "Speakers (Topping E30 II)" }, { id: "2", name: "Headphones (Realtek)" }], defaultName: "Speakers (Topping E30 II)", selected: null }),
   player_queue: () => queue,
   playlist_tree: () => playlistTree,
   duplicates_count: () => 0,
@@ -187,9 +258,6 @@ setInterval(() => {
   emit("player://spectrum", levels);
 }, 33);
 
-// The screenshot to show.
-const shot = new URLSearchParams(location.search).get("shot") ?? "albums";
-
 const { default: ReactDOM } = await import("react-dom/client");
 await import("@fontsource-variable/inter");
 await import("../styles.css");
@@ -197,9 +265,10 @@ const { default: App } = await import("../App");
 const { applyTheme, loadTheme } = await import("../lib/theme");
 applyTheme(loadTheme());
 
+const albumOf: Record<string, number> = { album: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
 const props: Parameters<typeof App>[0] =
-  shot === "album"
-    ? { initialRoute: { view: "album" as const, albumId: 1 } }
+  albumOf[shot]
+    ? { initialRoute: { view: "album" as const, albumId: albumOf[shot] } }
     : shot === "search"
       ? { initialQuery: "night" }
       : shot === "stats"
@@ -207,3 +276,21 @@ const props: Parameters<typeof App>[0] =
         : {};
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(<App {...props} />);
+
+// Clicks for the shots that show an open panel or dialog.
+const waitFor = async (sel: string): Promise<HTMLElement> => {
+  for (let i = 0; i < 100; i++) {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (el) return el;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`not found: ${sel}`);
+};
+const rowOf = async (n: number) => {
+  await waitFor(".track-row");
+  return document.querySelectorAll<HTMLElement>(".track-row")[n];
+};
+if (shot === "dj" || shot === "quality" || shot === "spectrogram") (await rowOf(2)).click();
+if (shot === "spectrogram") (await waitFor(".quality-spectrum-btn")).click();
+if (shot === "signal") (await waitFor(".np-quality")).click();
+if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();
