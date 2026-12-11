@@ -194,6 +194,7 @@ function spectrogram({ trackId }: { trackId: number }) {
 const signal = {
   format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, dsdPcmRate: null, resampled: true, replayGainDb: -3.4,
   eq: true, attenuated: true, device: "Speakers (Topping E30 II)", outputRate: 48_000, outputChannels: 2, outputFormat: "F32",
+  exclusive: false, dop: false, bitPerfect: false, exclusiveError: null,
 };
 
 // ---------- IPC ----------
@@ -203,7 +204,7 @@ const handlers: Record<string, (args: never) => unknown> = {
   analysis_status: () => ({ running: false, missing: 0 }),
   list_albums: () => [...albums].sort((a, b) => a.artist.localeCompare(b.artist)),
   get_album: ({ albumId }: { albumId: number }) => details.get(albumId) ?? null,
-  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal }),
+  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal, volumeFixed: false }),
   quality_status: () => ({ running: false, missing: 0 }),
   matching_tracks: matchingTracks,
   quality_spectrogram: spectrogram,

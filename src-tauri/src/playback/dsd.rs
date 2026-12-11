@@ -416,6 +416,72 @@ impl DsdDecoder {
     }
 }
 
+// ---------- DoP (DSD over PCM) ----------
+
+/// DoP markers, alternating frame by frame (DoP standard 1.1).
+const DOP_MARKERS: [u8; 2] = [0x05, 0xFA];
+
+/// DSD file packed into DoP frames: per channel two DSD bytes plus a marker in a 24-bit word,
+/// at a sixteenth of the DSD rate. As f32 (exact for 24 bit) so it travels through the normal
+/// output path; the DAC recognises the markers and plays native DSD.
+pub struct DopDecoder {
+    reader: DsdReader,
+    bytes: Vec<Vec<u8>>,
+    /// A byte left over per channel when a read ended on an odd count.
+    carry: Vec<Option<u8>>,
+    marker: usize,
+    pub sample_rate: u32,
+    pub channels: usize,
+}
+
+impl DopDecoder {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        let reader = DsdReader::open(path)?;
+        let channels = reader.channels;
+        Ok(Self { sample_rate: reader.dsd_rate / 16, bytes: vec![Vec::new(); channels], carry: vec![None; channels], marker: 0, channels, reader })
+    }
+
+    /// One DoP word as f32: marker in the top byte, then the two DSD bytes (earlier one first).
+    pub fn word(marker: u8, a: u8, b: u8) -> f32 {
+        let v = ((marker as i32) << 24 | (a as i32) << 16 | (b as i32) << 8) >> 8;
+        v as f32 / 8_388_608.0
+    }
+
+    pub fn next_chunk(&mut self, out: &mut Vec<f32>) -> Result<bool, String> {
+        out.clear();
+        loop {
+            if !self.reader.read(&mut self.bytes).map_err(|e| e.to_string())? {
+                return Ok(false);
+            }
+            for (bytes, carry) in self.bytes.iter_mut().zip(&mut self.carry) {
+                if let Some(c) = carry.take() {
+                    bytes.insert(0, c);
+                }
+                if bytes.len() % 2 == 1 {
+                    *carry = bytes.pop();
+                }
+            }
+            let frames = self.bytes.iter().map(|b| b.len() / 2).min().unwrap_or(0);
+            out.reserve(frames * self.channels);
+            for f in 0..frames {
+                let marker = DOP_MARKERS[self.marker];
+                self.marker ^= 1;
+                for ch in &self.bytes {
+                    out.push(Self::word(marker, ch[2 * f], ch[2 * f + 1]));
+                }
+            }
+            if !out.is_empty() {
+                return Ok(true);
+            }
+        }
+    }
+
+    pub fn seek(&mut self, ms: u64) -> Result<u64, String> {
+        self.carry.iter_mut().for_each(|c| *c = None);
+        self.reader.seek(ms).map_err(|e| e.to_string())
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -591,6 +657,33 @@ pub(crate) mod tests {
             }
         }
         write_dsf(Path::new(&out), &bytes, &bytes);
+    }
+
+    #[test]
+    fn dop_frames_carry_markers_and_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let left: Vec<u8> = (0..8192u32).map(|i| (i % 251) as u8).collect();
+        let right: Vec<u8> = left.iter().map(|b| !b).collect();
+        let path = dir.path().join("t.dsf");
+        write_dsf(&path, &left, &right);
+        let mut dec = DopDecoder::open(&path).unwrap();
+        assert_eq!((dec.sample_rate, dec.channels), (DSD64 / 16, 2));
+        let mut all = Vec::new();
+        let mut buf = Vec::new();
+        while dec.next_chunk(&mut buf).unwrap() {
+            all.extend_from_slice(&buf);
+        }
+        assert_eq!(all.len(), 8192);
+        // Back to 24-bit words: marker, then two bytes in time order, per channel.
+        let word = |x: f32| ((x * 8_388_608.0).round() as i32) & 0xFF_FFFF;
+        for f in 0..4096 {
+            let (l, r) = (word(all[2 * f]), word(all[2 * f + 1]));
+            let marker = if f % 2 == 0 { 0x05 } else { 0xFA };
+            assert_eq!(l >> 16, marker);
+            assert_eq!(r >> 16, marker);
+            assert_eq!(((l >> 8) & 0xFF, l & 0xFF), (left[2 * f] as i32, left[2 * f + 1] as i32));
+            assert_eq!(((r >> 8) & 0xFF, r & 0xFF), (right[2 * f] as i32, right[2 * f + 1] as i32));
+        }
     }
 
     #[test]

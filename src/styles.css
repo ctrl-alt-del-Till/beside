@@ -1096,3 +1096,6 @@ input[type="range"].eq-range:hover::-webkit-slider-thumb, input[type="range"].eq
 .spectrogram-cut { position: absolute; left: 0; right: 0; border-top: 1px dashed #e9c46a; pointer-events: none; }
 .spectrogram-hint { margin: 10px 0 0; font-size: 12px; }
 @media (max-width: 640px) { .spectrogram-axis { width: 26px; } }
+
+.setting-sub { margin: 10px 0 0 16px; padding-left: 14px; border-left: 2px solid var(--line); }
+.setting-sub .setting-row + .setting-row { margin-top: 12px; }

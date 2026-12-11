@@ -111,7 +111,9 @@ export function MiniPlayer() {
             min={0}
             max={1}
             step={0.01}
-            value={shownVolume}
+            value={player?.volumeFixed ? 1 : shownVolume}
+            disabled={player?.volumeFixed}
+            title={player?.volumeFixed ? t.quality.volumeFixed : undefined}
             onChange={(e) => {
               const v = Number(e.target.value);
               setLocalVolume(v);

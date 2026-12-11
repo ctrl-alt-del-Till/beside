@@ -3,6 +3,7 @@ import { Check, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PlayableTrack, SignalPath as Path } from "../lib/player";
 import { dsdLabel, isDsd, isHiRes, isLossless } from "../lib/views";
+import { errorText } from "../lib/errors";
 
 const khz = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const rate = (hz: number) => `${khz.format(hz / 1000)} kHz`;
@@ -51,6 +52,7 @@ export function SignalPathButton({ track, signal }: { track: PlayableTrack; sign
 
 function Steps({ s }: { s: Path }) {
   const changes: string[] = [];
+  if (s.dop) changes.push(t.quality.dopStep);
   if (s.dsdPcmRate) changes.push(t.quality.dsdToPcm(rate(s.dsdPcmRate)));
   const pcmRate = s.dsdPcmRate ?? s.sourceRate;
   if (s.resampled && pcmRate) changes.push(t.quality.resampled(rate(pcmRate), rate(s.outputRate)));
@@ -81,11 +83,12 @@ function Steps({ s }: { s: Path }) {
           </small>
         </span>
       </div>
-      <p className={`signal-verdict${changes.length ? "" : " clean"}`}>
-        {changes.length ? <Info size={14} /> : <Check size={14} />}
-        {changes.length ? t.quality.changed : t.quality.untouched}
+      <p className={`signal-verdict${s.bitPerfect || !changes.length ? " clean" : ""}`}>
+        {s.bitPerfect || !changes.length ? <Check size={14} /> : <Info size={14} />}
+        {s.bitPerfect ? t.quality.bitPerfect : changes.length ? t.quality.changed : t.quality.untouched}
       </p>
-      <p className="muted signal-note">{t.quality.sharedNote}</p>
+      {s.exclusiveError && <p className="signal-note error-text">{t.quality.fallback(errorText(s.exclusiveError))}</p>}
+      <p className="muted signal-note">{s.exclusive ? t.quality.exclusiveNote : t.quality.sharedNote}</p>
     </>
   );
 }

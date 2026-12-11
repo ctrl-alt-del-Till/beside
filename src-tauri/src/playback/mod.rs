@@ -7,6 +7,8 @@ pub mod dsd;
 pub mod eq;
 mod engine;
 mod output;
+#[cfg(windows)]
+mod output_wasapi;
 pub use output::{DeviceInfo, list_devices};
 pub mod spectrum;
 pub mod tracker;
@@ -68,6 +70,8 @@ pub struct PlayerState {
     pub error: Option<String>,
     /// What happens to the sound on its way to the device; None while no device is open.
     pub signal: Option<SignalPath>,
+    /// Volume held at 100 % (exclusive mode with fixed volume, or DoP): the slider is disabled.
+    pub volume_fixed: bool,
 }
 
 /// The way from the file to the device, for the signal path view.
@@ -90,6 +94,14 @@ pub struct SignalPath {
     pub output_rate: u32,
     pub output_channels: usize,
     pub output_format: String,
+    /// The device is used exclusively (no system mixer).
+    pub exclusive: bool,
+    /// DSD goes out as DoP (native DSD at the DAC).
+    pub dop: bool,
+    /// Exclusive and nothing changes the samples.
+    pub bit_perfect: bool,
+    /// Exclusive mode was wanted but the device refused (error code), so shared mode is used.
+    pub exclusive_error: Option<String>,
 }
 
 pub enum Command {
@@ -109,6 +121,8 @@ pub enum Command {
     Equalizer(eq::EqSettings),
     /// Output device id (`list_devices`); None for the system default.
     Device(Option<String>),
+    /// Exclusive mode, DSD as DoP, volume fixed at 100 % in exclusive mode.
+    OutputMode { exclusive: bool, dop: bool, fixed_volume: bool },
     Stop,
 }
 

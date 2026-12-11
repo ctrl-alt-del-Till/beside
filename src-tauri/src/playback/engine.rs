@@ -6,7 +6,7 @@
 
 use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
 use super::decoder::TrackDecoder;
-use super::output::{Output, Shared};
+use super::output::{ExclusiveRequest, Output, Shared};
 use super::spectrum::Spectrum;
 use super::tracker::PlayTracker;
 use super::{Command, PlayableTrack, PlayerEvent, PlayerState, SignalPath, Status};
@@ -63,8 +63,10 @@ struct Source {
 }
 
 impl Source {
-    fn open(index: usize, track: &PlayableTrack, out_rate: u32, out_channels: usize, gain: f32) -> Result<Self, String> {
-        let decoder = TrackDecoder::open(Path::new(&track.path))?;
+    fn open(index: usize, track: &PlayableTrack, out_rate: u32, out_channels: usize, gain: f32, dop: bool) -> Result<Self, String> {
+        let decoder = TrackDecoder::open_with(Path::new(&track.path), dop)?;
+        // DoP words must stay untouched.
+        let gain = if dop { 1.0 } else { gain };
         let converter = (decoder.sample_rate != out_rate)
             .then(|| RateConverter::new(decoder.sample_rate, out_rate, out_channels))
             .transpose()?;
@@ -129,12 +131,43 @@ pub struct Engine {
     eq: super::eq::EqSettings,
     /// Chosen output device id; None for the system default.
     device: Option<String>,
+    /// Exclusive mode wanted (Windows: WASAPI exclusive).
+    exclusive: bool,
+    /// DSD as DoP in exclusive mode (else converted to PCM).
+    dop: bool,
+    /// Volume stays at 100 % in exclusive mode (turned down at the DAC instead).
+    fixed_volume: bool,
+    /// The exclusive format the current output was opened for (None: shared mode).
+    output_req: Option<ExclusiveRequest>,
+    /// Why exclusive mode could not be used for the current track, if it failed.
+    exclusive_error: Option<String>,
+    /// Exclusive mode, next track needs another format: start it when the current one has played out.
+    pending_switch: Option<usize>,
     /// Position of a restored session: where `Toggle` resumes while nothing is decoded yet.
     resume_ms: Option<u64>,
     /// Analyser for the current output's sample rate.
     spectrum: Option<Spectrum>,
     tap_buf: Vec<f32>,
     last_spectrum: Instant,
+}
+
+/// The exclusive format a track needs: its own rate and channels (DoP: a sixteenth of the DSD
+/// rate). None in shared mode or if the file cannot be read (it is skipped later anyway).
+fn exclusive_request(track: &PlayableTrack, exclusive: bool, dop_wanted: bool) -> Option<ExclusiveRequest> {
+    if !exclusive {
+        return None;
+    }
+    let path = Path::new(&track.path);
+    if super::dsd::is_dsd_path(path) {
+        let r = super::dsd::DsdReader::open(path).ok()?;
+        return Some(if dop_wanted {
+            ExclusiveRequest { rate: r.dsd_rate / 16, channels: r.channels, dop: true }
+        } else {
+            ExclusiveRequest { rate: super::dsd::pcm_rate(r.dsd_rate), channels: r.channels, dop: false }
+        });
+    }
+    let d = TrackDecoder::open(path).ok()?;
+    Some(ExclusiveRequest { rate: d.sample_rate, channels: d.channels, dop: false })
 }
 
 fn unix_now() -> i64 {
@@ -178,6 +211,12 @@ impl Engine {
             spectrum_on: false,
             eq: super::eq::EqSettings::default(),
             device: None,
+            exclusive: false,
+            dop: true,
+            fixed_volume: true,
+            output_req: None,
+            exclusive_error: None,
+            pending_switch: None,
             resume_ms: None,
             spectrum: None,
             tap_buf: Vec::new(),
@@ -258,7 +297,16 @@ impl Engine {
             }
             Command::Volume(v) => {
                 self.volume = v.clamp(0.0, 1.0);
-                self.shared.set_volume(volume_curve(self.volume));
+                self.apply_volume();
+                self.publish();
+            }
+            Command::OutputMode { exclusive, dop, fixed_volume } => {
+                let changed = (self.exclusive, self.dop) != (exclusive, dop);
+                (self.exclusive, self.dop, self.fixed_volume) = (exclusive, dop, fixed_volume);
+                if changed {
+                    self.reopen_output();
+                }
+                self.apply_volume();
                 self.publish();
             }
             Command::ReplayGain(mode) => {
@@ -290,9 +338,33 @@ impl Engine {
         }
     }
 
-    fn ensure_output(&mut self) -> bool {
+    /// Volume in the callback: fixed at 100 % for DoP and, if so set, in exclusive mode.
+    fn volume_fixed(&self) -> bool {
+        self.output_req.is_some_and(|r| r.dop || self.fixed_volume)
+    }
+
+    fn apply_volume(&self) {
+        self.shared.set_volume(if self.volume_fixed() { 1.0 } else { volume_curve(self.volume) });
+    }
+
+    /// Opens the output for track `index`: in exclusive mode at the track's format (reopening if
+    /// it differs), falling back to shared mode if the device refuses.
+    fn ensure_output(&mut self, index: usize) -> bool {
+        let want = exclusive_request(&self.queue[index], self.exclusive, self.dop);
+        if self.output.is_some() && want != self.output_req {
+            self.output = None;
+        }
         if self.output.is_none() {
-            match Output::open(self.shared.clone(), &self.eq, self.device.as_deref()) {
+            self.output_req = want;
+            self.exclusive_error = None;
+            let mut opened = Output::open(self.shared.clone(), &self.eq, self.device.as_deref(), want);
+            if let (Err(e), Some(_)) = (&opened, want) {
+                eprintln!("exclusive mode not possible: {e}");
+                self.exclusive_error = Some(e.clone());
+                opened = Output::open(self.shared.clone(), &self.eq, self.device.as_deref(), None);
+            }
+            self.apply_volume();
+            match opened {
                 Ok(out) => {
                     self.written = self.shared.consumed.load(Ordering::SeqCst);
                     self.spectrum = Some(Spectrum::new(out.sample_rate));
@@ -336,7 +408,8 @@ impl Engine {
     fn open_source(&mut self, index: usize) -> Result<Source, String> {
         let out = self.output.as_ref().ok_or("no output")?;
         let track = &self.queue[index];
-        Source::open(index, track, out.sample_rate, out.channels, gain_factor(&track.replay_gain, self.replay_gain))
+        let dop = out.exclusive.as_ref().is_some_and(|x| x.request.dop);
+        Source::open(index, track, out.sample_rate, out.channels, gain_factor(&track.replay_gain, self.replay_gain), dop)
     }
 
     /// Starts playing `index` at `ms`, discarding everything buffered.
@@ -348,7 +421,8 @@ impl Engine {
     fn start_at_keep(&mut self, index: usize, ms: u64, paused: bool, keep_listen: bool) {
         self.error = None;
         self.resume_ms = None;
-        if !self.ensure_output() {
+        self.pending_switch = None;
+        if index >= self.queue.len() || !self.ensure_output(index) {
             self.status = Status::Stopped;
             self.publish();
             return;
@@ -417,6 +491,8 @@ impl Engine {
             && self.end_at.is_some()
             && self.status == Status::Playing
             && old_len < self.queue.len()
+            && self.pending_switch.is_none()
+            && exclusive_request(&self.queue[old_len], self.exclusive, self.dop) == self.output_req
             && let Ok(src) = self.open_source(old_len)
         {
             self.source = Some(src);
@@ -448,6 +524,7 @@ impl Engine {
         }
         self.shared.paused.store(false, Ordering::SeqCst);
         self.resume_ms = None;
+        self.pending_switch = None;
         self.source = None;
         self.next_source = None;
         self.pending.clear();
@@ -486,6 +563,15 @@ impl Engine {
                 self.end_at = Some(self.written);
                 return;
             }
+            // Exclusive mode and the next track needs another rate (or DoP/PCM): the device has
+            // to be reopened, so let this one play out and start the next afterwards.
+            if self.exclusive && exclusive_request(&self.queue[next_index], self.exclusive, self.dop) != self.output_req {
+                self.source = None;
+                self.end_at = Some(self.written);
+                self.pending_switch = Some(next_index);
+                return;
+            }
+            let dop = self.output_req.is_some_and(|r| r.dop);
             let next = match self.next_source.take().filter(|s| s.index == next_index) {
                 Some(s) => Ok(s),
                 None => Source::open(
@@ -494,6 +580,7 @@ impl Engine {
                     output.sample_rate,
                     channels,
                     gain_factor(&self.queue[next_index].replay_gain, self.replay_gain),
+                    dop,
                 ),
             };
             match next {
@@ -538,6 +625,10 @@ impl Engine {
         }
         if self.end_at.is_some_and(|end| consumed >= end) {
             self.end_at = None;
+            if let Some(next) = self.pending_switch.take() {
+                self.start_at(next, 0, false);
+                return;
+            }
             self.status = Status::Stopped;
             self.segments.clear();
             self.publish();
@@ -586,21 +677,33 @@ impl Engine {
     fn signal_path(&self) -> Option<SignalPath> {
         let out = self.output.as_ref()?;
         let track = self.current.and_then(|i| self.queue.get(i))?;
-        let gain = gain_factor(&track.replay_gain, self.replay_gain);
-        let dsd_pcm = matches!(track.format.as_str(), "DSF" | "DFF").then(|| super::dsd::pcm_rate(track.sample_rate.unwrap_or(super::dsd::DSD64)));
+        let dop = out.exclusive.as_ref().is_some_and(|x| x.request.dop);
+        let is_dsd = matches!(track.format.as_str(), "DSF" | "DFF");
+        // DoP passes DSD through: no conversion, no gain, no EQ, no volume.
+        let gain = if dop { 1.0 } else { gain_factor(&track.replay_gain, self.replay_gain) };
+        let dsd_pcm = (is_dsd && !dop).then(|| super::dsd::pcm_rate(track.sample_rate.unwrap_or(super::dsd::DSD64)));
+        let resampled = !dop && dsd_pcm.or(track.sample_rate).is_some_and(|r| r != out.sample_rate);
+        let replay_gain_db = (gain != 1.0).then(|| 20.0 * gain.log10());
+        let eq = self.eq.enabled && !dop;
+        let attenuated = self.volume < 1.0 && !self.volume_fixed();
+        let exclusive = out.exclusive.is_some();
         Some(SignalPath {
             format: track.format.clone(),
             source_rate: track.sample_rate,
             source_bits: track.bit_depth,
             dsd_pcm_rate: dsd_pcm,
-            resampled: dsd_pcm.or(track.sample_rate).is_some_and(|r| r != out.sample_rate),
-            replay_gain_db: (gain != 1.0).then(|| 20.0 * gain.log10()),
-            eq: self.eq.enabled,
-            attenuated: self.volume < 1.0,
+            resampled,
+            replay_gain_db,
+            eq,
+            attenuated,
             device: out.device.clone(),
             output_rate: out.sample_rate,
             output_channels: out.channels,
             output_format: out.format.clone(),
+            exclusive,
+            dop,
+            bit_perfect: exclusive && (dop || (dsd_pcm.is_none() && !resampled && replay_gain_db.is_none() && !eq && !attenuated)),
+            exclusive_error: self.exclusive_error.clone(),
         })
     }
 
@@ -618,6 +721,7 @@ impl Engine {
             replay_gain: self.replay_gain,
             error: self.error.clone(),
             signal: self.signal_path(),
+            volume_fixed: self.volume_fixed(),
         };
         if let Ok(mut snap) = self.snapshot.lock() {
             *snap = state.clone();

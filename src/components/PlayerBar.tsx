@@ -139,6 +139,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
         <button
           className="icon-btn"
           aria-label={volume === 0 ? t.player.unmute : t.player.mute}
+          disabled={player?.volumeFixed}
           onClick={() => changeVolume(volume === 0 ? 0.8 : 0)}
         >
           <VolumeIcon size={18} />
@@ -148,9 +149,11 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
           min={0}
           max={1}
           step={0.01}
-          value={volume}
+          value={player?.volumeFixed ? 1 : volume}
+          disabled={player?.volumeFixed}
+          title={player?.volumeFixed ? t.quality.volumeFixed : undefined}
           onChange={(e) => changeVolume(Number(e.target.value))}
-          style={{ "--fill": `${volume * 100}%` } as CSSProperties}
+          style={{ "--fill": `${(player?.volumeFixed ? 1 : volume) * 100}%` } as CSSProperties}
           aria-label={t.player.volume}
         />
       </div>

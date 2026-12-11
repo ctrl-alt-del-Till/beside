@@ -31,8 +31,32 @@ impl Shared {
     }
 }
 
+/// What the exclusive output was asked for: the track's own format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExclusiveRequest {
+    pub rate: u32,
+    pub channels: usize,
+    /// DSD over PCM: needs 24 valid bits and no processing at all.
+    pub dop: bool,
+}
+
+/// An open exclusive stream: what was asked for and the device format it got.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExclusiveInfo {
+    pub request: ExclusiveRequest,
+    pub format: String,
+}
+
+enum Backend {
+    Cpal(#[allow(dead_code)] Stream),
+    #[cfg(windows)]
+    Wasapi(#[allow(dead_code)] super::output_wasapi::ExclusiveStream),
+}
+
 pub struct Output {
-    _stream: Stream,
+    _backend: Backend,
+    /// Some while the device is used exclusively.
+    pub exclusive: Option<ExclusiveInfo>,
     pub producer: Producer<f32>,
     pub shared: Arc<Shared>,
     pub sample_rate: u32,
@@ -49,8 +73,15 @@ pub struct Output {
 
 impl Output {
     /// Opens the chosen output device (`device_id` from `list_devices`), or the system default
-    /// if none is chosen or it is not there (unplugged), with the device's default format.
-    pub fn open(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>) -> Result<Self, String> {
+    /// if none is chosen or it is not there (unplugged). Shared mode uses the device's default
+    /// format; with `exclusive` the device is taken over at the track's format (Windows only so far).
+    pub fn open(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>, exclusive: Option<ExclusiveRequest>) -> Result<Self, String> {
+        #[cfg(windows)]
+        if let Some(req) = exclusive {
+            return Self::open_exclusive(shared, eq, device_id, req);
+        }
+        #[cfg(not(windows))]
+        let _ = exclusive;
         let host = cpal::default_host();
         let chosen = device_id.and_then(|id| {
             host.output_devices().ok()?.find(|d| d.id().is_ok_and(|d_id| d_id.to_string() == id))
@@ -80,11 +111,49 @@ impl Output {
             other => return Err(crate::errors::err("playback.unsupported_format", other)),
         }?;
         stream.play().map_err(|e| e.to_string())?;
-        Ok(Self { _stream: stream, producer, shared, sample_rate, channels, device: device_name, format: format!("{format:?}").to_uppercase(), tap, eq_tx })
+        Ok(Self {
+            _backend: Backend::Cpal(stream),
+            exclusive: None,
+            producer,
+            shared,
+            sample_rate,
+            channels,
+            device: device_name,
+            format: format!("{format:?}").to_uppercase(),
+            tap,
+            eq_tx,
+        })
     }
 
-    /// New equalizer settings; heard with the next callback.
+    #[cfg(windows)]
+    fn open_exclusive(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>, req: ExclusiveRequest) -> Result<Self, String> {
+        let (sample_rate, channels) = (req.rate, req.channels);
+        let (producer, consumer) = RingBuffer::<f32>::new((sample_rate as usize / 2) * channels);
+        let (tap_producer, tap) = RingBuffer::<f32>::new(sample_rate as usize / 4);
+        let (eq_tx, eq_rx) = RingBuffer::<EqParams>::new(16);
+        // DoP data must reach the device untouched: no equalizer, whatever is set.
+        let params = if req.dop { EqParams::OFF } else { EqParams::new(eq, sample_rate) };
+        let cb = Callback { consumer, tap: tap_producer, eq_rx, eq: EqProcessor::new(params), shared: shared.clone() };
+        let (stream, device, format) = super::output_wasapi::open(device_id, sample_rate, channels, req.dop, cb)?;
+        Ok(Self {
+            _backend: Backend::Wasapi(stream),
+            exclusive: Some(ExclusiveInfo { request: req, format: format.label() }),
+            producer,
+            shared,
+            sample_rate,
+            channels,
+            device,
+            format: format.label(),
+            tap,
+            eq_tx,
+        })
+    }
+
+    /// New equalizer settings; heard with the next callback. Ignored for DoP.
     pub fn set_eq(&mut self, eq: &EqSettings) {
+        if self.exclusive.as_ref().is_some_and(|x| x.request.dop) {
+            return;
+        }
         let _ = self.eq_tx.push(EqParams::new(eq, self.sample_rate));
     }
 
@@ -118,12 +187,12 @@ pub fn list_devices() -> (Vec<DeviceInfo>, Option<String>) {
 }
 
 /// Everything the device callback owns.
-struct Callback {
+pub(super) struct Callback {
     consumer: Consumer<f32>,
     tap: Producer<f32>,
     eq_rx: Consumer<EqParams>,
     eq: EqProcessor,
-    shared: Arc<Shared>,
+    pub(super) shared: Arc<Shared>,
 }
 
 fn build<T>(device: &cpal::Device, config: StreamConfig, mut cb: Callback) -> Result<Stream, String>
@@ -146,7 +215,7 @@ where
 }
 
 /// Device callback: must not block or allocate.
-fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, cb: &mut Callback) {
+pub(super) fn fill<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, cb: &mut Callback) {
     let Callback { consumer, tap, eq_rx, eq, shared } = cb;
     while let Ok(params) = eq_rx.pop() {
         eq.set(params);

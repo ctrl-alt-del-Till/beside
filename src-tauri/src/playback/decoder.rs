@@ -21,20 +21,36 @@ pub struct TrackDecoder {
 enum Inner {
     Symphonia(Box<SymphoniaDecoder>),
     Dsd(Box<super::dsd::DsdDecoder>),
+    Dop(Box<super::dsd::DopDecoder>),
 }
 
 impl TrackDecoder {
     pub fn open(path: &Path) -> Result<Self, String> {
+        Self::open_with(path, false)
+    }
+
+    /// With `dop`, DSD files come out as DoP frames (see `dsd::DopDecoder`) instead of PCM.
+    pub fn open_with(path: &Path, dop: bool) -> Result<Self, String> {
         let inner = if super::dsd::is_dsd_path(path) {
-            Inner::Dsd(Box::new(super::dsd::DsdDecoder::open(path)?))
+            if dop {
+                Inner::Dop(Box::new(super::dsd::DopDecoder::open(path)?))
+            } else {
+                Inner::Dsd(Box::new(super::dsd::DsdDecoder::open(path)?))
+            }
         } else {
             Inner::Symphonia(Box::new(SymphoniaDecoder::open(path)?))
         };
-        let (sample_rate, channels) = match &inner {
+        let mut d = Self { inner, sample_rate: 0, channels: 0 };
+        d.sync_format();
+        Ok(d)
+    }
+
+    fn sync_format(&mut self) {
+        (self.sample_rate, self.channels) = match &self.inner {
             Inner::Symphonia(d) => (d.sample_rate, d.channels),
             Inner::Dsd(d) => (d.sample_rate, d.channels),
+            Inner::Dop(d) => (d.sample_rate, d.channels),
         };
-        Ok(Self { inner, sample_rate, channels })
     }
 
     /// Decodes the next piece into `out` (interleaved, `self.channels` wide).
@@ -43,11 +59,9 @@ impl TrackDecoder {
         let more = match &mut self.inner {
             Inner::Symphonia(d) => d.next_chunk(out)?,
             Inner::Dsd(d) => d.next_chunk(out)?,
+            Inner::Dop(d) => d.next_chunk(out)?,
         };
-        (self.sample_rate, self.channels) = match &self.inner {
-            Inner::Symphonia(d) => (d.sample_rate, d.channels),
-            Inner::Dsd(d) => (d.sample_rate, d.channels),
-        };
+        self.sync_format();
         Ok(more)
     }
 
@@ -56,6 +70,7 @@ impl TrackDecoder {
         match &mut self.inner {
             Inner::Symphonia(d) => d.seek(ms),
             Inner::Dsd(d) => d.seek(ms),
+            Inner::Dop(d) => d.seek(ms),
         }
     }
 }

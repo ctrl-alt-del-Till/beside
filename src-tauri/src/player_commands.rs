@@ -8,6 +8,43 @@ use tauri::State;
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
+const SETTING_EXCLUSIVE: &str = "player.exclusive";
+const SETTING_DOP: &str = "player.dsd_dop";
+const SETTING_FIXED_VOLUME: &str = "player.fixed_volume";
+
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputMode {
+    pub exclusive: bool,
+    /// DSD as DoP (only in exclusive mode).
+    pub dop: bool,
+    /// Volume fixed at 100 % in exclusive mode.
+    pub fixed_volume: bool,
+}
+
+pub fn load_output_mode(lib: &Library) -> OutputMode {
+    let flag = |key: &str, default: bool| lib.setting(key).map_or(default, |v| v == "1");
+    OutputMode { exclusive: flag(SETTING_EXCLUSIVE, false), dop: flag(SETTING_DOP, false), fixed_volume: flag(SETTING_FIXED_VOLUME, true) }
+}
+
+pub fn output_mode_command(m: OutputMode) -> Command {
+    Command::OutputMode { exclusive: m.exclusive, dop: m.dop, fixed_volume: m.fixed_volume }
+}
+
+#[tauri::command]
+pub fn player_get_output_mode(lib: State<'_, Library>) -> OutputMode {
+    load_output_mode(&lib)
+}
+
+#[tauri::command]
+pub fn player_set_output_mode(mode: OutputMode, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    player.send(output_mode_command(mode));
+    let b = |v: bool| if v { "1" } else { "0" };
+    lib.set_setting(SETTING_EXCLUSIVE, b(mode.exclusive))?;
+    lib.set_setting(SETTING_DOP, b(mode.dop))?;
+    lib.set_setting(SETTING_FIXED_VOLUME, b(mode.fixed_volume))
+}
+
 /// Output device id; empty for the system default.
 const SETTING_DEVICE: &str = "player.device";
 /// Equalizer settings as JSON.

@@ -47,6 +47,7 @@ trash = "5"
 [target.'cfg(windows)'.dependencies]
 # HWND for the Windows media controls.
 raw-window-handle = "0.6"
+wasapi = "0.28.0"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

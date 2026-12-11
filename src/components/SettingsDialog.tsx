@@ -4,7 +4,18 @@ import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
-import { outputDevices, setOutputDevice, setReplayGain, type OutputDevices, type PlayerState, type ReplayGainMode } from "../lib/player";
+import {
+  exclusiveSupported,
+  getOutputMode,
+  outputDevices,
+  setOutputDevice,
+  setOutputMode,
+  setReplayGain,
+  type OutputDevices,
+  type OutputMode,
+  type PlayerState,
+  type ReplayGainMode,
+} from "../lib/player";
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
@@ -103,6 +114,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
           </select>
         </label>
         <DeviceSetting />
+        {exclusiveSupported() && <ExclusiveSetting />}
       </section>
 
       <section className="settings-section">
@@ -366,6 +378,48 @@ function KeyFormatSetting() {
         ))}
       </select>
     </label>
+  );
+}
+
+/** Exclusive mode (WASAPI), DoP and fixed volume. */
+function ExclusiveSetting() {
+  const [mode, setMode] = useState<OutputMode | null>(null);
+  useEffect(() => {
+    getOutputMode().then(setMode, console.error);
+  }, []);
+  if (!mode) return null;
+  const change = (next: OutputMode) => {
+    setMode(next);
+    setOutputMode(next).catch(console.error);
+  };
+  return (
+    <>
+      <label className="setting-row check">
+        <span>
+          {t.settings.exclusive}
+          <small>{t.settings.exclusiveHint}</small>
+        </span>
+        <input type="checkbox" checked={mode.exclusive} onChange={(e) => change({ ...mode, exclusive: e.target.checked })} />
+      </label>
+      {mode.exclusive && (
+        <div className="setting-sub">
+          <label className="setting-row check">
+            <span>
+              {t.settings.fixedVolume}
+              <small>{t.settings.fixedVolumeHint}</small>
+            </span>
+            <input type="checkbox" checked={mode.fixedVolume} onChange={(e) => change({ ...mode, fixedVolume: e.target.checked })} />
+          </label>
+          <label className="setting-row check">
+            <span>
+              {t.settings.dop}
+              <small>{t.settings.dopHint}</small>
+            </span>
+            <input type="checkbox" checked={mode.dop} onChange={(e) => change({ ...mode, dop: e.target.checked })} />
+          </label>
+        </div>
+      )}
+    </>
   );
 }
 

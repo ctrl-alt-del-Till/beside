@@ -33,7 +33,23 @@ export interface SignalPath {
   outputRate: number;
   outputChannels: number;
   outputFormat: string;
+  exclusive: boolean;
+  dop: boolean;
+  bitPerfect: boolean;
+  /** Error code when exclusive mode was refused (shared mode is used then). */
+  exclusiveError: string | null;
 }
+
+export interface OutputMode {
+  exclusive: boolean;
+  dop: boolean;
+  fixedVolume: boolean;
+}
+
+export const getOutputMode = () => invoke<OutputMode>("player_get_output_mode");
+export const setOutputMode = (mode: OutputMode) => invoke("player_set_output_mode", { mode });
+/** Exclusive mode exists on Windows so far (WASAPI). */
+export const exclusiveSupported = () => navigator.userAgent.includes("Windows");
 
 export interface OutputDevices {
   devices: { id: string; name: string }[];
@@ -58,6 +74,8 @@ export interface PlayerState {
   replayGain: ReplayGainMode;
   error: string | null;
   signal: SignalPath | null;
+  /** Volume held at 100 % (exclusive mode with fixed volume, or DoP). */
+  volumeFixed: boolean;
 }
 
 export const playerState = () => invoke<PlayerState>("player_state");
