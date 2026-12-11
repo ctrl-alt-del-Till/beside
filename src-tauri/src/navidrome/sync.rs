@@ -23,6 +23,9 @@ pub struct RemoteSong {
     pub album_id: String,
     pub title: String,
     pub artist: String,
+    /// Single artist names (OpenSubsonic `artists`), for finding local twins: Navidrome joins
+    /// several artists in `artist` ("A • B"), the local tag may name only the first.
+    pub artists: Vec<String>,
     pub album_artist: String,
     pub album: String,
     pub track_no: Option<u32>,
@@ -56,8 +59,13 @@ fn format_name(suffix: &str, bit_depth: Option<u8>) -> String {
     }
 }
 
+/// Navidrome's stand-ins for missing tags.
+fn is_placeholder(s: &str) -> bool {
+    matches!(s, "[Unknown Album]" | "[Unknown Artist]" | "[Unknown Genre]")
+}
+
 fn text(v: &Value, key: &str) -> Option<String> {
-    v.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+    v.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty() && !is_placeholder(s)).map(String::from)
 }
 fn number(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
@@ -71,6 +79,11 @@ pub fn parse_song(v: &Value) -> Option<RemoteSong> {
     let id = text(v, "id")?;
     let title = text(v, "title")?;
     let artist = text(v, "artist").unwrap_or_default();
+    let artists: Vec<String> = v
+        .get("artists")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|x| text(x, "name")).collect())
+        .unwrap_or_default();
     // OpenSubsonic (Navidrome): `displayAlbumArtist`, else the first of `albumArtists`.
     let album_artist = text(v, "displayAlbumArtist")
         .or_else(|| v.pointer("/albumArtists/0/name").and_then(Value::as_str).map(String::from))
@@ -104,6 +117,7 @@ pub fn parse_song(v: &Value) -> Option<RemoteSong> {
         id,
         title,
         artist,
+        artists,
         album_artist,
     })
 }
@@ -134,8 +148,13 @@ pub fn fetch_songs(config: &Config, cancel: &AtomicBool, mut progress: impl FnMu
 
 type TwinKey = (String, String, String);
 
+/// Folded and without spaces and punctuation: "1980 / 2020" and "- 1980/2020" are the same.
+fn loose(s: &str) -> String {
+    fold(s).chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
 fn twin_key(artist: &str, title: &str, album: &str) -> TwinKey {
-    (fold(artist.trim()), fold(title.trim()), fold(album.trim()))
+    (loose(artist), loose(title), loose(album))
 }
 
 /// Local tracks by artist/title/album: (id, length).
@@ -154,6 +173,22 @@ fn find_twin(index: &HashMap<TwinKey, Vec<(i64, i64)>>, artist: &str, title: &st
     index.get(&twin_key(artist, title, album))?.iter().find(|(_, d)| (d - duration_ms).abs() <= TWIN_TOLERANCE_MS).map(|(id, _)| *id)
 }
 
+/// Artist names to try: as shown, each single artist, and the first of "A • B" / "A; B".
+fn artist_candidates<'a>(artist: &'a str, artists: &'a [String]) -> Vec<&'a str> {
+    let mut out = vec![artist];
+    out.extend(artists.iter().map(String::as_str));
+    for sep in [" • ", "; ", " / ", ", ", " & ", " feat. ", " ft. "] {
+        if let Some((first, _)) = artist.split_once(sep) {
+            out.push(first);
+        }
+    }
+    out
+}
+
+fn find_twin_any(index: &HashMap<TwinKey, Vec<(i64, i64)>>, artist: &str, artists: &[String], title: &str, album: &str, duration_ms: i64) -> Option<i64> {
+    artist_candidates(artist, artists).into_iter().find_map(|a| find_twin(index, a, title, album, duration_ms))
+}
+
 /// Navidrome rows that have a local twin by now (a file was added): the local track takes over
 /// rating, play count, history and playlist entries, remembers the song and the row goes.
 /// Returns how many were merged.
@@ -169,7 +204,7 @@ pub fn reconcile(conn: &Connection) -> rusqlite::Result<usize> {
     let index = local_index(conn)?;
     let mut merged = 0;
     for (id, path, artist, title, album, duration) in remote {
-        let Some(local) = find_twin(&index, &artist, &title, &album, duration) else { continue };
+        let Some(local) = find_twin_any(&index, &artist, &[], &title, &album, duration) else { continue };
         duplicates::merge_into(conn, local, &[id])?;
         conn.execute("UPDATE tracks SET remote_id = ?2 WHERE id = ?1", params![local, song_id(&path)])?;
         conn.execute("DELETE FROM tracks WHERE id = ?1", [id])?;
@@ -195,13 +230,18 @@ pub fn apply(conn: &mut Connection, songs: &[RemoteSong]) -> rusqlite::Result<(S
     // Album id in the library → a cover of that album on the server.
     let mut album_covers: HashMap<i64, String> = HashMap::new();
     let mut seen: HashSet<&str> = HashSet::new();
+    let mut takeovers: Vec<(i64, i64)> = Vec::new();
 
     let tx = conn.transaction()?;
     tx.execute("UPDATE tracks SET remote_id = NULL WHERE remote_id IS NOT NULL", [])?;
     for s in songs {
         seen.insert(&s.id);
-        if let Some(local) = find_twin(&index, &s.artist, &s.title, &s.album, s.duration_ms) {
+        if let Some(local) = find_twin_any(&index, &s.artist, &s.artists, &s.title, &s.album, s.duration_ms) {
             tx.prepare_cached("UPDATE tracks SET remote_id = ?2 WHERE id = ?1")?.execute(params![local, s.id])?;
+            // A row from an earlier sync (matched only now): the local track takes it over.
+            if let Some((rid, _)) = existing.get(&s.id) {
+                takeovers.push((local, *rid));
+            }
             continue;
         }
         let path = song_path(&s.album_id, &s.id, &s.suffix);
@@ -252,7 +292,13 @@ pub fn apply(conn: &mut Connection, songs: &[RemoteSong]) -> rusqlite::Result<(S
     compilations::join_split_albums(&tx, &mut albums)?;
     tx.execute("DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks WHERE album_id IS NOT NULL)", [])?;
     tx.commit()?;
+    for (local, rid) in takeovers {
+        duplicates::merge_into(conn, local, &[rid])?;
+        conn.execute("DELETE FROM tracks WHERE id = ?1", [rid])?;
+        summary.removed += 1;
+    }
     reconcile(conn)?;
+    conn.execute("DELETE FROM albums WHERE id NOT IN (SELECT DISTINCT album_id FROM tracks WHERE album_id IS NOT NULL)", [])?;
     Ok((summary, album_covers))
 }
 
@@ -374,6 +420,23 @@ mod tests {
         assert_eq!((s.duration_ms, s.track_no, s.bpm, s.explicit), (234_000, Some(1), None, true));
         assert_eq!(s.rg_track_gain, Some(-6.5));
         assert_eq!(s.cover_art.as_deref(), Some("al-a1"));
+
+        let v: Value = serde_json::from_str(r#"{"id":"s2","title":"Badewanne","album":"[Unknown Album]","artist":"A • B","artists":[{"name":"A"},{"name":"B"}]}"#).unwrap();
+        let s = parse_song(&v).unwrap();
+        assert_eq!((s.album.as_str(), s.artists.len()), ("", 2));
+    }
+
+    #[test]
+    fn twins_despite_joined_artists_and_punctuation() {
+        let mut conn = db::open_in_memory().unwrap();
+        insert_local(&conn, "D:/a.flac", "Army of Me", 234_000);
+        conn.execute("UPDATE tracks SET artist = 'Schicksal', album = 'Absolute Body Control - 1980/2020'", []).unwrap();
+        let mut s = song("s1", "Army of Me", 234);
+        s.artist = "Schicksal • Rudi Huybrechts".into();
+        s.album = "Absolute Body Control 1980 / 2020".into();
+        let (summary, _) = apply(&mut conn, &[s]).unwrap();
+        assert_eq!(summary.added, 0);
+        assert_eq!(paths(&conn), vec!["D:/a.flac"]);
     }
 
     #[test]
