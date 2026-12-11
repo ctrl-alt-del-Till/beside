@@ -190,7 +190,7 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 
 /* Dialog */
 .dialog {
-  width: min(560px, calc(100vw - 48px)); padding: 0; border: 1px solid var(--line); border-radius: 12px;
+  width: min(720px, calc(100vw - 48px)); padding: 0; border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); color: var(--text); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
@@ -249,6 +249,13 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 /* Settings rows */
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .setting-row small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 12px; }
+.setting-row > span { min-width: 0; flex: 1; }
+.setting-row select { max-width: 50%; }
+/* Narrow windows: label above its control. */
+@media (max-width: 640px) {
+  .setting-row:not(.check) { flex-direction: column; align-items: stretch; gap: 6px; }
+  .setting-row select { max-width: none; }
+}
 .setting-row + .setting-row { margin-top: 16px; }
 .setting-row select {
   height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
@@ -1050,3 +1057,32 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .signal-verdict.clean { color: var(--accent-soft); }
 .signal-note { margin: 0; font-size: 12px; }
 .device-select { max-width: 260px; }
+
+/* Sound quality: DR badge, flags, detail block, spectrogram */
+.dr-badge {
+  display: inline-flex; align-items: center; flex: none; padding: 1px 6px; border-radius: 4px;
+  font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--line); color: #c9c9cf;
+}
+.dr-badge.good { background: color-mix(in srgb, #22c55e 22%, #111113); color: #86efac; }
+.dr-badge.fair { background: color-mix(in srgb, #eab308 20%, #111113); color: #fde68a; }
+.dr-badge.bad { background: color-mix(in srgb, #ef4444 22%, #111113); color: #fca5a5; }
+.album-header-meta .dr-badge { margin-left: 10px; vertical-align: 1px; }
+.quality-flag { display: inline-flex; flex: none; margin-left: 4px; color: #e9c46a; }
+.quality-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.quality-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quality-ok, .quality-warn { display: inline-flex; align-items: center; gap: 5px; }
+.quality-ok { color: var(--text-muted); }
+.quality-warn { color: #e9c46a; }
+.quality-spectrum-btn { margin-top: 8px; align-self: flex-start; }
+.spectrogram-dialog { width: min(1000px, calc(100vw - 48px)); }
+.spectrogram-dialog h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spectrogram-wrap { display: flex; gap: 6px; }
+.spectrogram-axis { position: relative; flex: none; width: 34px; font-size: 10px; color: var(--text-muted); }
+.spectrogram-axis span { position: absolute; right: 0; transform: translateY(50%); }
+.spectrogram-plot { position: relative; flex: 1; min-width: 0; aspect-ratio: 600 / 256; max-height: 60vh; background: #0a0a12; border-radius: 6px; overflow: hidden; }
+.spectrogram-plot canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.spectrogram-plot canvas.hidden { visibility: hidden; }
+.spectrogram-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.spectrogram-cut { position: absolute; left: 0; right: 0; border-top: 1px dashed #e9c46a; pointer-events: none; }
+.spectrogram-hint { margin: 10px 0 0; font-size: 12px; }
+@media (max-width: 640px) { .spectrogram-axis { width: 26px; } }

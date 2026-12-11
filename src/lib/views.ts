@@ -29,6 +29,10 @@ export interface TrackRow {
   lastPlayed: number | null;
   addedAt: number;
   explicit: boolean;
+  /** After the quality check (see `lib/quality.ts`). */
+  dr: number | null;
+  qualityVerdict: string | null;
+  qualityCutoff: number | null;
 }
 
 export interface AlbumRating {

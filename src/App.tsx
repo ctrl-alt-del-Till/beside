@@ -327,6 +327,8 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
             progress={library.progress}
             analysing={library.analysis.running}
             analysis={library.analysis.progress}
+            checking={library.quality.running}
+            check={library.quality.progress}
           />
         }
       />

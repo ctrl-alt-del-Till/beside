@@ -129,6 +129,11 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       </section>
 
       <section className="settings-section">
+        <h3>{t.quality.title}</h3>
+        <QualitySetting library={library} />
+      </section>
+
+      <section className="settings-section">
         <h3>ListenBrainz</h3>
         <ListenBrainzSettings />
       </section>
@@ -225,6 +230,44 @@ function AnalysisSetting({ library }: { library: LibraryState }) {
       <SwitchSetting settingKey={SETTING_ANALYSIS_WRITE_TAGS} label={t.settings.analysisWriteTags}>
         {t.settings.analysisWriteTagsHint}
       </SwitchSetting>
+    </>
+  );
+}
+
+/** Sound quality check for the whole library, with progress and the last result. */
+function QualitySetting({ library }: { library: LibraryState }) {
+  const { running, progress, last, missing } = library.quality;
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <p className="muted">{t.quality.settingsHint}</p>
+      <p className="muted">
+        {running
+          ? t.scan.checkingQuality(formatCount(progress?.done ?? 0), progress ? formatCount(progress.total) : "…")
+          : missing !== null && (missing > 0 ? t.quality.missing(formatCount(missing)) : t.quality.none)}
+      </p>
+      {last && !running && (
+        <p className="muted">{t.quality.last(formatCount(last.done), formatCount(last.suspicious), formatCount(last.failed), last.cancelled)}</p>
+      )}
+      <div className="button-row">
+        {running ? (
+          <button className="btn" onClick={library.cancelQuality}>
+            {t.quality.cancel}
+          </button>
+        ) : (
+          <button
+            className="btn"
+            disabled={!missing}
+            onClick={() => {
+              setError(null);
+              library.checkQuality().catch((e) => setError(errorText(e)));
+            }}
+          >
+            {t.quality.start}
+          </button>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
     </>
   );
 }

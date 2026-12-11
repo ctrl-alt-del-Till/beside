@@ -36,10 +36,16 @@ pub struct TrackRow {
     pub last_played: Option<i64>,
     pub added_at: i64,
     pub explicit: bool,
+    /// Dynamic range (DR meter), after the quality check.
+    pub dr: Option<u8>,
+    /// "ok", "lossy", "upsampled", "padded" or "na"; None while not checked.
+    pub quality_verdict: Option<String>,
+    /// Hz of a hard cut in the spectrum.
+    pub quality_cutoff: Option<u32>,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -73,6 +79,9 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         last_played: r.get(o + 21)?,
         added_at: r.get(o + 22)?,
         explicit: r.get(o + 23)?,
+        dr: r.get(o + 24)?,
+        quality_verdict: r.get(o + 25)?,
+        quality_cutoff: r.get(o + 26)?,
     })
 }
 

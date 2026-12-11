@@ -5,6 +5,7 @@ import { PanelRightOpen } from "lucide-react";
 import { useApp } from "../lib/app";
 import { DETAIL_TABS } from "../lib/dj";
 import { analysisStart } from "../lib/analysis";
+import { qualityStart } from "../lib/quality";
 import { usePersistentState } from "../lib/persist";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
@@ -13,7 +14,7 @@ import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
 import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
 
-const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays", "lastPlayed", "added"];
+const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 
 export interface RowAction {
   label: string;
@@ -92,6 +93,14 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           },
         ]
       : []),
+    {
+      label: t.menu.checkQuality,
+      onClick: (rows: TrackRow[]) =>
+        qualityStart(rows.map((r) => r.id)).then(
+          () => app.toast(t.menu.checkQualityStarted),
+          (e) => app.toast(errorText(e)),
+        ),
+    },
     { label: t.menu.reveal, onClick: (rows) => revealTracks(rows.map((r) => r.id)).catch((e) => app.toast(errorText(e))) },
     ...(extraActions ?? []),
   ];

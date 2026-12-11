@@ -12,6 +12,7 @@ pub mod edit;
 pub mod lyrics;
 pub mod playlist_files;
 pub mod playlists;
+pub mod quality;
 pub mod rating;
 pub mod recommend;
 pub mod scanner;
@@ -54,6 +55,7 @@ pub struct Library {
     /// Search word list, keyed by the database state it was built from.
     vocab: Mutex<search::VocabCache>,
     analysis: analysis::AnalysisState,
+    quality: quality::QualityState,
 }
 
 /// Scan requests waiting for the scan thread. A full scan supersedes everything else.
@@ -98,6 +100,7 @@ impl Library {
             watcher: Mutex::new(None),
             vocab: Mutex::new(None),
             analysis: Default::default(),
+            quality: Default::default(),
         })
     }
 

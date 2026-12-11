@@ -1,4 +1,5 @@
 import { Recommendations } from "./Recommendations";
+import { DrBadge } from "./QualityInfo";
 import { t } from "../i18n";
 import { Disc3, ListPlus, Play, Shuffle, Tags } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
@@ -10,7 +11,7 @@ import { HalfStars } from "./Stars";
 import { TrackList } from "./TrackList";
 import type { ColumnId } from "./TrackTable";
 
-const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "year", "bpm", "key", "plays", "lastPlayed", "added"];
+const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 const HIDDEN: ColumnId[] = ["artist", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 
 interface Props {
@@ -58,6 +59,9 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
 
   const r = album.rating;
   const ids = album.tracks.map((t) => t.id);
+  // Album DR: mean of the measured tracks, as the DR meter reports albums.
+  const drs = album.tracks.map((tr) => tr.dr).filter((d): d is number => d !== null);
+  const albumDr = drs.length ? Math.round(drs.reduce((a, b) => a + b, 0) / drs.length) : null;
 
   return (
     <section className="view album-view">
@@ -71,6 +75,9 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
           <div className="album-header-artist">{album.artist}</div>
           <div className="album-header-meta">
             {[album.year, t.count.tracks(album.tracks.length), formatLongDuration(album.durationMs)].filter(Boolean).join(" · ")}
+            {albumDr !== null && (
+              <DrBadge dr={albumDr} title={`${t.quality.drAlbum(albumDr, drs.length, album.tracks.length)} · ${t.quality.drHint}`} />
+            )}
           </div>
           <div className="album-header-rating" aria-label={r.average ? t.album.ratingLabel(formatRating(r.average)) : t.album.noRatings}>
             <HalfStars value={r.stars} />

@@ -12,6 +12,7 @@ import {
   type ScanProgress,
   type ScanSummary,
 } from "./library";
+import { onQualityFinished, onQualityProgress, qualityCancel, qualityStart, qualityStatus, type QualityProgress, type QualitySummary } from "./quality";
 import { analysisCancel, analysisStart, analysisStatus, onAnalysisFinished, onAnalysisProgress, type AnalysisProgress, type AnalysisSummary } from "./analysis";
 
 export interface LibraryState {
@@ -29,6 +30,10 @@ export interface LibraryState {
   analysis: { running: boolean; progress: AnalysisProgress | null; last: AnalysisSummary | null; missing: number | null };
   analyze: (trackIds?: number[]) => Promise<void>;
   cancelAnalysis: () => Promise<void>;
+  /** Sound quality check (DR, authenticity), same shape as `analysis`. */
+  quality: { running: boolean; progress: QualityProgress | null; last: QualitySummary | null; missing: number | null };
+  checkQuality: (trackIds?: number[]) => Promise<void>;
+  cancelQuality: () => Promise<void>;
 }
 
 export function useLibrary(): LibraryState {
@@ -38,6 +43,12 @@ export function useLibrary(): LibraryState {
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [analysis, setAnalysis] = useState<LibraryState["analysis"]>({ running: false, progress: null, last: null, missing: null });
+
+  const [quality, setQuality] = useState<LibraryState["quality"]>({ running: false, progress: null, last: null, missing: null });
+  const refreshQuality = useCallback(
+    () => qualityStatus().then((s) => setQuality((q) => ({ ...q, running: s.running, missing: s.missing })), console.error),
+    [],
+  );
 
   const refreshAnalysis = useCallback(
     () => analysisStatus().then((s) => setAnalysis((a) => ({ ...a, running: s.running, missing: s.missing })), console.error),
@@ -60,6 +71,14 @@ export function useLibrary(): LibraryState {
         setRevision((n) => n + 1);
         refresh();
         refreshAnalysis();
+        refreshQuality();
+      }),
+      onQualityProgress((p) => setQuality((q) => ({ ...q, running: true, progress: p }))),
+      onQualityFinished((r) => {
+        setQuality((q) => ({ ...q, running: false, progress: null, last: "Ok" in r ? r.Ok : q.last }));
+        if ("Err" in r) setError(errorText(r.Err));
+        setRevision((n) => n + 1);
+        refreshQuality();
       }),
       onAnalysisProgress((p) => setAnalysis((a) => ({ ...a, running: true, progress: p }))),
       onAnalysisFinished((r) => {
@@ -70,8 +89,9 @@ export function useLibrary(): LibraryState {
       }),
     ];
     refreshAnalysis();
+    refreshQuality();
     return () => unlisten.forEach((p) => p.then((f) => f()));
-  }, [refresh, refreshAnalysis]);
+  }, [refresh, refreshAnalysis, refreshQuality]);
 
   const run = useCallback(async (action: () => Promise<LibraryStatus>) => {
     try {
@@ -98,5 +118,11 @@ export function useLibrary(): LibraryState {
       setAnalysis((a) => ({ ...a, running: true, progress: null }));
     },
     cancelAnalysis: () => analysisCancel().then(() => undefined),
+    quality,
+    checkQuality: async (trackIds) => {
+      await qualityStart(trackIds);
+      setQuality((q) => ({ ...q, running: true, progress: null }));
+    },
+    cancelQuality: () => qualityCancel().then(() => undefined),
   };
 }

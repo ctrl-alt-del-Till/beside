@@ -1,7 +1,9 @@
 import { t, t as tr } from "../i18n";
 import { ExplicitBadge } from "./ExplicitBadge";
+import { DrBadge, verdictText } from "./QualityInfo";
+import { isSuspicious } from "../lib/quality";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatTime } from "../lib/player";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
@@ -16,7 +18,7 @@ import { StarRating } from "./Stars";
 
 export type ColumnId =
   | "no" | "title" | "artist" | "album" | "duration" | "rating" | "genre"
-  | "comment" | "quality" | "year" | "bpm" | "key" | "plays" | "lastPlayed" | "added";
+  | "comment" | "quality" | "dr" | "year" | "bpm" | "key" | "plays" | "lastPlayed" | "added";
 
 interface ColumnDef {
   label: string;
@@ -44,6 +46,7 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
   genre: { label: t.columns.genre, width: 120, minWidth: 60, sort: (a, b) => text(a.genre, b.genre) },
   comment: { label: t.columns.comment, width: 220, minWidth: 80, sort: (a, b) => text(a.comment, b.comment) },
   quality: { label: t.columns.quality, width: 190, minWidth: 90, sort: (a, b) => num(a.bitrate, b.bitrate) },
+  dr: { label: t.quality.dr, width: 64, minWidth: 52, align: "right", sort: (a, b) => num(a.dr, b.dr) },
   year: { label: t.columns.year, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
   bpm: { label: t.columns.bpm, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
   key: { label: t.columns.key, width: 70, minWidth: 50, sort: (a, b) => keyOrder(a) - keyOrder(b) || text(a.musicalKey, b.musicalKey) },
@@ -271,8 +274,15 @@ export function TrackTable(props: Props) {
             <span className={`format-badge${isLossless(t.format) ? " lossless" : ""}`}>{t.format}</span>
             {isHiRes(t) && <span className="hires-badge" title={t.bitDepth ? tr.quality.hiResHint(t.bitDepth) : undefined}>{tr.quality.hiRes}</span>}
             <span className="ellipsis">{qualityText(t)}</span>
+            {isSuspicious(t.qualityVerdict) && (
+              <span className="quality-flag" title={`${verdictText(t)} · ${tr.quality.suspiciousHint}`} aria-label={verdictText(t)}>
+                <AlertTriangle size={13} />
+              </span>
+            )}
           </span>
         );
+      case "dr":
+        return t.dr !== null ? <DrBadge dr={t.dr} /> : "";
       case "year":
         return t.year ?? "";
       case "bpm":

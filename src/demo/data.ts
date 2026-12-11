@@ -151,6 +151,9 @@ ALBUMS.forEach((a, i) => {
       lastPlayed: plays ? NOW - Math.floor(r() * 60) * DAY : null,
       addedAt: NOW - Math.floor((2026 - Math.min(a.year, 2026)) * 40 + r() * 300) * DAY,
       explicit: false,
+      dr: null,
+      qualityVerdict: null,
+      qualityCutoff: null,
     };
   });
   tracks.push(...albumTracks);

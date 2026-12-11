@@ -3,23 +3,32 @@ import { useCallback, useState } from "react";
 export interface ColumnLayout {
   widths: Record<string, number>;
   hidden: string[];
+  /** Late columns this layout already knows (see `LATE_COLUMNS`). */
+  seen?: string[];
 }
+
+/** Columns added after layouts may have been saved: they start hidden everywhere. */
+const LATE_COLUMNS = ["dr"];
 
 /** Column widths and visibility, remembered per table in localStorage. */
 export function useColumnLayout(storageKey: string, defaults: ColumnLayout) {
   const [layout, setLayout] = useState<ColumnLayout>(() => {
+    const base = { ...defaults, hidden: [...new Set([...defaults.hidden, ...LATE_COLUMNS])], seen: LATE_COLUMNS };
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as ColumnLayout | null;
-      return saved ? { widths: { ...defaults.widths, ...saved.widths }, hidden: saved.hidden ?? defaults.hidden } : defaults;
+      if (!saved) return base;
+      const unseen = LATE_COLUMNS.filter((c) => !(saved.seen ?? []).includes(c));
+      return { widths: { ...defaults.widths, ...saved.widths }, hidden: [...(saved.hidden ?? defaults.hidden), ...unseen], seen: LATE_COLUMNS };
     } catch {
-      return defaults;
+      return base;
     }
   });
 
   const update = useCallback(
     (next: ColumnLayout) => {
-      setLayout(next);
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      const withSeen = { ...next, seen: LATE_COLUMNS };
+      setLayout(withSeen);
+      localStorage.setItem(storageKey, JSON.stringify(withSeen));
     },
     [storageKey],
   );

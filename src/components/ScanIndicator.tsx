@@ -9,6 +9,9 @@ interface Props {
   /** BPM/key analysis, shown when no scan runs. */
   analysing?: boolean;
   analysis?: AnalysisProgress | null;
+  /** Sound quality check, shown when nothing else runs. */
+  checking?: boolean;
+  check?: AnalysisProgress | null;
 }
 
 export function scanLabel(progress: ScanProgress | null): string {
@@ -29,7 +32,11 @@ export function analysisLabel(p: AnalysisProgress | null | undefined): string {
   return t.scan.analysing(formatCount(p?.done ?? 0), p ? formatCount(p.total) : "…");
 }
 
-export function ScanIndicator({ scanning, progress, analysing, analysis }: Props) {
+export function ScanIndicator({ scanning, progress, analysing, analysis, checking, check }: Props) {
+  if (!scanning && !analysing && checking) {
+    const pct = check && check.total > 0 ? (check.done / check.total) * 100 : null;
+    return <Indicator label={t.scan.checkingQuality(formatCount(check?.done ?? 0), check ? formatCount(check.total) : "…")} pct={pct} />;
+  }
   if (!scanning && analysing) {
     const pct = analysis && analysis.total > 0 ? (analysis.done / analysis.total) * 100 : null;
     return <Indicator label={analysisLabel(analysis)} pct={pct} />;

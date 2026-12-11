@@ -9,6 +9,7 @@ import { currentLine, getLyrics, LYRICS_SAVED_EVENT, type TrackLyrics } from "..
 import { enqueue, formatTime, onPlayerPosition, playTracks, seek } from "../lib/player";
 import { useQueueContext } from "../lib/useQueue";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
+import { QualitySection } from "./QualityInfo";
 
 const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
 
@@ -66,6 +67,7 @@ export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
       <div className={`track-detail-comment${track.comment ? "" : " empty"}`}>
         {track.comment ?? t.detail.noComment}
       </div>
+      <QualitySection track={track} checked={track.qualityVerdict !== null || track.dr !== null} />
       <div className="track-detail-label">{t.detail.file}</div>
       <div className="track-detail-path">{track.path}</div>
         </>

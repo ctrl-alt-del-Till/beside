@@ -293,6 +293,8 @@ fn upsert_track(
             rg_track_gain = excluded.rg_track_gain, rg_track_peak = excluded.rg_track_peak,
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
             file_size = excluded.file_size, file_mtime = excluded.file_mtime, explicit = excluded.explicit,
+            -- The file changed: its quality check no longer applies.
+            quality_at = NULL, dr = NULL, quality_cutoff = NULL, quality_bits = NULL, quality_verdict = NULL,
             -- The library's rating wins; a rating from the file only fills an empty one.
             rating = CASE WHEN tracks.rating = 0 THEN excluded.rating ELSE tracks.rating END",
     )?

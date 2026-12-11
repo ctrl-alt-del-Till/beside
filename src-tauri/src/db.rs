@@ -192,6 +192,14 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE tracks ADD COLUMN explicit INTEGER NOT NULL DEFAULT 0;
     UPDATE tracks SET file_mtime = 0;
     "#,
+    // v13: sound quality check (DR value, hard cut in the spectrum, padded bits).
+    r#"
+    ALTER TABLE tracks ADD COLUMN quality_at INTEGER;
+    ALTER TABLE tracks ADD COLUMN dr INTEGER;
+    ALTER TABLE tracks ADD COLUMN quality_cutoff INTEGER;
+    ALTER TABLE tracks ADD COLUMN quality_bits INTEGER;
+    ALTER TABLE tracks ADD COLUMN quality_verdict TEXT;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.
