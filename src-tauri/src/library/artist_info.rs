@@ -11,7 +11,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 const MB: &str = "https://musicbrainz.org/ws/2";
-const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"));
+use crate::USER_AGENT;
 const MAX_AGE_S: i64 = 30 * 86400;
 /// MusicBrainz allows one request per second.
 const MB_PAUSE: Duration = Duration::from_millis(1100);

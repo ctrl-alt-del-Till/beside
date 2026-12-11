@@ -24,6 +24,7 @@ impl UreqHttp {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
             .http_status_as_error(false)
+            .user_agent(crate::USER_AGENT)
             .build()
             .into();
         Self { agent }

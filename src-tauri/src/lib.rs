@@ -1,5 +1,9 @@
 mod db;
 pub mod errors;
+
+/// Sent to every web service. MusicBrainz and ListenBrainz ask for a way to contact the app's
+/// authors: the project page.
+pub const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"), " ( https://github.com/ctrl-alt-del-Till/beside )");
 mod scrobble;
 mod library;
 mod media_keys;

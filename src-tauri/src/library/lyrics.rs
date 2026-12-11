@@ -14,7 +14,7 @@ pub const SETTING_WRITE_LRC: &str = "lyrics.write_lrc";
 pub const EVENT_LOOKUP_PROGRESS: &str = "lyrics://progress";
 
 const API: &str = "https://lrclib.net/api";
-const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"));
+use crate::USER_AGENT;
 /// A search hit counts only if its duration is this close to the file's.
 const MAX_DURATION_DIFF_S: f64 = 5.0;
 

@@ -14,7 +14,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 const API: &str = "https://api.discogs.com";
-const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"));
+use crate::USER_AGENT;
 const SETTING_ACCOUNT: &str = "discogs.account";
 
 // ---------- HTTP ----------

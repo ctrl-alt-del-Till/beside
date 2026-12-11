@@ -83,7 +83,7 @@ impl Transport for HttpTransport {
         let mut resp = self
             .agent
             .post(ENDPOINT)
-            .header("User-Agent", concat!("BeSide/", env!("CARGO_PKG_VERSION")))
+            .header("User-Agent", crate::USER_AGENT)
             .send_form(params.iter().map(|(k, v)| (k.as_str(), v.as_str())))
             .map_err(|e| ApiError::Network(e.to_string()))?;
         let status = resp.status().as_u16();
