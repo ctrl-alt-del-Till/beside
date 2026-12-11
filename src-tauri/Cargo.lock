@@ -2564,6 +2564,7 @@ dependencies = [
 name = "musikplayer"
 version = "0.9.2"
 dependencies = [
+ "coreaudio-rs",
  "cpal",
  "image",
  "lofty",

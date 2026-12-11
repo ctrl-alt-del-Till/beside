@@ -51,6 +51,9 @@ enum Backend {
     Cpal(#[allow(dead_code)] Stream),
     #[cfg(windows)]
     Wasapi(#[allow(dead_code)] super::output_wasapi::ExclusiveStream),
+    /// Stream first: fields drop in order, so the device is given back after the stream stopped.
+    #[cfg(target_os = "macos")]
+    CoreAudio(#[allow(dead_code)] Stream, #[allow(dead_code)] super::output_coreaudio::HogGuard),
 }
 
 pub struct Output {
@@ -74,22 +77,15 @@ pub struct Output {
 impl Output {
     /// Opens the chosen output device (`device_id` from `list_devices`), or the system default
     /// if none is chosen or it is not there (unplugged). Shared mode uses the device's default
-    /// format; with `exclusive` the device is taken over at the track's format (Windows only so far).
+    /// format; with `exclusive` the device is taken over at the track's format (Windows, macOS).
     pub fn open(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>, exclusive: Option<ExclusiveRequest>) -> Result<Self, String> {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(req) = exclusive {
             return Self::open_exclusive(shared, eq, device_id, req);
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = exclusive;
-        let host = cpal::default_host();
-        let chosen = device_id.and_then(|id| {
-            host.output_devices().ok()?.find(|d| d.id().is_ok_and(|d_id| d_id.to_string() == id))
-        });
-        let device = match chosen {
-            Some(d) => d,
-            None => host.default_output_device().ok_or_else(|| crate::errors::err0("playback.no_device"))?,
-        };
+        let device = find_device(device_id)?;
         let device_name = device.to_string();
         let supported = device.default_output_config().map_err(|e| e.to_string())?;
         let format = supported.sample_format();
@@ -149,6 +145,36 @@ impl Output {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    fn open_exclusive(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>, req: ExclusiveRequest) -> Result<Self, String> {
+        let (sample_rate, channels) = (req.rate, req.channels);
+        let device = find_device(device_id)?;
+        let device_name = device.to_string();
+        let (hog, format) = super::output_coreaudio::prepare(&device_name, sample_rate, channels, req.dop)?;
+        let (producer, consumer) = RingBuffer::<f32>::new((sample_rate as usize / 2) * channels);
+        let (tap_producer, tap) = RingBuffer::<f32>::new(sample_rate as usize / 4);
+        let (eq_tx, eq_rx) = RingBuffer::<EqParams>::new(16);
+        let params = if req.dop { EqParams::OFF } else { EqParams::new(eq, sample_rate) };
+        let cb = Callback { consumer, tap: tap_producer, eq_rx, eq: EqProcessor::new(params), shared: shared.clone() };
+        // I32 carries 16/24-bit samples and DoP words exactly; CoreAudio drops only zero bits on
+        // the way to a 24-bit device.
+        let config = StreamConfig { channels: channels as u16, sample_rate, buffer_size: cpal::BufferSize::Default };
+        let stream = build::<i32>(&device, config, cb)?;
+        stream.play().map_err(|e| e.to_string())?;
+        Ok(Self {
+            _backend: Backend::CoreAudio(stream, hog),
+            exclusive: Some(ExclusiveInfo { request: req, format: format.to_string() }),
+            producer,
+            shared,
+            sample_rate,
+            channels,
+            device: device_name,
+            format: format.to_string(),
+            tap,
+            eq_tx,
+        })
+    }
+
     /// New equalizer settings; heard with the next callback. Ignored for DoP.
     pub fn set_eq(&mut self, eq: &EqSettings) {
         if self.exclusive.as_ref().is_some_and(|x| x.request.dop) {
@@ -166,6 +192,17 @@ impl Output {
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
+    }
+}
+
+/// The chosen device (`device_id` from `list_devices`), or the system default if none is chosen
+/// or it is not there (unplugged).
+fn find_device(device_id: Option<&str>) -> Result<cpal::Device, String> {
+    let host = cpal::default_host();
+    let chosen = device_id.and_then(|id| host.output_devices().ok()?.find(|d| d.id().is_ok_and(|d_id| d_id.to_string() == id)));
+    match chosen {
+        Some(d) => Ok(d),
+        None => host.default_output_device().ok_or_else(|| crate::errors::err0("playback.no_device")),
     }
 }
 

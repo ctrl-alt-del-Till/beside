@@ -57,7 +57,7 @@ export const de = {
     replayGainAlbum: "Album",
     exclusive: "Exklusiver Modus (bit-perfekt)",
     exclusiveHint:
-      "BeSide belegt das Ausgabegerät allein: ohne Windows-Mixer, mit der Abtastrate und Bittiefe des Titels. Andere Programme sind dann stumm. Wechselt die Abtastrate zwischen zwei Titeln, entsteht eine kurze Pause.",
+      "BeSide belegt das Ausgabegerät allein: ohne System-Mixer, mit der Abtastrate und Bittiefe des Titels. Andere Programme sind dann stumm. Wechselt die Abtastrate zwischen zwei Titeln, entsteht eine kurze Pause.",
     fixedVolume: "Lautstärke fest auf 100 %",
     fixedVolumeHint: "Geregelt wird am DAC oder Verstärker. Nur so kommt PCM bit-perfekt an.",
     dop: "DSD nativ ausgeben (DoP)",

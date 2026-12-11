@@ -56,7 +56,7 @@ export const en: Messages = {
     replayGainAlbum: "Album",
     exclusive: "Exclusive mode (bit-perfect)",
     exclusiveHint:
-      "BeSide takes the output device for itself: no Windows mixer, at the track's own sample rate and bit depth. Other programs are silent meanwhile. When the sample rate changes between two tracks, there is a short pause.",
+      "BeSide takes the output device for itself: no system mixer, at the track's own sample rate and bit depth. Other programs are silent meanwhile. When the sample rate changes between two tracks, there is a short pause.",
     fixedVolume: "Volume fixed at 100 %",
     fixedVolumeHint: "Turn it down at the DAC or amplifier. Only then does PCM arrive bit-perfect.",
     dop: "Native DSD output (DoP)",

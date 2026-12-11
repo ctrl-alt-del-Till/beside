@@ -7,6 +7,8 @@ pub mod dsd;
 pub mod eq;
 mod engine;
 mod output;
+#[cfg(target_os = "macos")]
+mod output_coreaudio;
 #[cfg(windows)]
 mod output_wasapi;
 pub use output::{DeviceInfo, list_devices};

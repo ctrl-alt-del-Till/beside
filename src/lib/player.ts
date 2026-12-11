@@ -49,7 +49,7 @@ export interface OutputMode {
 export const getOutputMode = () => invoke<OutputMode>("player_get_output_mode");
 export const setOutputMode = (mode: OutputMode) => invoke("player_set_output_mode", { mode });
 /** Exclusive mode exists on Windows so far (WASAPI). */
-export const exclusiveSupported = () => navigator.userAgent.includes("Windows");
+export const exclusiveSupported = () => /Windows|Mac OS X/.test(navigator.userAgent);
 
 export interface OutputDevices {
   devices: { id: string; name: string }[];
