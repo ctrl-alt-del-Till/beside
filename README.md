@@ -187,4 +187,11 @@ BeSide 0.9 is a beta. Planned before 1.0 and after:
 
 ## License
 
-No license has been chosen yet. Until then, all rights are reserved by the author.
+© 2026 ctrl-alt-del-Till. All rights reserved.
+
+BeSide is free to use: download the installers from the releases and use them as you like. The source code is
+published for transparency only; it is not under an open-source license, so it may not be copied, modified or
+redistributed. Pull requests are not accepted for now.
+
+BeSide uses open-source libraries under their own licenses (MIT, Apache-2.0, MPL-2.0 and others); the full list is in
+the app under Settings → About BeSide.

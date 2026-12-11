@@ -148,7 +148,7 @@ Entscheidung 12/2026: Last.fm verlangt seit 1.12.2026 für API-Schlüssel ein Pr
 - DSF (DSD) abspielen: eigener DSF-Leser, DSD per Tiefpass/Dezimierung nach PCM (88,2/176,4 kHz) wandeln und durch die bestehende Engine schicken. Tags liest lofty bereits. Natives DSD/DoP (WASAPI exklusiv/ASIO) vorerst nicht.
 - Navidrome als zweite Quelle über die Subsonic-API.
 - Themes.
-- Veröffentlichung auf GitHub (dann Repo-URL als Kontakt in die User-Agents für MusicBrainz/ListenBrainz): Lizenz wählen (offen), README, Hinweisseite (Lizenzen der Abhängigkeiten, Quellen: Discogs, Wikipedia CC BY-SA, MusicBrainz, LRCLIB), GitHub Actions für Windows-/macOS-Installer, automatische Updates. Keine Spenden (Ko-fi entschieden: nein).
+- Veröffentlichung auf GitHub (dann Repo-URL als Kontakt in die User-Agents für MusicBrainz/ListenBrainz): Lizenz: vorerst keine (entschieden 12/2026): Repo öffentlich, Code nur einsehbar, „© 2026 ctrl-alt-del-Till. All rights reserved.“, App kostenlos, keine Pull Requests; bürgerlicher Name nirgends. Später evtl. offene Lizenz. README, Hinweisseite (Lizenzen der Abhängigkeiten, Quellen: Discogs, Wikipedia CC BY-SA, MusicBrainz, LRCLIB), GitHub Actions für Windows-/macOS-Installer, automatische Updates. Keine Spenden (Ko-fi entschieden: nein).
 - Warteschlange und Position übersteht einen Neustart (startet pausiert).
 - Playlists als M3U/M3U8 importieren und exportieren. Import ordnet erst nach Pfad zu, dann nach Künstler:in + Titel + Dauer; was fehlt, wird übersprungen und gemeldet.
 - Playlists als Serato-Crates exportieren: Zielordner `_Serato_` wird jedes Mal gewählt.
