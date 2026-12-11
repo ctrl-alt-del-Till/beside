@@ -36,6 +36,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
+        // Window size, position and maximized state survive a restart.
+        .plugin(tauri_plugin_window_state::Builder::new().build())
         // Serves cached cover thumbnails: `cover://localhost/<key>_<size>.jpg`
         // (on Windows `http://cover.localhost/...`). Build URLs with `convertFileSrc(name, "cover")`.
         .register_uri_scheme_protocol("cover", |ctx, request| {
