@@ -53,6 +53,9 @@ export const en: Messages = {
     replayGainHint: "Evens out loudness using the values from the tags.",
     replayGainTrack: "Track",
     replayGainAlbum: "Album",
+    outputDevice: "Output device",
+    outputDeviceHint: "For example an external DAC. If it is not connected, BeSide plays through the system default.",
+    systemDefault: (name) => (name ? `System default (${name})` : "System default"),
     appearance: "Appearance",
     language: "Language",
     languageHint: "The interface reloads briefly; playback keeps going.",
@@ -180,6 +183,22 @@ export const en: Messages = {
     spectrumBars: "bars",
     spectrumOff: "off",
     spectrumTitle: (current, next) => `Spectrum: ${current} · click: ${next}`,
+  },
+
+  quality: {
+    hiRes: "Hi-Res",
+    hiResHint: (bits) => `Hi-Res: lossless with ${bits} bit or above 48 kHz`,
+    signalPath: "Signal path",
+    source: "File",
+    device: "Device",
+    resampled: (from, to) => `Sample rate converted ${from} → ${to}`,
+    replayGain: (db) => `ReplayGain ${db} dB`,
+    eq: "Equalizer on",
+    volume: "Volume below 100 %",
+    untouched: "Unchanged up to the device",
+    changed: "Changed on the way to the device",
+    sharedNote: "The operating system still mixes the sound (shared mode). Bit-perfect would need exclusive mode.",
+    channels: (n) => (n === 1 ? "Mono" : n === 2 ? "Stereo" : `${n} channels`),
   },
 
   mini: {
@@ -434,7 +453,7 @@ export const en: Messages = {
   },
 
   smart: {
-    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)" },
+    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)", bitDepth: "Bit depth (bit)", sampleRateKhz: "Sample rate (kHz)" },
     ops: {
       is: "is",
       isNot: "is not",

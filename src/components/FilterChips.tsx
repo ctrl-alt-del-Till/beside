@@ -64,6 +64,11 @@ export function FilterChips({ filters, onChange, revision }: Props) {
         onOpen={openAt("format")}
         onClear={() => onChange({ ...filters, formats: [] })}
       />
+      <span className={`chip${filters.hiRes ? " active" : ""}`}>
+        <button className="chip-main" aria-pressed={filters.hiRes} title={t.quality.hiResHint(24)} onClick={() => onChange({ ...filters, hiRes: !filters.hiRes })}>
+          {t.quality.hiRes}
+        </button>
+      </span>
       <Chip label="BPM" value={bpmLabel} onOpen={openAt("bpm")} onClear={() => onChange({ ...filters, bpmMin: null, bpmMax: null })} />
       <Chip
         label={t.columns.key}

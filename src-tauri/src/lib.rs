@@ -109,6 +109,7 @@ pub fn run() {
             let scrobbler = scrobble::Scrobbler::start(data_dir.join("library.db"), app.path().app_config_dir()?.join("lastfm.json"))?;
 
             player.send(playback::Command::Equalizer(player_commands::load_eq(&library)));
+            player.send(playback::Command::Device(player_commands::load_device(&library)));
             player_commands::restore_session(&library, &player);
             app.manage(library);
             app.manage(player_commands::SessionSaver::default());
@@ -212,6 +213,8 @@ pub fn run() {
             player_commands::player_queue,
             player_commands::player_set_spectrum,
             player_commands::player_get_eq,
+            player_commands::player_devices,
+            player_commands::player_set_device,
             mini_player::mini_player_open,
             mini_player::mini_player_close,
             mini_player::mini_player_on_top,

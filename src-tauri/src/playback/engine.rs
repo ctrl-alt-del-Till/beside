@@ -9,7 +9,7 @@ use super::decoder::TrackDecoder;
 use super::output::{Output, Shared};
 use super::spectrum::Spectrum;
 use super::tracker::PlayTracker;
-use super::{Command, PlayableTrack, PlayerEvent, PlayerState, Status};
+use super::{Command, PlayableTrack, PlayerEvent, PlayerState, SignalPath, Status};
 use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -127,6 +127,8 @@ pub struct Engine {
     last_consumed: u64,
     spectrum_on: bool,
     eq: super::eq::EqSettings,
+    /// Chosen output device id; None for the system default.
+    device: Option<String>,
     /// Position of a restored session: where `Toggle` resumes while nothing is decoded yet.
     resume_ms: Option<u64>,
     /// Analyser for the current output's sample rate.
@@ -175,6 +177,7 @@ impl Engine {
             last_consumed: 0,
             spectrum_on: false,
             eq: super::eq::EqSettings::default(),
+            device: None,
             resume_ms: None,
             spectrum: None,
             tap_buf: Vec::new(),
@@ -277,13 +280,19 @@ impl Engine {
                     out.set_eq(&self.eq);
                 }
             }
+            Command::Device(id) => {
+                if self.device != id {
+                    self.device = id;
+                    self.reopen_output();
+                }
+            }
             Command::Stop => self.stop(),
         }
     }
 
     fn ensure_output(&mut self) -> bool {
         if self.output.is_none() {
-            match Output::open(self.shared.clone(), &self.eq) {
+            match Output::open(self.shared.clone(), &self.eq, self.device.as_deref()) {
                 Ok(out) => {
                     self.written = self.shared.consumed.load(Ordering::SeqCst);
                     self.spectrum = Some(Spectrum::new(out.sample_rate));
@@ -307,6 +316,20 @@ impl Engine {
         self.output = None;
         if let Some(i) = self.current {
             self.start_at_keep(i, position, false, true);
+        }
+    }
+
+    /// Another device was chosen: switch over where we are, playing or paused as before.
+    fn reopen_output(&mut self) {
+        if self.output.is_none() {
+            return;
+        }
+        let position = self.position();
+        let paused = self.status != Status::Playing;
+        self.output = None;
+        match self.current {
+            Some(i) => self.start_at_keep(i, position, paused, true),
+            None => self.publish(),
         }
     }
 
@@ -560,6 +583,25 @@ impl Engine {
         position_ms(seg, consumed, out.sample_rate)
     }
 
+    fn signal_path(&self) -> Option<SignalPath> {
+        let out = self.output.as_ref()?;
+        let track = self.current.and_then(|i| self.queue.get(i))?;
+        let gain = gain_factor(&track.replay_gain, self.replay_gain);
+        Some(SignalPath {
+            format: track.format.clone(),
+            source_rate: track.sample_rate,
+            source_bits: track.bit_depth,
+            resampled: track.sample_rate.is_some_and(|r| r != out.sample_rate),
+            replay_gain_db: (gain != 1.0).then(|| 20.0 * gain.log10()),
+            eq: self.eq.enabled,
+            attenuated: self.volume < 1.0,
+            device: out.device.clone(),
+            output_rate: out.sample_rate,
+            output_channels: out.channels,
+            output_format: out.format.clone(),
+        })
+    }
+
     fn publish(&mut self) {
         let track = self.current.and_then(|i| self.queue.get(i)).cloned();
         let state = PlayerState {
@@ -573,6 +615,7 @@ impl Engine {
             volume: self.volume,
             replay_gain: self.replay_gain,
             error: self.error.clone(),
+            signal: self.signal_path(),
         };
         if let Ok(mut snap) = self.snapshot.lock() {
             *snap = state.clone();

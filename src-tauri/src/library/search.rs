@@ -219,11 +219,17 @@ pub struct SearchFilters {
     /// Camelot codes ("8A").
     #[serde(default)]
     pub keys: Vec<String>,
+    /// Only Hi-Res: lossless with 24 bit or more than 48 kHz.
+    #[serde(default)]
+    pub hi_res: bool,
 }
+
+/// SQL condition for Hi-Res tracks on `t` (same rule as `isHiRes` in the frontend).
+pub const HI_RES_SQL: &str = "(t.format IN ('FLAC', 'ALAC', 'WAV') AND (t.bit_depth >= 24 OR t.sample_rate > 48000))";
 
 impl SearchFilters {
     pub fn is_empty(&self) -> bool {
-        self.genres.is_empty() && self.min_rating.is_none() && self.formats.is_empty() && self.bpm_min.is_none() && self.bpm_max.is_none() && self.keys.is_empty()
+        self.genres.is_empty() && self.min_rating.is_none() && self.formats.is_empty() && self.bpm_min.is_none() && self.bpm_max.is_none() && self.keys.is_empty() && !self.hi_res
     }
 
     /// SQL condition on `t` (tracks) and its parameters.
@@ -250,6 +256,9 @@ impl SearchFilters {
         if let Some(max) = self.bpm_max {
             cond.push("t.bpm <= ?".into());
             params.push(Box::new(max));
+        }
+        if self.hi_res {
+            cond.push(HI_RES_SQL.into());
         }
         if !self.keys.is_empty() {
             cond.push(format!("camelot(t.musical_key) IN ({})", vec!["?"; self.keys.len()].join(", ")));
@@ -566,6 +575,22 @@ mod tests {
         t.sort();
         assert_eq!(t, vec!["Bachelorette", "Hunter"]);
         let f = SearchFilters { keys: vec!["8A".into(), "8B".into()], ..Default::default() };
+        assert_eq!(run(&conn, "", &f).track_total, 3);
+    }
+
+    #[test]
+    fn hi_res_filter() {
+        let conn = db::open_in_memory().unwrap();
+        for (i, (format, bits, rate)) in [("FLAC", 24, 96_000), ("FLAC", 16, 44_100), ("FLAC", 16, 96_000), ("MP3", 0, 48_000), ("ALAC", 24, 48_000)].iter().enumerate() {
+            conn.execute(
+                "INSERT INTO tracks (path, title, artist, album_artist, album, format, bit_depth, sample_rate, added_at, file_size, file_mtime)
+                 VALUES (?1, 'Song', 'A', 'A', 'B', ?2, NULLIF(?3, 0), ?4, 0, 0, 0)",
+                params![format!("/m/{i}"), format, bits, rate],
+            )
+            .unwrap();
+        }
+        let f = SearchFilters { hi_res: true, ..Default::default() };
+        assert!(!f.is_empty());
         assert_eq!(run(&conn, "", &f).track_total, 3);
     }
 

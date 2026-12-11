@@ -54,6 +54,9 @@ export const de = {
     replayGainHint: "Gleicht die Lautstärke über die Werte aus den Tags an.",
     replayGainTrack: "Track",
     replayGainAlbum: "Album",
+    outputDevice: "Ausgabegerät",
+    outputDeviceHint: "Zum Beispiel ein externer DAC. Ist das Gerät nicht angeschlossen, spielt BeSide über den Systemstandard.",
+    systemDefault: (name: string | null) => (name ? `Systemstandard (${name})` : "Systemstandard"),
     appearance: "Darstellung",
     language: "Sprache",
     languageHint: "Die Oberfläche lädt dabei kurz neu, die Wiedergabe läuft weiter.",
@@ -182,6 +185,22 @@ export const de = {
     spectrumBars: "Balken",
     spectrumOff: "aus",
     spectrumTitle: (current: string, next: string) => `Spektrum: ${current} · Klick: ${next}`,
+  },
+
+  quality: {
+    hiRes: "Hi-Res",
+    hiResHint: (bits: number) => `Hi-Res: verlustfrei mit ${bits} bit bzw. über 48 kHz`,
+    signalPath: "Signalweg",
+    source: "Datei",
+    device: "Gerät",
+    resampled: (from: string, to: string) => `Abtastrate ${from} → ${to} umgerechnet`,
+    replayGain: (db: string) => `ReplayGain ${db} dB`,
+    eq: "Equalizer an",
+    volume: "Lautstärke unter 100 %",
+    untouched: "Unverändert bis zum Gerät",
+    changed: "Verändert auf dem Weg zum Gerät",
+    sharedNote: "Das Betriebssystem mischt den Ton noch (geteilter Modus). Bit-perfekt ginge nur im exklusiven Modus.",
+    channels: (n: number) => (n === 1 ? "Mono" : n === 2 ? "Stereo" : `${n} Kanäle`),
   },
 
   mini: {
@@ -437,7 +456,7 @@ export const de = {
   },
 
   smart: {
-    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)" },
+    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)", bitDepth: "Bittiefe (bit)", sampleRateKhz: "Samplerate (kHz)" },
     ops: {
       is: "ist",
       isNot: "ist nicht",

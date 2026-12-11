@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { formatTime } from "../lib/player";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
 import { useScrollElement } from "../lib/scroll";
-import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
+import { formatWhen, isHiRes, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
 import { useApp } from "../lib/app";
 import { formatKey, keyOrder } from "../lib/keys";
@@ -269,6 +269,7 @@ export function TrackTable(props: Props) {
         return (
           <span className="quality">
             <span className={`format-badge${isLossless(t.format) ? " lossless" : ""}`}>{t.format}</span>
+            {isHiRes(t) && <span className="hires-badge" title={t.bitDepth ? tr.quality.hiResHint(t.bitDepth) : undefined}>{tr.quality.hiRes}</span>}
             <span className="ellipsis">{qualityText(t)}</span>
           </span>
         );

@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { ListMusic, Music, PictureInPicture2, SkipBack, SkipForward, SlidersVertical, Volume1, Volume2, VolumeX } from "lucide-react";
 import { EqualizerDialog } from "./EqualizerDialog";
+import { SignalPathButton } from "./SignalPath";
 import { openMiniPlayer } from "../lib/mini";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
@@ -74,6 +75,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
               <div className="np-artist" title={track?.artist}>
                 {track ? track.artist : "—"}
               </div>
+              {track && <SignalPathButton track={track} signal={player?.signal ?? null} />}
             </>
           )}
         </div>

@@ -12,9 +12,36 @@ export interface PlayableTrack {
   albumId: number | null;
   durationMs: number;
   format: string;
+  sampleRate: number | null;
+  bitDepth: number | null;
   cover: string | null;
   explicit: boolean;
 }
+
+/** The way from the file to the device (see `SignalPath` in `playback/mod.rs`). */
+export interface SignalPath {
+  format: string;
+  sourceRate: number | null;
+  sourceBits: number | null;
+  resampled: boolean;
+  replayGainDb: number | null;
+  eq: boolean;
+  attenuated: boolean;
+  device: string;
+  outputRate: number;
+  outputChannels: number;
+  outputFormat: string;
+}
+
+export interface OutputDevices {
+  devices: { id: string; name: string }[];
+  defaultName: string | null;
+  selected: string | null;
+}
+
+export const outputDevices = () => invoke<OutputDevices>("player_devices");
+/** null: the system default device. */
+export const setOutputDevice = (id: string | null) => invoke("player_set_device", { id });
 
 export interface PlayerState {
   status: PlayerStatus;
@@ -28,6 +55,7 @@ export interface PlayerState {
   volume: number;
   replayGain: ReplayGainMode;
   error: string | null;
+  signal: SignalPath | null;
 }
 
 export const playerState = () => invoke<PlayerState>("player_state");

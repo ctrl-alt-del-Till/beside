@@ -25,6 +25,9 @@ pub enum Field {
     PlayCount,
     /// Minutes.
     Duration,
+    BitDepth,
+    /// kHz.
+    SampleRate,
     LastPlayed,
     AddedAt,
 }
@@ -40,7 +43,7 @@ impl Field {
         use Field::*;
         match self {
             Search | Title | Artist | Album | Genre | Comment | Key | Format => Kind::Text,
-            Year | Bpm | Rating | PlayCount | Duration => Kind::Number,
+            Year | Bpm | Rating | PlayCount | Duration | BitDepth | SampleRate => Kind::Number,
             LastPlayed | AddedAt => Kind::Date,
         }
     }
@@ -61,6 +64,8 @@ impl Field {
             Rating => "t.rating",
             PlayCount => "t.play_count",
             Duration => "(t.duration_ms / 60000.0)",
+            BitDepth => "t.bit_depth",
+            SampleRate => "(t.sample_rate / 1000.0)",
             LastPlayed => "t.last_played",
             AddedAt => "t.added_at",
         }

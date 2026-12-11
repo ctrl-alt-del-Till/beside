@@ -37,6 +37,10 @@ pub struct Output {
     pub shared: Arc<Shared>,
     pub sample_rate: u32,
     pub channels: usize,
+    /// Device name as the system shows it.
+    pub device: String,
+    /// Sample format the device takes ("F32", "I16", …).
+    pub format: String,
     /// Mono copy of what the device plays (after the equalizer, before volume), for the spectrum analyser.
     pub tap: Consumer<f32>,
     /// New equalizer parameters for the callback.
@@ -44,10 +48,18 @@ pub struct Output {
 }
 
 impl Output {
-    /// Opens the default output device with its default format.
-    pub fn open(shared: Arc<Shared>, eq: &EqSettings) -> Result<Self, String> {
+    /// Opens the chosen output device (`device_id` from `list_devices`), or the system default
+    /// if none is chosen or it is not there (unplugged), with the device's default format.
+    pub fn open(shared: Arc<Shared>, eq: &EqSettings, device_id: Option<&str>) -> Result<Self, String> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or_else(|| crate::errors::err0("playback.no_device"))?;
+        let chosen = device_id.and_then(|id| {
+            host.output_devices().ok()?.find(|d| d.id().is_ok_and(|d_id| d_id.to_string() == id))
+        });
+        let device = match chosen {
+            Some(d) => d,
+            None => host.default_output_device().ok_or_else(|| crate::errors::err0("playback.no_device"))?,
+        };
+        let device_name = device.to_string();
         let supported = device.default_output_config().map_err(|e| e.to_string())?;
         let format = supported.sample_format();
         let config: StreamConfig = supported.config();
@@ -68,7 +80,7 @@ impl Output {
             other => return Err(crate::errors::err("playback.unsupported_format", other)),
         }?;
         stream.play().map_err(|e| e.to_string())?;
-        Ok(Self { _stream: stream, producer, shared, sample_rate, channels, tap, eq_tx })
+        Ok(Self { _stream: stream, producer, shared, sample_rate, channels, device: device_name, format: format!("{format:?}").to_uppercase(), tap, eq_tx })
     }
 
     /// New equalizer settings; heard with the next callback.
@@ -86,6 +98,23 @@ impl Output {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+}
+
+/// Output devices of the system and the name of the default one.
+pub fn list_devices() -> (Vec<DeviceInfo>, Option<String>) {
+    let host = cpal::default_host();
+    let default = host.default_output_device().map(|d| d.to_string());
+    let devices = host
+        .output_devices()
+        .map(|it| it.filter_map(|d| Some(DeviceInfo { id: d.id().ok()?.to_string(), name: d.to_string() })).collect())
+        .unwrap_or_default();
+    (devices, default)
 }
 
 /// Everything the device callback owns.

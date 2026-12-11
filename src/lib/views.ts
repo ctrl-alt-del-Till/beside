@@ -62,6 +62,10 @@ export const setTrackComment = (trackId: number, comment: string) =>
 const LOSSLESS = new Set(["FLAC", "ALAC", "WAV"]);
 export const isLossless = (format: string) => LOSSLESS.has(format);
 
+/** Hi-Res: lossless with more than CD quality (24 bit or above 48 kHz). */
+export const isHiRes = (t: { format: string; bitDepth: number | null; sampleRate: number | null }) =>
+  isLossless(t.format) && ((t.bitDepth ?? 0) >= 24 || (t.sampleRate ?? 0) > 48000);
+
 const nf = new Intl.NumberFormat(locale);
 const khz = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 

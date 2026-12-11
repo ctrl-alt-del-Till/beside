@@ -4,7 +4,7 @@ import type { SearchFilters } from "./search";
 
 export type Field =
   | "search" | "title" | "artist" | "album" | "genre" | "comment" | "key" | "format"
-  | "year" | "bpm" | "rating" | "playCount" | "duration" | "lastPlayed" | "addedAt";
+  | "year" | "bpm" | "rating" | "playCount" | "duration" | "bitDepth" | "sampleRate" | "lastPlayed" | "addedAt";
 export type Op =
   | "is" | "isNot" | "contains" | "notContains" | "startsWith"
   | "greater" | "less" | "between" | "inLastDays" | "notInLastDays" | "never";
@@ -63,6 +63,8 @@ export const FIELDS: { id: Field; label: string; kind: Kind }[] = [
   { id: "addedAt", label: t.columns.added, kind: "date" },
   { id: "format", label: t.smart.fields.format, kind: "text" },
   { id: "duration", label: t.smart.fields.durationMin, kind: "number" },
+  { id: "bitDepth", label: t.smart.fields.bitDepth, kind: "number" },
+  { id: "sampleRate", label: t.smart.fields.sampleRateKhz, kind: "number" },
 ];
 
 export const OP_LABELS: Record<Op, string> = t.smart.ops;
@@ -137,12 +139,20 @@ export function rulesFromSearch(query: string, f: SearchFilters): SmartRules {
   anyOf("key", f.keys);
   if (f.minRating !== null) rules.push(rule("rating", "greater", String(f.minRating - 1)));
   if (f.bpmMin !== null || f.bpmMax !== null) rules.push(rule("bpm", "between", String(f.bpmMin ?? 0), String(f.bpmMax ?? 999)));
+  if (f.hiRes)
+    rules.push(
+      group("all", [
+        group("any", ["FLAC", "ALAC", "WAV"].map((v) => rule("format", "is", v))),
+        group("any", [rule("bitDepth", "greater", "23"), rule("sampleRate", "greater", "48")]),
+      ]),
+    );
   return { root: group("all", rules), limit: null, sort: "artist", seed: newSeed() };
 }
 
 export function nameFromSearch(query: string, f: SearchFilters): string {
   const parts = [query.trim(), ...f.genres, ...f.formats, ...f.keys];
   if (f.minRating) parts.push(t.smart.minStars(f.minRating));
+  if (f.hiRes) parts.push(t.quality.hiRes);
   if (f.bpmMin !== null || f.bpmMax !== null) parts.push(`${f.bpmMin ?? ""}–${f.bpmMax ?? ""} BPM`);
   return parts.filter(Boolean).join(" · ") || t.smart.defaultName;
 }

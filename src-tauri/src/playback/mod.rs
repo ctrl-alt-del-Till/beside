@@ -6,6 +6,7 @@ pub(crate) mod decoder;
 pub mod eq;
 mod engine;
 mod output;
+pub use output::{DeviceInfo, list_devices};
 pub mod spectrum;
 pub mod tracker;
 
@@ -31,6 +32,8 @@ pub struct PlayableTrack {
     pub album_id: Option<i64>,
     pub duration_ms: u64,
     pub format: String,
+    pub sample_rate: Option<u32>,
+    pub bit_depth: Option<u8>,
     /// Cover cache key of the album.
     pub cover: Option<String>,
     /// Explicit lyrics (shows the "E" badge).
@@ -62,6 +65,28 @@ pub struct PlayerState {
     pub volume: f32,
     pub replay_gain: ReplayGainMode,
     pub error: Option<String>,
+    /// What happens to the sound on its way to the device; None while no device is open.
+    pub signal: Option<SignalPath>,
+}
+
+/// The way from the file to the device, for the signal path view.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SignalPath {
+    pub format: String,
+    pub source_rate: Option<u32>,
+    pub source_bits: Option<u8>,
+    /// The track is converted to the device's sample rate.
+    pub resampled: bool,
+    /// ReplayGain applied, in dB (None when off or no gain in the tags).
+    pub replay_gain_db: Option<f32>,
+    pub eq: bool,
+    /// Volume below 100 %.
+    pub attenuated: bool,
+    pub device: String,
+    pub output_rate: u32,
+    pub output_channels: usize,
+    pub output_format: String,
 }
 
 pub enum Command {
@@ -79,6 +104,8 @@ pub enum Command {
     /// Spectrum frames on/off (off when the analyser is hidden: no work then).
     Spectrum(bool),
     Equalizer(eq::EqSettings),
+    /// Output device id (`list_devices`); None for the system default.
+    Device(Option<String>),
     Stop,
 }
 

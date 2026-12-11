@@ -10,12 +10,14 @@ export interface SearchFilters {
   bpmMax: number | null;
   /** Camelot codes ("8A"). */
   keys: string[];
+  /** Only Hi-Res tracks (lossless, 24 bit or above 48 kHz). */
+  hiRes: boolean;
 }
 
-export const NO_FILTERS: SearchFilters = { genres: [], minRating: null, formats: [], bpmMin: null, bpmMax: null, keys: [] };
+export const NO_FILTERS: SearchFilters = { genres: [], minRating: null, formats: [], bpmMin: null, bpmMax: null, keys: [], hiRes: false };
 
 export const hasFilters = (f: SearchFilters) =>
-  f.genres.length > 0 || f.minRating !== null || f.formats.length > 0 || f.bpmMin !== null || f.bpmMax !== null || f.keys.length > 0;
+  f.genres.length > 0 || f.minRating !== null || f.formats.length > 0 || f.bpmMin !== null || f.bpmMax !== null || f.keys.length > 0 || f.hiRes;
 
 export interface ArtistHit {
   name: string;

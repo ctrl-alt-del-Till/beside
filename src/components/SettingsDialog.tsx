@@ -4,7 +4,7 @@ import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
-import { setReplayGain, type PlayerState, type ReplayGainMode } from "../lib/player";
+import { outputDevices, setOutputDevice, setReplayGain, type OutputDevices, type PlayerState, type ReplayGainMode } from "../lib/player";
 import { LastFmSettings } from "./LastFmSettings";
 import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
@@ -101,6 +101,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             <option value="album">{t.settings.replayGainAlbum}</option>
           </select>
         </label>
+        <DeviceSetting />
       </section>
 
       <section className="settings-section">
@@ -316,6 +317,41 @@ function KeyFormatSetting() {
         {KEY_FORMATS.map((f) => (
           <option key={f} value={f}>
             {t.settings.keyFormats[f]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function DeviceSetting() {
+  const [list, setList] = useState<OutputDevices | null>(null);
+  useEffect(() => {
+    outputDevices().then(setList, console.error);
+  }, []);
+  // A chosen device that is unplugged stays selected (BeSide uses it again when it is back).
+  const missing = list?.selected && !list.devices.some((d) => d.id === list.selected);
+  return (
+    <label className="setting-row">
+      <span>
+        {t.settings.outputDevice}
+        <small>{t.settings.outputDeviceHint}</small>
+      </span>
+      <select
+        className="device-select"
+        value={list?.selected ?? ""}
+        disabled={!list}
+        onChange={(e) => {
+          const id = e.target.value || null;
+          setList((l) => (l ? { ...l, selected: id } : l));
+          setOutputDevice(id).catch(console.error);
+        }}
+      >
+        <option value="">{t.settings.systemDefault(list?.defaultName ?? null)}</option>
+        {missing && <option value={list.selected!}>{list.selected}</option>}
+        {list?.devices.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
           </option>
         ))}
       </select>

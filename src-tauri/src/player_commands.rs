@@ -8,6 +8,8 @@ use tauri::State;
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
+/// Output device id; empty for the system default.
+const SETTING_DEVICE: &str = "player.device";
 /// Equalizer settings as JSON.
 const SETTING_EQ: &str = "player.eq";
 /// Track ids of the queue, comma-separated; only rewritten when the queue changes.
@@ -152,6 +154,35 @@ pub fn player_set_replay_gain(mode: ReplayGainMode, lib: State<'_, Library>, pla
 #[tauri::command]
 pub fn player_jump(index: usize, player: State<'_, Player>) {
     player.send(Command::JumpTo(index));
+}
+
+pub fn load_device(lib: &Library) -> Option<String> {
+    lib.setting(SETTING_DEVICE).filter(|s| !s.is_empty())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputDevices {
+    pub devices: Vec<crate::playback::DeviceInfo>,
+    /// Name of the system default device.
+    pub default_name: Option<String>,
+    /// Chosen device id; None for the system default.
+    pub selected: Option<String>,
+}
+
+// Async: listing devices can take a moment on Windows.
+#[tauri::command]
+pub async fn player_devices(lib: State<'_, Library>) -> Result<OutputDevices, String> {
+    let selected = load_device(&lib);
+    let (devices, default_name) = tauri::async_runtime::spawn_blocking(crate::playback::list_devices).await.map_err(|e| e.to_string())?;
+    Ok(OutputDevices { devices, default_name, selected })
+}
+
+#[tauri::command]
+pub fn player_set_device(id: Option<String>, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    let id = id.filter(|s| !s.is_empty());
+    player.send(Command::Device(id.clone()));
+    lib.set_setting(SETTING_DEVICE, id.as_deref().unwrap_or(""))
 }
 
 pub fn load_eq(lib: &Library) -> EqSettings {
