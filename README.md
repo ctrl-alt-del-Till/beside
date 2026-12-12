@@ -16,8 +16,10 @@
 *beside*: the music at your side. It plays your local files, keeps your library fast with tens of
 thousands of tracks, and adds the things a collector and DJ wants: a search you understand at once,
 a beautiful album view, quick playlists, smart playlists, scrobbling, harmonic mixing helpers for DJs
-and tools for audiophiles: equalizer, output device choice, a signal path view and a sound quality
-check that measures dynamic range and spots fake hi-res or MP3-sourced "lossless" files.
+and tools for audiophiles: DSD playback, an exclusive bit-perfect output mode with native DSD (DoP),
+equalizer, output device choice, a signal path view and a sound quality check that measures dynamic
+range and spots fake hi-res or MP3-sourced "lossless" files. Your Navidrome server can join in as a
+second source.
 
 > **Beta:** BeSide is feature-complete for daily use but still being polished. Expect rough edges,
 > and keep a backup of your music files if you let it write tags.
@@ -44,7 +46,7 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 | Signal path | Equalizer |
 | --- | --- |
 | <img src="docs/screenshots/signal.png" alt="Signal path from the file to the output device" width="440"> | <img src="docs/screenshots/eq.png" alt="10-band equalizer with presets" width="440"> |
-| What happens to the sound on its way to your DAC: resampling, ReplayGain, EQ, volume. | Ten bands, presets of your own and automatic headroom so nothing clips. |
+| What happens to the sound on its way to your DAC: resampling, ReplayGain, EQ, volume, or "bit-perfect" in exclusive mode. | Ten bands, presets of your own and automatic headroom so nothing clips. |
 
 | Sound quality check | Spectrogram |
 | --- | --- |
@@ -73,6 +75,7 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 
 **Playback**
 - FLAC, MP3, WAV, AAC/M4A and ALAC, decoded with [symphonia](https://github.com/pdeljanov/Symphonia).
+- DSD as DSF and DFF (DSD64, DSD128, DSD256) with BeSide's own reader: converted to PCM (88.2 or 176.4 kHz) or, in exclusive mode, passed to the DAC natively as DoP.
 - Gapless playback: the next track is decoded ahead and joined seamlessly.
 - ReplayGain from tags, track or album mode.
 - Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
@@ -106,6 +109,12 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 - Import and export M3U/M3U8 playlists. On import, tracks are matched by path, then by file name, then by artist and title; anything not found is listed.
 - Smart playlists with rules like Apple Music: field + condition + value, "all" or "any", nested groups, limits and sorting. Rules are translated to SQL and update live; the match count shows while you edit. Templates included.
 
+**Navidrome**
+- Your [Navidrome](https://www.navidrome.org) server as a second source (Subsonic API): sign in with address, user name and password; only a key derived from the password is stored.
+- Tracks only on the server join the library like local ones (search, albums, smart playlists, ratings, playlists, statistics) with a small cloud in the quality column, and stream in original quality with seeking.
+- Tracks you have locally appear once and play from the file; the server copy steps in when the file cannot be reached (e.g. the drive is not connected).
+- Play only: ratings, play counts and scrobbles stay in BeSide. Synced on every start and on request.
+
 **Scrobbling**
 - [ListenBrainz](https://listenbrainz.org) (free, sign in with your personal token) and [Last.fm](https://www.last.fm), each on its own.
 - "Now playing", the usual scrobble rule (track longer than 30 s, played for half its length or 4 minutes) and an offline queue that is sent later in batches.
@@ -125,7 +134,9 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 
 **For audiophiles**
 - Choose the output device (e.g. your DAC); if it is unplugged, BeSide falls back to the system default and switches back when it returns.
-- Signal path: a click on the quality in the player bar shows the way from the file to the device (sample rate conversion, ReplayGain, EQ, volume) and whether the sound arrives unchanged. Honest about it: in shared mode the operating system still mixes.
+- Exclusive mode (bit-perfect): BeSide takes the device for itself, without the system mixer (WASAPI exclusive on Windows, hog mode on macOS), and the device follows each track's sample rate and bit depth. Volume can be fixed at 100 % so you turn it down at the DAC or amplifier. If the device refuses, BeSide plays on in shared mode and tells you why.
+- Native DSD over DoP (DSD over PCM) in exclusive mode, the way foobar2000 with the SACD plugin does it: EQ, ReplayGain and volume are bypassed automatically. Needs a DAC that supports DoP.
+- Signal path: a click on the quality in the player bar shows the way from the file to the device (DSD conversion, sample rate conversion, ReplayGain, EQ, volume) and whether the sound arrives unchanged: "bit-perfect" only in exclusive mode with nothing in between.
 - Hi-Res badge and filter (lossless with 24 bit or above 48 kHz), smart playlist fields for bit depth and sample rate.
 - Sound quality check, on request and in the background: dynamic range (DR value, as the DR meter computes it) per track and album, and an authenticity check for lossless files: a hard cut below 20.5 kHz suggests an MP3/AAC source, nothing above 22–24 kHz in a high-rate file suggests upsampling, and 24-bit files that only use 16 bit are flagged. Always phrased as a suspicion.
 - Spectrogram of any track in the detail panel.
@@ -184,7 +195,7 @@ Tests marked `#[ignore]` are timing checks (10,000-file scan, search over 50,000
 ### Releasing
 
 1. Raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-2. Commit, then tag and push: `git tag v0.9.1 && git push origin main v0.9.1`.
+2. Commit, then tag and push: `git tag v0.9.3 && git push origin main v0.9.3`.
 3. The release workflow builds the installers and `latest.json` into a draft release. Publish the draft on GitHub.
 
 Updates are signed. The workflow needs the secrets `TAURI_SIGNING_PRIVATE_KEY` and
@@ -200,6 +211,7 @@ All services are optional. Everything else works offline.
 | --- | --- | --- |
 | ListenBrainz | Scrobbling, "Discover" recommendations | Personal token from [listenbrainz.org/settings](https://listenbrainz.org/settings/), in Settings |
 | Last.fm | Scrobbling, loved tracks | Desktop sign-in in Settings; needs your own API key (see below) |
+| Navidrome | Second source: stream your server's library | Address, user name and password, in Settings |
 | Discogs | Tag import, artist images | Personal token from [discogs.com/settings/developers](https://www.discogs.com/settings/developers), in Settings |
 | LRCLIB, MusicBrainz, Wikipedia | Lyrics, artist info | No sign-in needed |
 
@@ -218,15 +230,13 @@ Without this file, Last.fm stays switched off. Never commit this file.
 ## Built with
 
 [Tauri 2](https://tauri.app), Rust, React, TypeScript, Vite, SQLite (rusqlite, FTS5), symphonia, cpal, lofty,
-notify, rustfft and TanStack Virtual.
+notify, rustfft, wasapi, coreaudio-rs and TanStack Virtual.
 
 Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and LRCLIB. The full list of data sources and software licenses is in the app under Settings → About BeSide.
 
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
-- DSD (DSF) playback and an exclusive, bit-perfect output mode (WASAPI exclusive, CoreAudio)
-- Navidrome / Subsonic as a second source
 - Themes, sleep timer
 
 ## License
