@@ -1,5 +1,5 @@
 // README screenshot demo: the real UI with an invented library instead of the Rust backend.
-// Open demo.html?shot=albums|album|search|stats|dj|quality|spectrogram|signal|eq (see scripts/screenshots.sh). Not shipped.
+// Open demo.html?shot=albums|album|search|stats|dj|quality|spectrogram|signal|eq|playing (see scripts/screenshots.sh). Not shipped.
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
@@ -204,6 +204,11 @@ const handlers: Record<string, (args: never) => unknown> = {
   analysis_status: () => ({ running: false, missing: 0 }),
   list_albums: () => [...albums].sort((a, b) => a.artist.localeCompare(b.artist)),
   get_album: ({ albumId }: { albumId: number }) => details.get(albumId) ?? null,
+  get_track: ({ trackId }: { trackId: number }) => byId.get(trackId) ?? null,
+  get_lyrics: () => ({
+    plain: null,
+    lines: ["City lights are fading slow", "Every window holds a glow", "We were running out of time", "Now the morning feels like mine", "", "Hold the line, hold the night", "Carry me into the light"].map((text, i) => ({ timeMs: 112_000 + i * 8_000, text })),
+  }),
   player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal, volumeFixed: false }),
   quality_status: () => ({ running: false, missing: 0 }),
   matching_tracks: matchingTracks,
@@ -266,7 +271,7 @@ const { default: App } = await import("../App");
 const { applyTheme, loadTheme } = await import("../lib/theme");
 applyTheme(loadTheme());
 
-const albumOf: Record<string, number> = { album: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
+const albumOf: Record<string, number> = { album: 1, playing: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
 const props: Parameters<typeof App>[0] =
   albumOf[shot]
     ? { initialRoute: { view: "album" as const, albumId: albumOf[shot] } }
@@ -293,5 +298,6 @@ const rowOf = async (n: number) => {
 };
 if (shot === "dj" || shot === "quality" || shot === "spectrogram") (await rowOf(2)).click();
 if (shot === "spectrogram") (await waitFor(".quality-spectrum-btn")).click();
+if (shot === "playing") (await waitFor(".cover-btn")).click();
 if (shot === "signal") (await waitFor(".np-quality")).click();
 if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();

@@ -180,6 +180,8 @@ export const de = {
 
   player: {
     nothing: "Nichts wird abgespielt",
+    nowPlaying: "Läuft gerade",
+    showNowPlaying: "Infos zum laufenden Titel",
     previous: "Zurück",
     next: "Weiter",
     play: "Abspielen",
@@ -324,6 +326,12 @@ export const de = {
     addAllHint: "Ganzes Album zu einer Playlist hinzufügen",
     tags: "Tags",
     tagsHint: "Tags aller Titel des Albums bearbeiten",
+    checkQuality: "Qualität prüfen",
+    checkQualityHint: "Klangqualität aller Titel des Albums prüfen (DR-Wert und Echtheit)",
+    checkingQuality: "Wird geprüft …",
+    suspicious: (n: number) => `${n} auffällig`,
+    unsuspicious: "Klang unauffällig",
+    checkedOf: (n: number, total: number) => `${n} von ${total} geprüft`,
   },
 
 

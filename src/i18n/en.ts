@@ -178,6 +178,8 @@ export const en: Messages = {
 
   player: {
     nothing: "Nothing playing",
+    nowPlaying: "Now playing",
+    showNowPlaying: "About the playing track",
     previous: "Previous",
     next: "Next",
     play: "Play",
@@ -320,6 +322,12 @@ export const en: Messages = {
     playlist: "Playlist",
     addAllHint: "Add the whole album to a playlist",
     tags: "Tags",
+    checkQuality: "Check quality",
+    checkQualityHint: "Check the sound quality of all tracks on the album (DR value and authenticity)",
+    checkingQuality: "Checking …",
+    suspicious: (n) => `${n} suspicious`,
+    unsuspicious: "Nothing suspicious",
+    checkedOf: (n, total) => `${n} of ${total} checked`,
     tagsHint: "Edit the tags of all tracks on this album",
   },
 

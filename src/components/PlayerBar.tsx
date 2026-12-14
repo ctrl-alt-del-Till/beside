@@ -23,9 +23,11 @@ interface Props {
   player: PlayerState | null;
   queueOpen: boolean;
   onToggleQueue: () => void;
+  infoOpen: boolean;
+  onToggleInfo: () => void;
 }
 
-export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
+export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggleInfo }: Props) {
   const track = player?.track ?? null;
   const playing = player?.status === "playing";
   const duration = player?.durationMs ?? 0;
@@ -58,9 +60,22 @@ export function PlayerBar({ player, queueOpen, onToggleQueue }: Props) {
   return (
     <footer className="player">
       <div className="now-playing">
-        <div className="cover-thumb">
-          {track?.cover ? <img src={coverUrl(track.cover, "s")} alt="" draggable={false} /> : <Music size={20} />}
-        </div>
+        {track ? (
+          <button
+            className="cover-thumb cover-btn"
+            aria-label={t.player.showNowPlaying}
+            aria-haspopup="dialog"
+            aria-expanded={infoOpen}
+            title={t.player.showNowPlaying}
+            onClick={onToggleInfo}
+          >
+            {track.cover ? <img src={coverUrl(track.cover, "s")} alt="" draggable={false} /> : <Music size={20} />}
+          </button>
+        ) : (
+          <div className="cover-thumb">
+            <Music size={20} />
+          </div>
+        )}
         <div className="now-playing-text">
           {player?.error && !track ? (
             <div className="np-title error-text" title={errorText(player.error)}>

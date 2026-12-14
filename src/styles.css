@@ -1083,6 +1083,7 @@ input[type="range"].eq-range:hover::-webkit-slider-thumb, input[type="range"].eq
 .album-header-meta .dr-badge { margin-left: 10px; vertical-align: 1px; }
 .quality-flag { display: inline-flex; flex: none; margin-left: 4px; color: #e9c46a; }
 .quality-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.quality-info.muted { display: block; }
 .quality-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .quality-ok, .quality-warn { display: inline-flex; align-items: center; gap: 5px; }
 .quality-ok { color: var(--text-muted); }
@@ -1103,3 +1104,57 @@ input[type="range"].eq-range:hover::-webkit-slider-thumb, input[type="range"].eq
 
 .setting-sub { margin: 10px 0 0 16px; padding-left: 14px; border-left: 2px solid var(--line); }
 .setting-sub .setting-row + .setting-row { margin-top: 12px; }
+
+/* ---------- Now playing dialog (click on the cover in the player bar) ---------- */
+.cover-btn { padding: 0; border: 0; cursor: pointer; transition: filter 0.12s, box-shadow 0.12s; }
+.cover-btn:hover { filter: brightness(1.12); box-shadow: 0 0 0 2px var(--accent); }
+.cover-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The player bar stays free, its popovers (z-index 60) stay on top. */
+.np-backdrop { bottom: var(--player-h); z-index: 55; padding: 24px; align-items: center; }
+.np-dialog {
+  position: relative; isolation: isolate; overflow: hidden; display: flex;
+  width: min(940px, 100%); height: min(860px, 100%);
+  border-radius: 16px; background: #1c1c20; border: 1px solid #2e2e34; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55); outline: none;
+}
+.np-dialog.basic { height: auto; max-height: 100%; }
+/* The cover's colours as a soft light behind the head. */
+.np-glow {
+  position: absolute; z-index: -1; top: -30%; left: -10%; width: 120%; height: 90%; object-fit: cover;
+  filter: blur(70px) saturate(1.3); opacity: 0.28; pointer-events: none;
+  mask-image: linear-gradient(black 35%, transparent); -webkit-mask-image: linear-gradient(black 35%, transparent);
+}
+.np-close { position: absolute; top: 14px; right: 22px; z-index: 1; background: rgba(0, 0, 0, 0.35); border-radius: 50%; }
+.np-scroll { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 32px; }
+.np-head { flex: none; display: grid; grid-template-columns: clamp(220px, 36%, 320px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.np-cover {
+  aspect-ratio: 1; border-radius: 12px; overflow: hidden; display: grid; place-items: center;
+  background: var(--line); color: var(--text-muted); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.np-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-eyebrow { color: var(--accent-soft); font-size: 12px; font-weight: 600; }
+.np-info h2 { margin: 4px 32px 16px 0; font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; user-select: text; }
+.np-facts { margin: 0; display: grid; gap: 8px; }
+.np-facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
+.np-facts dt { color: var(--text-muted); font-size: 13px; }
+.np-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.np-quality-section { margin-top: 18px; }
+.np-tabs { flex: none; display: flex; gap: 4px; margin: 24px 0 16px; border-bottom: 1px solid #34343b; }
+.np-tabs button {
+  margin-bottom: -1px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none;
+  color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer;
+}
+.np-tabs button:hover { color: var(--text); }
+.np-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+/* Takes the remaining height; below its minimum the whole dialog scrolls. */
+.np-panel { flex: 1 0 240px; height: 240px; overflow-y: auto; }
+.np-panel.tab-lyrics { display: flex; flex-direction: column; overflow: hidden; }
+.np-panel.tab-lyrics .track-detail-label .lyrics-tag { margin-left: 0; }
+.np-panel .lyrics-box { flex: 1; min-height: 0; max-height: none; margin-bottom: 0; font-size: 16px; line-height: 1.7; }
+.np-panel .lyrics-line { padding: 4px 0; line-height: 1.5; }
+@media (max-width: 680px) {
+  .np-backdrop { padding: 12px; }
+  .np-scroll { padding: 20px; }
+  .np-head { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .np-cover { width: min(200px, 60%); }
+  .np-info h2 { margin-right: 0; font-size: 20px; }
+}

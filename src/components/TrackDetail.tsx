@@ -11,17 +11,15 @@ import { useQueueContext } from "../lib/useQueue";
 import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { QualitySection } from "./QualityInfo";
 
-const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
+export const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
 
-interface Props {
-  track: TrackRow;
-  playing: boolean;
-  onClose: () => void;
-  tab: DetailTab;
-  onTab: (tab: DetailTab) => void;
-}
+type FactSource = Pick<
+  TrackRow,
+  "artist" | "album" | "durationMs" | "genre" | "format" | "bitrate" | "sampleRate" | "bitDepth" | "year" | "bpm" | "musicalKey" | "camelot"
+>;
 
-export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
+/** The main facts as label/value pairs, shared by the detail panel and the now playing dialog. */
+export function trackFacts(track: FactSource): [string, string][] {
   const facts: [string, string][] = [
     [t.columns.artist, track.artist],
     [t.columns.album, track.album || "–"],
@@ -32,6 +30,19 @@ export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
   if (track.year) facts.push([t.columns.year, String(track.year)]);
   if (track.bpm) facts.push([t.columns.bpm, String(Math.round(track.bpm))]);
   if (track.musicalKey) facts.push([t.columns.key, formatKey(track)]);
+  return facts;
+}
+
+interface Props {
+  track: TrackRow;
+  playing: boolean;
+  onClose: () => void;
+  tab: DetailTab;
+  onTab: (tab: DetailTab) => void;
+}
+
+export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
+  const facts = trackFacts(track);
   facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
   facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
@@ -81,7 +92,7 @@ const pct = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDispla
 const RELATION: Record<string, string> = { same: t.detail.djSame, adjacent: t.detail.djAdjacent, relative: t.detail.djRelative };
 
 /** Tracks that mix with this one: compatible key and tempo. */
-function DjSection({ track }: { track: TrackRow }) {
+export function DjSection({ track }: { track: TrackRow }) {
   const app = useApp();
   const queue = useQueueContext();
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -144,7 +155,7 @@ function DjSection({ track }: { track: TrackRow }) {
 }
 
 /** Lyrics from the file. Synced lyrics follow the playback and jump there on click. */
-function LyricsSection({ track, playing }: { track: TrackRow; playing: boolean }) {
+export function LyricsSection({ track, playing }: { track: TrackRow; playing: boolean }) {
   const app = useApp();
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [positionMs, setPositionMs] = useState(-1);

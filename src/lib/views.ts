@@ -59,6 +59,8 @@ export interface RatingChange {
 }
 
 export const getAlbum = (albumId: number) => invoke<AlbumDetail | null>("get_album", { albumId });
+/** null: not in the library (e.g. a file opened from the file manager). */
+export const getTrack = (trackId: number) => invoke<TrackRow | null>("get_track", { trackId });
 export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange>("rate_track", { trackId, stars });
 export const setTrackComment = (trackId: number, comment: string) =>
   invoke<string | null>("set_track_comment", { trackId, comment });

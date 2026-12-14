@@ -7,6 +7,7 @@ import { AlbumGrid } from "./components/AlbumGrid";
 import { AlbumView } from "./components/AlbumView";
 import { EmptyView } from "./components/EmptyView";
 import { ArtistsView, ArtistView, FoldersView, GenresView, GenreView, TracksView } from "./components/LibraryViews";
+import { NowPlayingDialog } from "./components/NowPlayingDialog";
 import { PlayerBar } from "./components/PlayerBar";
 import { PlaylistView } from "./components/PlaylistView";
 import { SmartEditor } from "./components/SmartEditor";
@@ -91,6 +92,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS);
   const searching = query.trim() !== "" || hasFilters(filters);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const pendingScroll = useRef<number | null>(null);
   const library = useLibrary();
@@ -112,6 +114,12 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
   useEffect(() => {
     countDuplicates().then(setDuplicateCount, console.error);
   }, [library.revision, duplicatesRevision]);
+
+  // Nothing playing any more: do not reopen the dialog with the next track.
+  const hasTrack = !!player?.track;
+  useEffect(() => {
+    if (!hasTrack) setNowPlayingOpen(false);
+  }, [hasTrack]);
 
   // Play counts change when a track counts as played.
   useEffect(() => {
@@ -253,7 +261,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         page = <AlbumGrid revision={library.revision} playingAlbumId={playingAlbumId} onOpen={(albumId) => navigate({ view: "album", albumId })} />;
         break;
       case "album":
-        page = <AlbumView key={route.albumId} albumId={route.albumId} playingTrackId={playingTrackId} revision={library.revision} />;
+        page = <AlbumView key={route.albumId} albumId={route.albumId} playingTrackId={playingTrackId} revision={library.revision} checkingQuality={library.quality.running} />;
         break;
       case "artists":
         page = <ArtistsView revision={library.revision} onOpen={(name) => navigate({ view: "artist", name })} />;
@@ -348,7 +356,16 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         </ScrollContext.Provider>
       </main>
       {queue.open && <QueuePanel queue={queue} />}
-      <PlayerBar player={player} queueOpen={queue.open} onToggleQueue={() => queue.setOpen(!queue.open)} />
+      <PlayerBar
+        player={player}
+        queueOpen={queue.open}
+        onToggleQueue={() => queue.setOpen(!queue.open)}
+        infoOpen={nowPlayingOpen}
+        onToggleInfo={() => setNowPlayingOpen((open) => !open)}
+      />
+      {nowPlayingOpen && player?.track && (
+        <NowPlayingDialog track={player.track} revision={library.revision + dataRevision} onClose={() => setNowPlayingOpen(false)} />
+      )}
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
       <UpdateBanner />
       {playlists.ui}

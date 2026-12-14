@@ -85,6 +85,10 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
     })
 }
 
+fn track_by_id(conn: &Connection, id: i64) -> rusqlite::Result<Option<TrackRow>> {
+    conn.query_row(&format!("SELECT {TRACK_COLUMNS} FROM tracks WHERE id = ?1"), [id], track_from_row).optional()
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AlbumDetail {
@@ -354,6 +358,13 @@ pub fn get_album(album_id: i64, lib: State<'_, Library>) -> Result<Option<AlbumD
     album_detail(&conn, album_id).map_err(|e| e.to_string())
 }
 
+/// One track; None if it is not in the library (files opened from outside have negative ids).
+#[tauri::command]
+pub fn get_track(track_id: i64, lib: State<'_, Library>) -> Result<Option<TrackRow>, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    track_by_id(&conn, track_id).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn rate_track(
     track_id: i64,
@@ -462,6 +473,13 @@ mod tests {
         assert_eq!(a.duration_ms, 240_000);
         assert_eq!((a.rating.rated, a.rating.total, a.rating.stars), (2, 4, 4.5));
         assert!(album_detail(&conn, 99).unwrap().is_none());
+    }
+
+    #[test]
+    fn single_track_or_none_outside_the_library() {
+        let conn = setup();
+        assert_eq!(track_by_id(&conn, 3).unwrap().unwrap().rating, 5);
+        assert!(track_by_id(&conn, -1).unwrap().is_none());
     }
 
     #[test]

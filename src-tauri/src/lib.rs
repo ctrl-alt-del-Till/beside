@@ -140,6 +140,7 @@ pub fn run() {
             library::rescan_library,
             library::rescan_library_full,
             library::views::get_album,
+            library::views::get_track,
             library::views::rate_track,
             library::views::set_track_comment,
             library::views::list_all_tracks,

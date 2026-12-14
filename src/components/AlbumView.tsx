@@ -1,10 +1,12 @@
 import { Recommendations } from "./Recommendations";
 import { DrBadge } from "./QualityInfo";
 import { t } from "../i18n";
-import { Disc3, ListPlus, Play, Shuffle, Tags } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Disc3, ListPlus, Loader2, Play, Shuffle, Tags } from "lucide-react";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "../lib/app";
+import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
+import { isSuspicious, qualityStart } from "../lib/quality";
 import { playTracks } from "../lib/player";
 import { formatLongDuration, formatRating, getAlbum, type AlbumDetail, type AlbumRating, type TrackRow } from "../lib/views";
 import { HalfStars } from "./Stars";
@@ -19,6 +21,8 @@ interface Props {
   playingTrackId: number | null;
   /** Reload trigger, changes after each scan. */
   revision: number;
+  /** A sound quality check is running (only one at a time). */
+  checkingQuality: boolean;
 }
 
 function shuffled<T>(items: T[]): T[] {
@@ -30,7 +34,7 @@ function shuffled<T>(items: T[]): T[] {
   return out;
 }
 
-export function AlbumView({ albumId, playingTrackId, revision }: Props) {
+export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }: Props) {
   const app = useApp();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [missing, setMissing] = useState(false);
@@ -63,6 +67,12 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
   const drs = album.tracks.map((tr) => tr.dr).filter((d): d is number => d !== null);
   const albumDr = drs.length ? Math.round(drs.reduce((a, b) => a + b, 0) / drs.length) : null;
 
+  const checked = album.tracks.filter((tr) => tr.qualityVerdict !== null).length;
+  const suspicious = album.tracks.filter((tr) => isSuspicious(tr.qualityVerdict)).length;
+  // MP3/AAC have no authenticity check: say "nothing suspicious" only if there was something to judge.
+  const judged = album.tracks.some((tr) => tr.qualityVerdict === "ok");
+  const checkQuality = () => qualityStart(ids).then(() => app.toast(t.menu.checkQualityStarted), (e) => app.toast(errorText(e)));
+
   return (
     <section className="view album-view">
       <header className="album-header">
@@ -79,6 +89,14 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
               <DrBadge dr={albumDr} title={`${t.quality.drAlbum(albumDr, drs.length, album.tracks.length)} · ${t.quality.drHint}`} />
             )}
           </div>
+          {(suspicious > 0 || judged) && (
+            <div className={`album-header-quality ${suspicious ? "quality-warn" : "quality-ok"}`}>
+              {suspicious ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
+              {[suspicious ? t.album.suspicious(suspicious) : t.album.unsuspicious, checked < album.tracks.length && t.album.checkedOf(checked, album.tracks.length)]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          )}
           <div className="album-header-rating" aria-label={r.average ? t.album.ratingLabel(formatRating(r.average)) : t.album.noRatings}>
             <HalfStars value={r.stars} />
             <span className="muted-inline">
@@ -97,6 +115,10 @@ export function AlbumView({ albumId, playingTrackId, revision }: Props) {
             </button>
             <button className="btn large" onClick={() => app.editTags(album.tracks)} title={t.album.tagsHint}>
               <Tags size={16} /> {t.album.tags}
+            </button>
+            <button className="btn large" onClick={checkQuality} disabled={checkingQuality} title={t.album.checkQualityHint}>
+              {checkingQuality ? <Loader2 size={16} className="spin" /> : <Activity size={16} />}
+              {checkingQuality ? t.album.checkingQuality : t.album.checkQuality}
             </button>
           </div>
         </div>
