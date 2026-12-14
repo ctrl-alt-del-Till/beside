@@ -124,6 +124,17 @@ export const TEMPLATES: { name: string; rules: () => SmartRules }[] = [
   { name: t.smart.templates.recentlyAdded, rules: () => ({ root: group("all", [rule("addedAt", "inLastDays", "30")]), limit: { value: 100, unit: "songs" }, sort: "addedDesc", seed: newSeed() }) },
   { name: t.smart.templates.mostPlayed, rules: () => ({ root: group("all", [rule("playCount", "greater", "0")]), limit: { value: 50, unit: "songs" }, sort: "playsDesc", seed: newSeed() }) },
   { name: t.smart.templates.random2h, rules: () => ({ root: group("all", [rule("rating", "greater", "3")]), limit: { value: 2, unit: "hours" }, sort: "random", seed: newSeed() }) },
+  // Orange and green as on the sample rate LED of common DACs (e.g. FiiO): PCM above 48 kHz and DSD.
+  {
+    name: t.smart.templates.hiResOrange,
+    rules: () => ({
+      root: group("all", [group("any", ["FLAC", "ALAC", "WAV"].map((v) => rule("format", "is", v))), rule("sampleRate", "greater", "48")]),
+      limit: null,
+      sort: "artist",
+      seed: newSeed(),
+    }),
+  },
+  { name: t.smart.templates.hiResGreen, rules: () => ({ root: group("any", ["DSF", "DFF"].map((v) => rule("format", "is", v))), limit: null, sort: "artist", seed: newSeed() }) },
 ];
 
 /** The current search (text + chips) as rules, for "Als Smart-Playlist speichern". */

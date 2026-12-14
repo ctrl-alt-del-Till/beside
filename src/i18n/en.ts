@@ -532,6 +532,8 @@ export const en: Messages = {
       recentlyAdded: "Recently added",
       mostPlayed: "Most played",
       random2h: "Random 2 hours of 4+ stars",
+      hiResOrange: "Hi-Res orange (PCM above 48 kHz)",
+      hiResGreen: "Hi-Res green (DSD)",
     },
     minStars: (n) => `${n}+ stars`,
     defaultName: "Smart playlist",

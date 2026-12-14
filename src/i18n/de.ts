@@ -535,6 +535,8 @@ export const de = {
       recentlyAdded: "Zuletzt hinzugefügt",
       mostPlayed: "Meistgespielt",
       random2h: "Zufällige 2 Stunden aus 4+ Sternen",
+      hiResOrange: "Hi-Res Orange (PCM über 48 kHz)",
+      hiResGreen: "Hi-Res Grün (DSD)",
     },
     minStars: (n: number) => `${n}+ Sterne`,
     defaultName: "Smart-Playlist",
