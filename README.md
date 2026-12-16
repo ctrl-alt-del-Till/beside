@@ -19,7 +19,8 @@ a beautiful album view, quick playlists, smart playlists, scrobbling, harmonic m
 and tools for audiophiles: DSD playback, an exclusive bit-perfect output mode with native DSD (DoP),
 equalizer, output device choice, a signal path view and a sound quality check that measures dynamic
 range and spots fake hi-res or MP3-sourced "lossless" files. Your Navidrome server can join in as a
-second source.
+second source, internet radio is built in, AutoMix keeps the music going, and a library doctor repairs
+broken tags with a backup of every file it touches.
 
 > **Beta:** BeSide is feature-complete for daily use but still being polished. Expect rough edges,
 > and keep a backup of your music files if you let it write tags.
@@ -53,6 +54,21 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 | <img src="docs/screenshots/quality.png" alt="DR values per track and album, a suspicious track flagged" width="440"> | <img src="docs/screenshots/spectrogram.png" alt="Spectrogram with a hard cut at 16 kHz" width="440"> |
 | DR value per track and album; lossless files that look converted from MP3, upsampled or padded to 24 bit are flagged. | The whole track at a glance: a sharp edge at 16 kHz gives away an MP3 source. |
 
+### Library doctor
+
+Finds broken umlauts, albums split in two, compilations without "Various Artists", mixed years, missing
+track numbers and missing covers. Nothing is written until you pick the changes; every file is backed up
+first, the audio data is verified unchanged afterwards, and any change can be undone in the write history.
+
+<p align="center">
+  <img src="docs/screenshots/doctor.png" alt="Library doctor with findings and their folders" width="900">
+</p>
+
+| Internet radio | Find a cover |
+| --- | --- |
+| <img src="docs/screenshots/radio.png" alt="Radio view with saved stations and a station search" width="440"> | <img src="docs/screenshots/cover.png" alt="Cover search with candidates from MusicBrainz and Discogs" width="440"> |
+| Your own stations, a search in the free radio-browser.info directory and the current song title live. | Covers from the Cover Art Archive and Discogs for one song or one album, with all details on hover. |
+
 ### Statistics
 
 <p align="center">
@@ -68,15 +84,21 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 - Folders are watched: new, changed and removed files show up automatically.
 - Compilations stay together: tracks in one folder with the same album title but different artists become one album (under their common main artist or "Various Artists"); the compilation flag and spellings like "VA" are understood.
 - Tags and covers are read with [lofty](https://github.com/Serial-ATA/lofty-rs) into SQLite; covers are cached as thumbnails.
-- Views: albums (cover grid), album detail, artists, tracks, genres, folders, statistics.
+- Views: albums (cover grid), album detail, artists, tracks, genres, folders, radio, statistics.
+- Artist pages sorted by release type: albums, EPs, singles, live albums and compilations (from `RELEASETYPE` or the compilation flag), plus "Appears on" for albums by others.
 - Statistics: listening time, top artists, albums and tracks (save them as a playlist), plays over time, when you listen (weekday × hour), genres, library figures and tracks worth rediscovering; per week, month, year or all time, plus a review of past years.
 - Duplicates: finds the same recording twice within an album (e.g. as FLAC and as MP3), suggests the best version and, only after you confirm, merges ratings, play counts and playlist entries into it and moves the other files to the recycle bin. The same song on another edition or another album (best-of, live album, sampler) is not counted, but can be shown with a switch; re-recordings are versions of their own.
+- Library doctor: finds broken characters (UTF-8 read as Latin-1, "BjÃ¶rk"), albums split by a differing album artist or spelling, compilations without "Various Artists", different years within an album, missing or duplicate track numbers (proposed only from unambiguous file names) and missing covers. Checking reads only the database; fixes are shown old → new per file and field, with only empty fields preselected. The doctor only changes tags: it never deletes, moves or renames files.
+- Safety net for every batch of tag changes (doctor, tag editor, Discogs, covers, lyrics): each file is copied before it is written, the audio packets are compared before and after (a mismatch restores the copy at once), and the write history can undo a batch. Backup space is limited in Settings (off, 1–10 GB, default 2 GB; kept at most 30 days) and can be cleared at any time.
 - Stays responsive with 50,000+ tracks (virtualised lists, search under 50 ms).
 
 **Playback**
 - FLAC, MP3, WAV, AAC/M4A and ALAC, decoded with [symphonia](https://github.com/pdeljanov/Symphonia).
 - DSD as DSF and DFF (DSD64, DSD128, DSD256) with BeSide's own reader: converted to PCM (88.2 or 176.4 kHz) or, in exclusive mode, passed to the DAC natively as DoP.
 - Gapless playback: the next track is decoded ahead and joined seamlessly.
+- Crossfade of 0–12 s between tracks; never within an album and never in exclusive mode.
+- AutoMix: when the last track of the queue starts, five similar tracks from your library are added (by genre, years, BPM, shared playlists and what you usually play next), skipping what you heard in the last 24 hours and low-rated tracks.
+- Internet radio: save your own stations, search the free [radio-browser.info](https://www.radio-browser.info) directory by name or genre, or add a stream address (`.pls` and `.m3u` are resolved). The song title the station sends is shown live; radio is not scrobbled.
 - ReplayGain from tags, track or album mode.
 - Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
 - 10-band equalizer (31 Hz–16 kHz, ±12 dB) with preamp, automatic headroom against clipping and presets, including your own; changes are heard at once.
@@ -105,6 +127,7 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 
 **Playlists and smart playlists**
 - Add a song, a selection or a whole album in one move: drag & drop onto a playlist, right-click "Add to playlist" with search and recently used lists on top, keyboard shortcut (Ctrl/Cmd+P), or the "+ Playlist" button in the album header. Duplicates are pointed out.
+- The quick picker shows check marks where the selected tracks already are: tick and untick several playlists, then save.
 - Folders (nested), pinned favourites and a search in the sidebar; reorder by drag & drop.
 - Import and export M3U/M3U8 playlists. On import, tracks are matched by path, then by file name, then by artist and title; anything not found is listed.
 - Smart playlists with rules like Apple Music: field + condition + value, "all" or "any", nested groups, limits and sorting. Rules are translated to SQL and update live; the match count shows while you edit. Templates included.
@@ -121,7 +144,8 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 - Optional: love tracks on Last.fm when you give them 5 stars.
 
 **Enrichment**
-- Lyrics from [LRCLIB](https://lrclib.net): written into the file tag only after you confirm; synced lyrics optionally as a `.lrc` next to the song.
+- Lyrics from [LRCLIB](https://lrclib.net) for a song or an album: written into the file tag only after you confirm (only missing lyrics are preselected); synced lyrics optionally as a `.lrc` next to the song.
+- Covers for a song or an album from the [Cover Art Archive](https://coverartarchive.org) (via MusicBrainz) and, with a Discogs token, from Discogs: pick one, compare with the current cover, then write.
 - Tags from [Discogs](https://www.discogs.com): search a release, pick fields, compare old and new per track, then write.
 - Artist info from [MusicBrainz](https://musicbrainz.org), an excerpt from Wikipedia (via Wikidata, in the UI language) and a Discogs image/profile.
 - Recommendations under albums and artists: "In your library" (computed locally from genres, years, BPM, shared playlists and listening history) and "Discover" (similar artists via ListenBrainz).
@@ -145,6 +169,7 @@ Camelot wheel and BPM within ±6 %, right in the detail panel.
 - Dark design with an amber accent (switchable to pink or turquoise).
 - English and German.
 - Checks for updates at startup (can be switched off) and installs them after you agree.
+- A search in the settings that also understands synonyms ("bit perfect" finds exclusive mode).
 - Keyboard: Space play/pause, Ctrl/Cmd+F or K search, Alt+← back, Ctrl/Cmd+P add to playlist, Ctrl/Cmd+I edit tags, Esc clears the selection.
 
 ## Download
@@ -212,8 +237,8 @@ All services are optional. Everything else works offline.
 | ListenBrainz | Scrobbling, "Discover" recommendations | Personal token from [listenbrainz.org/settings](https://listenbrainz.org/settings/), in Settings |
 | Last.fm | Scrobbling, loved tracks | Desktop sign-in in Settings; needs your own API key (see below) |
 | Navidrome | Second source: stream your server's library | Address, user name and password, in Settings |
-| Discogs | Tag import, artist images | Personal token from [discogs.com/settings/developers](https://www.discogs.com/settings/developers), in Settings |
-| LRCLIB, MusicBrainz, Wikipedia | Lyrics, artist info | No sign-in needed |
+| Discogs | Tag import, artist images, covers | Personal token from [discogs.com/settings/developers](https://www.discogs.com/settings/developers), in Settings |
+| LRCLIB, MusicBrainz, Cover Art Archive, Wikipedia, radio-browser.info | Lyrics, artist info, covers, radio stations | No sign-in needed |
 
 **Last.fm API key:** Since December 2026, Last.fm only issues API keys to Pro subscribers. BeSide does not ship
 a key. If you have one, create `lastfm.json` in the app's config folder:
@@ -232,12 +257,13 @@ Without this file, Last.fm stays switched off. Never commit this file.
 [Tauri 2](https://tauri.app), Rust, React, TypeScript, Vite, SQLite (rusqlite, FTS5), symphonia, cpal, lofty,
 notify, rustfft, wasapi, coreaudio-rs and TanStack Virtual.
 
-Data from MusicBrainz, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata and LRCLIB. The full list of data sources and software licenses is in the app under Settings → About BeSide.
+Data from MusicBrainz, the Cover Art Archive, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata, LRCLIB and radio-browser.info. The full list of data sources and software licenses is in the app under Settings → About BeSide.
 
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
 - Themes, sleep timer
+- Sending music to UPnP/DLNA network players
 
 ## License
 

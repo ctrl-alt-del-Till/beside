@@ -1,5 +1,5 @@
 // README screenshot demo: the real UI with an invented library instead of the Rust backend.
-// Open demo.html?shot=albums|album|search|stats|dj|quality|spectrogram|signal|eq|playing (see scripts/screenshots.sh). Not shipped.
+// Open demo.html?shot=albums|album|search|stats|dj|quality|spectrogram|signal|eq|playing|doctor|radio|cover (see scripts/screenshots.sh). Not shipped.
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
@@ -28,7 +28,65 @@ const playable = (t: TrackRow) => ({
   sampleRate: t.sampleRate, bitDepth: t.bitDepth, explicit: t.explicit, cover: `demo${t.albumId}`,
 });
 const queue = details.get(1)!.tracks.map(playable);
-const playing = queue[2];
+
+// ---------- Radio ----------
+
+/** Station logo: a round badge with the station's initials. */
+const logoSvg = (text: string, bg: string, fg: string) =>
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><circle cx="150" cy="150" r="118" fill="${bg}"/><text x="150" y="172" font-family="Inter, sans-serif" font-size="68" font-weight="800" text-anchor="middle" fill="${fg}">${text}</text></svg>`,
+  )}`;
+const STATIONS = [
+  { name: "Harbour FM", tags: "indie,alternative", codec: "MP3", bitrate: 192, logo: ["HFM", "#0891b2", "#ecfeff"] },
+  { name: "Low Tide Radio", tags: "ambient,chillout", codec: "AAC", bitrate: 128, logo: ["LT", "#6366f1", "#e0e7ff"] },
+  { name: "Club Meridian", tags: "house,techno", codec: "MP3", bitrate: 320, logo: ["CM", "#f5a524", "#1c1917"] },
+  { name: "Jazz After Dark", tags: "jazz,soul", codec: "FLAC", bitrate: 1000, logo: ["JAD", "#7f1d1d", "#fecaca"] },
+  { name: "Northern Lights", tags: "folk,singer-songwriter", codec: "OGG", bitrate: 160, logo: ["NL", "#16a34a", "#f0fdf4"] },
+].map((s, i) => {
+  COVERS.set(`radio${i + 1}`, logoSvg(s.logo[0], s.logo[1], s.logo[2]));
+  return { id: i + 1, name: s.name, url: `https://stream.example/${i + 1}`, uuid: `demo-${i + 1}`, homepage: null, country: "DE", tags: s.tags, codec: s.codec, bitrate: s.bitrate, logo: `radio${i + 1}` };
+});
+const radioHits = (
+  [
+    ["Deep Current", "techno,deep house", "MP3", 256, true, 812],
+    ["Club Meridian", "house,techno", "MP3", 320, true, 640],
+    ["Warehouse 9", "techno,minimal", "AAC", 128, true, 455],
+    ["Night Shift Techno", "techno,industrial", "MP3", 192, true, 301],
+    ["Afterhours Stream", "techno", "AAC+", 64, false, 120],
+  ] as const
+).map(([name, tags, codec, bitrate, supported, votes], i) => ({
+  id: 0, name, url: `https://stream.example/h${i}`, uuid: i === 1 ? "demo-3" : `hit-${i}`, homepage: null, country: "DE", tags, codec, bitrate, logo: null, favicon: null, supported, votes,
+}));
+const liveStation = { id: -2_000_000_003, title: "Club Meridian", artist: "", album: "", albumId: null, durationMs: 0, format: "MP3", sampleRate: 44_100, bitDepth: null, explicit: false, cover: "radio3", live: true };
+const playing = shot === "radio" ? (liveStation as unknown as ReturnType<typeof playable>) : queue[2];
+
+// ---------- Library doctor ----------
+
+const doctorReport = {
+  ignored: 2,
+  findings: [
+    { id: "m1", kind: "mojibake", title: "BjÃ¶rn Ã…kesson", subtitle: "Ã–stersjÃ¶n", albumId: 3, details: [], tracks: [], trackIds: [301, 302, 303, 304, 305, 306, 307, 308, 309], path: "D:\\Music\\Björn Åkesson\\Östersjön\\01 Ã–stersjÃ¶n.mp3" },
+    { id: "s1", kind: "splitAlbum", title: "Night Ferries", subtitle: "Glass Harbor", albumId: 2, details: ["Glass Harbor", "Glass Harbour"], tracks: [], trackIds: [201], path: "D:\\Music\\Glass Harbor\\Night Ferries" },
+    { id: "c1", kind: "compilation", title: "Summer Sampler 2024", subtitle: "", albumId: 15, details: ["12"], tracks: [], trackIds: [1501], path: "D:\\Music\\Compilations\\Summer Sampler 2024" },
+    { id: "y1", kind: "years", title: "Cedar & Smoke", subtitle: "Hollow Pines", albumId: 8, details: ["2015", "2016"], tracks: [], trackIds: [801], path: "D:\\Music\\Hollow Pines\\Cedar & Smoke" },
+    { id: "t1", kind: "trackNumbers", title: "Weekend Physics", subtitle: "Sundial Club", albumId: 15, details: ["3", "0"], tracks: [{ trackId: 1502, file: "07 Gravity Well.flac", fixes: [{ field: "trackNumber", old: "", new: "7", fillsEmpty: true }] }], trackIds: [1502], path: "D:\\Music\\Sundial Club\\Weekend Physics" },
+    { id: "n1", kind: "noCover", title: "Harbour Lights", subtitle: "The Lanterns", albumId: 12, details: [], tracks: [], trackIds: [1201], path: "D:\\Music\\The Lanterns\\Harbour Lights" },
+  ],
+};
+
+// ---------- Cover search ----------
+
+const coverCandidates = (
+  [
+    ["musicbrainz", "a1", "Neon Afternoon", "2020-05-15", "XE", "Digital Media", 11, "demo7"],
+    ["discogs", "1201", "Neon Afternoon (Deluxe Edition)", "2021", "Germany", "2×Vinyl, LP, Album", null, "demo11"],
+    ["musicbrainz", "b2", "Neon Afternoon", "2020-06-01", "GB", "CD", 11, "demo15"],
+    ["discogs", "1202", "Neon Afternoon", "2020", "Europe", "CD, Album", null, "demo4"],
+    ["discogs", "1203", "Neon Afternoon (Remixes)", "2022", "UK", "File, FLAC, EP", null, "demo17"],
+  ] as const
+).map(([source, id, title, date, country, media, trackCount, cover]) => ({
+  source, id, title, artist: "Velvet Arcade", date, country, media, trackCount, thumb: COVERS.get(cover)!,
+}));
 
 const playlistTree = {
   folders: [{ id: 1, name: "DJ Sets", parentId: null, position: 0, collapsed: false }],
@@ -217,6 +275,13 @@ const handlers: Record<string, (args: never) => unknown> = {
   player_set_eq: () => null,
   player_devices: () => ({ devices: [{ id: "1", name: "Speakers (Topping E30 II)" }, { id: "2", name: "Headphones (Realtek)" }], defaultName: "Speakers (Topping E30 II)", selected: null }),
   player_queue: () => queue,
+  radio_list: () => STATIONS,
+  radio_search: () => radioHits,
+  radio_now_title: () => "Kairo Blue – Midnight Transit",
+  doctor_count: () => doctorReport.findings.length - 1,
+  doctor_examine: () => doctorReport,
+  tag_history: () => ({ batches: [], backupBytes: 412_000_000, keepDays: 30, maxGb: 2 }),
+  cover_search: () => ({ artist: "Velvet Arcade", album: "Neon Afternoon", candidates: coverCandidates, discogs: true, warnings: [] }),
   playlist_tree: () => playlistTree,
   duplicates_count: () => 0,
   search_filter_options: () => ({ genres: [...new Set(tracks.map((t) => t.genre!))].sort(), formats: ["AAC", "ALAC", "FLAC", "MP3"], keys: ["8A", "9A", "10A", "11B", "5A"] }),
@@ -279,7 +344,9 @@ const props: Parameters<typeof App>[0] =
       ? { initialQuery: "night" }
       : shot === "stats"
         ? { initialRoute: { view: "stats" as const } }
-        : {};
+        : shot === "doctor" || shot === "radio"
+          ? { initialRoute: { view: shot } }
+          : {};
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(<App {...props} />);
 
@@ -301,3 +368,12 @@ if (shot === "spectrogram") (await waitFor(".quality-spectrum-btn")).click();
 if (shot === "playing") (await waitFor(".cover-btn")).click();
 if (shot === "signal") (await waitFor(".np-quality")).click();
 if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();
+if (shot === "radio") (await waitFor(".radio-tag:nth-child(4)")).click();
+if (shot === "cover") {
+  // The dialog as opened from an album without a cover (album 99 does not exist, so no current cover).
+  const { CoverSearchDialog } = await import("../components/CoverSearchDialog");
+  const host = document.body.appendChild(document.createElement("div"));
+  const rows = details.get(7)!.tracks.map((t) => ({ ...t, albumId: 99 }));
+  ReactDOM.createRoot(host).render(<CoverSearchDialog tracks={rows} onCancel={() => {}} onDone={() => {}} />);
+  (await waitFor(".cover-candidate:nth-child(2)")).click();
+}
