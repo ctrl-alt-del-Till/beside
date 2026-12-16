@@ -10,6 +10,7 @@ import { formatWhen, getTrack, isLossless, type TrackRow } from "../lib/views";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { QualitySection } from "./QualityInfo";
 import { DjSection, LyricsSection, TAB_LABELS, trackFacts } from "./TrackDetail";
+import { modalRoot } from "../lib/modal";
 
 /** The details sit next to the cover already, so their tab (with the rest) comes last. */
 const TABS: readonly DetailTab[] = ["lyrics", "dj", "details"];
@@ -112,7 +113,7 @@ export function NowPlayingDialog({ track, revision, onClose }: Props) {
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }
 

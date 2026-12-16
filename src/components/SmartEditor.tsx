@@ -24,6 +24,7 @@ import {
   type SmartRules,
 } from "../lib/smart";
 import { formatLongDuration } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   title: string;
@@ -162,7 +163,7 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }
 

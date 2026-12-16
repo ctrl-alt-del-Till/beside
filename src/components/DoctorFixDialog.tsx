@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { doctorApply, tagHistory, type Finding } from "../lib/doctor";
 import { errorText } from "../lib/errors";
 import type { EditResult, TagChanges } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 /** Key of one proposed change. */
 const keyOf = (trackId: number, field: string) => `${trackId}:${field}`;
@@ -112,6 +113,6 @@ export function DoctorFixDialog({ finding, onCancel, onDone }: { finding: Findin
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

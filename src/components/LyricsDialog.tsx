@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { LYRICS_SAVED_EVENT, lyricsLookup, lyricsSave, onLyricsProgress, type LyricsCandidate } from "../lib/lyrics";
 import type { EditResult, TrackRow } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -158,6 +159,6 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

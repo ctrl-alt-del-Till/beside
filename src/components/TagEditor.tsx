@@ -5,6 +5,7 @@ import { ImageMinus, ImagePlus, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { editTags, imagePreview, type EditResult, type TagChanges, type TrackRow } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -174,6 +175,6 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

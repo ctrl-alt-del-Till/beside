@@ -12,6 +12,7 @@ import {
 } from "../lib/discogs";
 import { errorText } from "../lib/errors";
 import type { EditResult, TagChanges, TrackRow } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -310,6 +311,6 @@ export function DiscogsDialog({ tracks, onDone, onCancel }: Props) {
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

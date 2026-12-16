@@ -3,6 +3,7 @@ import { Check, ListMusic, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlaylistInfo } from "../lib/playlists";
+import { modalRoot } from "../lib/modal";
 
 /** Planned change per playlist: add the missing tracks, or remove all of them. */
 export type MemberChange = "add" | "remove";
@@ -165,7 +166,7 @@ export function PlaylistPicker({ playlists, count, membership, onPick, onCreate,
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }
 

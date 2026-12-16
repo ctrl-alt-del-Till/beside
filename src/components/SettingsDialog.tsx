@@ -34,6 +34,7 @@ import { errorText } from "../lib/errors";
 import { appSettingGet, appSettingSet } from "../lib/views";
 import { applyTheme, loadTheme, THEMES } from "../lib/theme";
 import { KEY_FORMATS, loadKeyFormat, saveKeyFormat, type KeyFormat } from "../lib/keys";
+import { keepOpenWhileOverlay } from "../lib/modal";
 
 interface Props {
   library: LibraryState;
@@ -60,7 +61,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   };
 
   return (
-    <dialog ref={ref} className="dialog settings-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="dialog settings-dialog" onClose={onClose} onCancel={keepOpenWhileOverlay} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-header settings-header">
         <h2>{t.settings.title}</h2>
         <label className="settings-search">

@@ -6,6 +6,7 @@ import { candidateKey, coverApply, coverSearch, type CoverCandidate } from "../l
 import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
 import { getAlbum, type EditResult, type TrackRow } from "../lib/views";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -167,6 +168,6 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

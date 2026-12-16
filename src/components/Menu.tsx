@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { modalRoot } from "../lib/modal";
 
 interface Props {
   /** Click position. The menu opens to the right and below, or flips left/up if it would leave the window. */
@@ -56,6 +57,6 @@ export function Menu({ x, y, onClose, children }: Props) {
         {children}
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

@@ -8,6 +8,7 @@ import { openExternal } from "../lib/scrobble";
 import { errorText } from "../lib/errors";
 import { findUpdate, loadAutoUpdate, saveAutoUpdate, type Update } from "../lib/updates";
 import { UpdateInstall } from "./UpdateBanner";
+import { keepOpenWhileOverlay } from "../lib/modal";
 
 const REPO = "https://github.com/ctrl-alt-del-Till/beside";
 
@@ -39,7 +40,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <dialog ref={ref} className="dialog about-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className="dialog about-dialog" onClose={onClose} onCancel={keepOpenWhileOverlay} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-header">
         <h2>{t.about.title}</h2>
         <button className="icon-btn" onClick={onClose} aria-label={t.common.close}>

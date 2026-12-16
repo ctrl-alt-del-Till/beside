@@ -6,6 +6,7 @@ import { useApp } from "../lib/app";
 import { tagBackupsClear, tagHistory, tagHistoryFiles, tagUndo, type BatchInfo, type HistoryOverview } from "../lib/doctor";
 import { errorText } from "../lib/errors";
 import { ConfirmDialog } from "./Dialogs";
+import { modalRoot } from "../lib/modal";
 
 const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 const gb = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -175,6 +176,6 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
         </ConfirmDialog>
       )}
     </div>,
-    document.body,
+    modalRoot(),
   );
 }

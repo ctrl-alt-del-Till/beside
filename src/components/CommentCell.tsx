@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { modalRoot } from "../lib/modal";
 
 const HOVER_DELAY = 400;
 const HIDE_DELAY = 150;
@@ -134,7 +135,7 @@ export function CommentCell({ comment, trackTitle, onSave }: Props) {
             {comment}
             <div className="comment-popover-hint">{t.comment.hint}</div>
           </div>,
-          document.body,
+          modalRoot(),
         )}
     </>
   );

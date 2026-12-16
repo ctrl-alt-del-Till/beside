@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { modalRoot } from "../lib/modal";
 
 export interface DialogButton {
   label: string;
@@ -35,7 +36,7 @@ export function ConfirmDialog({ title, children, buttons, onCancel }: { title: s
         </div>
       </div>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }
 
@@ -73,11 +74,11 @@ export function NameDialog({ title, initial = "", confirmLabel, onConfirm, onCan
         </div>
       </form>
     </div>,
-    document.body,
+    modalRoot(),
   );
 }
 
 /** Short message at the bottom of the window. */
 export function Toast({ message }: { message: string }) {
-  return createPortal(<div className="toast" role="status">{message}</div>, document.body);
+  return createPortal(<div className="toast" role="status">{message}</div>, modalRoot());
 }
