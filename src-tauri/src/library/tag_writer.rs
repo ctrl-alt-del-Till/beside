@@ -211,17 +211,33 @@ pub fn write_tags(path: &Path, c: &TagChanges, cover: &CoverChange) -> Result<()
             }
         }
 
-        match cover {
-            CoverChange::Keep => {}
-            CoverChange::Remove => tag.remove_picture_type(PictureType::CoverFront),
-            CoverChange::Set(data) => {
-                tag.remove_picture_type(PictureType::CoverFront);
-                let mime = if data.starts_with(&[0x89, b'P', b'N', b'G']) { MimeType::Png } else { MimeType::Jpeg };
-                tag.push_picture(Picture::unchecked(data.clone()).pic_type(PictureType::CoverFront).mime_type(mime).build());
-            }
-        }
+        apply_cover(tag, cover);
         Ok(())
     })
+}
+
+/// Replaces or removes the front cover. MP4 (M4A/ALAC) stores pictures without a type: there
+/// every picture counts as the cover and all of them go, otherwise the old one would stay first
+/// and keep being shown (readers take the first).
+pub fn apply_cover(tag: &mut Tag, cover: &CoverChange) {
+    let remove_old = |tag: &mut Tag| {
+        if tag.tag_type() == lofty::tag::TagType::Mp4Ilst {
+            while !tag.pictures().is_empty() {
+                tag.remove_picture(0);
+            }
+        } else {
+            tag.remove_picture_type(PictureType::CoverFront);
+        }
+    };
+    match cover {
+        CoverChange::Keep => {}
+        CoverChange::Remove => remove_old(tag),
+        CoverChange::Set(data) => {
+            remove_old(tag);
+            let mime = if data.starts_with(&[0x89, b'P', b'N', b'G']) { MimeType::Png } else { MimeType::Jpeg };
+            tag.push_picture(Picture::unchecked(data.clone()).pic_type(PictureType::CoverFront).mime_type(mime).build());
+        }
+    }
 }
 
 /// Writes a 0–5 star rating (0 removes it). Uses the MusicBee flavour of the rating frame,
@@ -317,6 +333,26 @@ pub fn write_comment(path: &Path, comment: Option<&str>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mp4_cover_replaces_every_picture() {
+        use lofty::tag::TagType;
+        let pic = |b: u8| Picture::unchecked(vec![0xFF, 0xD8, 0xFF, b]).pic_type(PictureType::Other).mime_type(MimeType::Jpeg).build();
+        let mut tag = Tag::new(TagType::Mp4Ilst);
+        tag.push_picture(pic(1));
+        tag.push_picture(pic(2));
+        apply_cover(&mut tag, &CoverChange::Set(vec![0xFF, 0xD8, 0xFF, 9]));
+        assert_eq!(tag.pictures().len(), 1);
+        assert_eq!(tag.pictures()[0].data(), &[0xFF, 0xD8, 0xFF, 9]);
+        apply_cover(&mut tag, &CoverChange::Remove);
+        assert!(tag.pictures().is_empty());
+        // Elsewhere only the front cover is replaced; a back cover stays.
+        let mut id3 = Tag::new(TagType::Id3v2);
+        id3.push_picture(Picture::unchecked(vec![1]).pic_type(PictureType::CoverBack).build());
+        id3.push_picture(Picture::unchecked(vec![2]).pic_type(PictureType::CoverFront).build());
+        apply_cover(&mut id3, &CoverChange::Set(vec![3]));
+        assert_eq!(id3.pictures().iter().map(|p| p.data()[0]).collect::<Vec<_>>(), vec![1, 3]);
+    }
+
     use super::*;
     use crate::library::{covers, tags};
     use std::io::Seek;
