@@ -8,7 +8,8 @@ use super::Library;
 use crate::errors::{err, err0};
 use rusqlite::{Connection, params};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -27,6 +28,16 @@ pub fn max_gb(lib: &Library) -> u64 {
 
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+/// Batches still writing: their backups are never pruned or cleared under them.
+fn active() -> &'static Mutex<HashSet<i64>> {
+    static ACTIVE: OnceLock<Mutex<HashSet<i64>>> = OnceLock::new();
+    ACTIVE.get_or_init(Default::default)
+}
+
+fn is_active(id: i64) -> bool {
+    active().lock().map(|a| a.contains(&id)).unwrap_or(true)
 }
 
 pub fn backup_root(lib: &Library) -> PathBuf {
@@ -118,6 +129,17 @@ pub struct Batch {
     /// Backups are kept for undo (else only during the write, for the audio check).
     keep: bool,
     max_bytes: u64,
+    /// Size of this batch's kept backups so far.
+    bytes: u64,
+}
+
+impl Drop for Batch {
+    /// A batch that never finished (error, panic) is no longer protected from pruning.
+    fn drop(&mut self) {
+        if let Ok(mut a) = active().lock() {
+            a.remove(&self.id);
+        }
+    }
 }
 
 impl Batch {
@@ -129,14 +151,17 @@ impl Batch {
         let dir = backup_root(lib).join(id.to_string());
         std::fs::create_dir_all(&dir).map_err(|e| err("safety.backup_dir", e))?;
         let max_bytes = max_gb(lib) * GB;
-        Ok(Self { id, dir, entries: Vec::new(), backups: HashMap::new(), keep: max_bytes > 0, max_bytes })
+        if let Ok(mut a) = active().lock() {
+            a.insert(id);
+        }
+        Ok(Self { id, dir, entries: Vec::new(), backups: HashMap::new(), keep: max_bytes > 0, max_bytes, bytes: 0 })
     }
 
     /// For tests: a batch writing its backups into `dir`.
     #[cfg(test)]
     fn in_dir(id: i64, dir: PathBuf) -> Self {
         std::fs::create_dir_all(&dir).unwrap();
-        Self { id, dir, entries: Vec::new(), backups: HashMap::new(), keep: true, max_bytes: u64::MAX }
+        Self { id, dir, entries: Vec::new(), backups: HashMap::new(), keep: true, max_bytes: u64::MAX, bytes: 0 }
     }
 
     /// Backs the file up, runs `write`, and checks the audio data afterwards. If the audio
@@ -150,8 +175,9 @@ impl Batch {
             None => {
                 let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
                 let b = self.dir.join(format!("{}.{ext}", self.backups.len() + 1));
-                std::fs::copy(path, &b).map_err(|e| err("safety.backup", e))?;
+                let size = std::fs::copy(path, &b).map_err(|e| err("safety.backup", e))?;
                 self.backups.insert(path.to_path_buf(), b.clone());
+                self.bytes += size;
                 b
             }
         };
@@ -165,9 +191,21 @@ impl Batch {
             replace_file(&backup, path).map_err(|e| err("safety.restore_failed", e))?;
             return Err(err0("safety.audio_changed"));
         }
-        let (size_after, mtime_after) = stamp(path)?;
+        // The file is written: record it even if its stamp cannot be read (undo then asks first).
+        let (size_after, mtime_after) = stamp(path).unwrap_or((-1, -1));
         self.entries.retain(|e| e.path != path);
-        self.entries.push(Entry { track_id, path: path.to_path_buf(), backup, size_after, mtime_after, summary: summary.to_string() });
+        self.entries.push(Entry { track_id, path: path.to_path_buf(), backup: backup.clone(), size_after, mtime_after, summary: summary.to_string() });
+        if !self.keep {
+            // Only needed during the write: never more than one file's copy on disk.
+            let _ = std::fs::remove_file(&backup);
+        } else if self.bytes > self.max_bytes {
+            // This batch alone is larger than the limit, so it could not be kept anyway: drop its
+            // backups now instead of filling the disk, and go on without keeping any.
+            self.keep = false;
+            for b in self.backups.values() {
+                let _ = std::fs::remove_file(b);
+            }
+        }
         Ok(())
     }
 
@@ -176,13 +214,16 @@ impl Batch {
     pub fn finish(self, lib: &Library) -> Result<(), String> {
         let root = backup_root(lib);
         let max = self.max_bytes;
-        lib.with_conn(|c| {
-            self.record(c)?;
-            prune(c, &root, now(), max).map(|_| ())
-        })
+        let recorded = lib.with_conn(|c| self.record(c));
+        // From here on the backups may be pruned like any others.
+        if let Ok(mut a) = active().lock() {
+            a.remove(&self.id);
+        }
+        recorded?;
+        lib.with_conn(|c| prune(c, &root, now(), max).map(|_| ()))
     }
 
-    fn record(self, c: &Connection) -> rusqlite::Result<()> {
+    fn record(&self, c: &Connection) -> rusqlite::Result<()> {
         if !self.keep {
             let _ = std::fs::remove_dir_all(&self.dir);
             c.execute("UPDATE tag_batches SET pruned = 1 WHERE id = ?1", [self.id])?;
@@ -286,6 +327,9 @@ pub fn prune(c: &Connection, root: &Path, now: i64, max_bytes: u64) -> rusqlite:
     let mut total = 0u64;
     let mut pruned = 0;
     for (id, created) in batches {
+        if is_active(id) {
+            continue;
+        }
         let dir = root.join(id.to_string());
         let size = dir_size(&dir);
         total += size;
@@ -537,6 +581,32 @@ mod tests {
         assert!(root.join("3").exists() && !root.join("2").exists() && !root.join("1").exists());
         let pruned: i64 = c.query_row("SELECT SUM(pruned) FROM tag_batches", [], |r| r.get(0)).unwrap();
         assert_eq!(pruned, 2);
+    }
+
+    #[test]
+    fn backups_never_outgrow_the_limit_or_get_pruned_while_writing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (p1, p2) = (dir.path().join("a.wav"), dir.path().join("b.wav"));
+        write_wav(&p1, 20_000, 0);
+        write_wav(&p2, 20_000, 1);
+        let c = db::open_in_memory().unwrap();
+        // An id no other test uses: the set of running batches is shared by all tests.
+        c.execute("INSERT INTO tag_batches (id, source, label, created_at) VALUES (900001, 'test', '', 1)", []).unwrap();
+        let mut b = Batch::in_dir(900001, dir.path().join("backups").join("900001"));
+        let changes = crate::library::tag_writer::TagChanges { title: Some("X".into()), ..Default::default() };
+        let tag = |p: &Path| crate::library::tag_writer::write_tags(p, &changes, &crate::library::tag_writer::CoverChange::Keep);
+        // A running batch is skipped by pruning, even with a limit of 0.
+        active().lock().unwrap().insert(b.id);
+        b.write(None, &p1, "", tag).unwrap();
+        assert_eq!(prune(&c, &dir.path().join("backups"), i64::MAX / 2, 0).unwrap(), 0);
+        assert!(b.dir.join("1.wav").exists());
+        // Over its limit, the batch drops its backups and keeps none from then on.
+        b.max_bytes = 1;
+        b.write(None, &p2, "", tag).unwrap();
+        assert!(!b.keep);
+        assert_eq!(std::fs::read_dir(&b.dir).unwrap().count(), 0, "no copies left on disk");
+        assert_eq!(b.entries.len(), 2, "both writes recorded");
+        drop(b);
     }
 
     #[test]

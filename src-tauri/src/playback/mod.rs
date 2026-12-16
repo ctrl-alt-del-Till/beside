@@ -194,6 +194,11 @@ impl Player {
     }
 
     pub fn send(&self, cmd: Command) {
+        // Something else starts: a radio stream still connecting or stalled gives up at once,
+        // so the playback thread is free for this command.
+        if matches!(cmd, Command::Play { .. } | Command::Restore { .. } | Command::Next | Command::Previous | Command::JumpTo(_) | Command::Stop) {
+            crate::radio::stream::interrupt();
+        }
         if let Ok(tx) = self.tx.lock() {
             let _ = tx.send(cmd);
         }

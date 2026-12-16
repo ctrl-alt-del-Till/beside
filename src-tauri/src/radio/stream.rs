@@ -1,10 +1,12 @@
 //! A live radio stream as a (non-seekable) media source. A background thread reads the HTTP
 //! stream into a buffer, strips ICY metadata (reporting the "StreamTitle"), resolves .pls/.m3u
-//! playlists and reconnects a few times if the connection drops.
+//! playlists and reconnects a few times if the connection drops. Connecting happens in that
+//! thread too: the playback thread only waits in short slices and gives up at once when another
+//! track is started (`interrupt`), so a slow station never blocks the player for long.
 
 use std::collections::VecDeque;
 use std::io::{Read, Seek, SeekFrom};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,6 +18,18 @@ const MAX_BUFFER: usize = 2 * 1024 * 1024;
 /// Without new data for this long the stream counts as ended.
 const STALL: Duration = Duration::from_secs(15);
 const RECONNECTS: u32 = 3;
+/// A connection that delivered at least this much counts as working (resets the retry count).
+const HEALTHY: usize = 64 * 1024;
+/// Waits are cut into slices this long, to notice `interrupt` quickly.
+const SLICE: Duration = Duration::from_millis(100);
+
+/// Bumped whenever the player starts something else: waiting streams give up.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Makes every stream that is still connecting or waiting for data give up (see `Player::send`).
+pub fn interrupt() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+}
 
 pub type TitleSink = Arc<dyn Fn(String) + Send + Sync>;
 
@@ -35,6 +49,7 @@ struct Shared {
 
 pub struct RadioSource {
     shared: Arc<Shared>,
+    generation: u64,
 }
 
 /// "StreamTitle='Artist - Title';StreamUrl='';" → "Artist - Title" (None if empty).
@@ -163,59 +178,79 @@ fn connect(url: &str) -> Result<(Box<dyn Read + Send>, usize), String> {
 }
 
 impl RadioSource {
+    /// Connects in the background and waits (interruptibly) until a little audio is buffered.
     pub fn open(url: &str, on_title: Option<TitleSink>) -> Result<Self, String> {
+        let generation = GENERATION.load(Ordering::SeqCst);
         let shared = Arc::new(Shared { buf: Mutex::new(Buf::default()), cv: Condvar::new(), stop: AtomicBool::new(false) });
-        let first = connect(url)?;
         let (s, url) = (shared.clone(), url.to_string());
         std::thread::Builder::new()
             .name("radio".into())
-            .spawn(move || pump(s, url, first, on_title))
+            .spawn(move || pump(s, url, on_title))
             .map_err(|e| e.to_string())?;
-        // Wait for a little audio, so decoding starts smoothly.
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let mut b = shared.buf.lock().map_err(|e| e.to_string())?;
+        let source = Self { shared, generation };
+        // Connect (10 + 10 s at most) plus a little audio, so decoding starts smoothly.
+        let deadline = Instant::now() + Duration::from_secs(25);
+        let mut b = source.shared.buf.lock().map_err(|e| e.to_string())?;
         while b.data.len() < PREBUFFER && !b.ended {
+            if source.interrupted() {
+                return Err(err0("radio.interrupted"));
+            }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break;
             }
-            b = shared.cv.wait_timeout(b, left).map_err(|e| e.to_string())?.0;
+            b = source.shared.cv.wait_timeout(b, left.min(SLICE)).map_err(|e| e.to_string())?.0;
         }
         if b.data.is_empty() {
-            let e = b.error.clone().unwrap_or_else(|| err0("radio.no_data"));
-            drop(b);
-            shared.stop.store(true, Ordering::SeqCst);
-            return Err(e);
+            return Err(b.error.clone().unwrap_or_else(|| err0("radio.no_data")));
         }
         drop(b);
-        Ok(Self { shared })
+        Ok(source)
+    }
+
+    fn interrupted(&self) -> bool {
+        GENERATION.load(Ordering::SeqCst) != self.generation
     }
 }
 
-fn pump(shared: Arc<Shared>, url: String, first: (Box<dyn Read + Send>, usize), on_title: Option<TitleSink>) {
-    let mut conn = Some(first);
+fn pump(shared: Arc<Shared>, url: String, on_title: Option<TitleSink>) {
     let mut retries = 0;
+    let mut first = true;
     let mut chunk = vec![0u8; 16 * 1024];
     let mut audio = Vec::with_capacity(chunk.len());
     let mut last_title: Option<String> = None;
+    let fail = |e: String| {
+        if let Ok(mut b) = shared.buf.lock() {
+            b.error = Some(e);
+        }
+    };
     'outer: while !shared.stop.load(Ordering::SeqCst) {
-        let (mut reader, metaint) = match conn.take() {
-            Some(c) => c,
-            None => match connect(&url) {
-                Ok(c) => c,
-                Err(e) => {
-                    retries += 1;
-                    if retries > RECONNECTS {
-                        let mut b = shared.buf.lock().expect("radio buffer");
-                        b.error = Some(e);
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_secs(1));
-                    continue;
+        if !first {
+            // Every reconnect counts until a connection works again; wait a little longer each time.
+            retries += 1;
+            if retries > RECONNECTS {
+                fail(err0("radio.dropped"));
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(retries as u64));
+            if shared.stop.load(Ordering::SeqCst) {
+                break;
+            }
+        }
+        let (mut reader, metaint) = match connect(&url) {
+            Ok(c) => c,
+            Err(e) => {
+                // The first attempt fails at once (wrong address, offline); later ones retry.
+                if first || retries >= RECONNECTS {
+                    fail(e);
+                    break;
                 }
-            },
+                continue;
+            }
         };
+        first = false;
         let mut icy = IcyParser::new(metaint);
+        let mut received = 0usize;
         loop {
             if shared.stop.load(Ordering::SeqCst) {
                 break 'outer;
@@ -224,7 +259,10 @@ fn pump(shared: Arc<Shared>, url: String, first: (Box<dyn Read + Send>, usize), 
                 Ok(0) | Err(_) => break, // dropped: reconnect
                 Ok(n) => n,
             };
-            retries = 0;
+            received += n;
+            if received >= HEALTHY {
+                retries = 0;
+            }
             audio.clear();
             icy.feed(&chunk[..n], &mut audio, |meta| {
                 if let Some(title) = parse_stream_title(meta)
@@ -258,14 +296,15 @@ impl Read for RadioSource {
         let deadline = Instant::now() + STALL;
         let mut b = self.shared.buf.lock().map_err(|_| std::io::Error::other("radio buffer"))?;
         while b.data.is_empty() {
-            if b.ended {
+            // Ended, or the player moved on while this stream was stalled.
+            if b.ended || self.interrupted() {
                 return Ok(0);
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "radio stream stalled"));
             }
-            b = self.shared.cv.wait_timeout(b, left).map_err(|_| std::io::Error::other("radio buffer"))?.0;
+            b = self.shared.cv.wait_timeout(b, left.min(SLICE)).map_err(|_| std::io::Error::other("radio buffer"))?.0;
         }
         let n = out.len().min(b.data.len());
         for (o, v) in out.iter_mut().zip(b.data.drain(..n)) {

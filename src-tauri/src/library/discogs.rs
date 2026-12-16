@@ -55,17 +55,28 @@ impl Http for UreqHttp {
         if !url.starts_with("https://") {
             return Err(err0("discogs.bad_image"));
         }
-        let mut r = self
-            .0
-            .get(url)
-            .header("Authorization", format!("Discogs token={token}"))
-            .call()
-            .map_err(|e| err("discogs.unreachable", e))?;
+        let mut req = self.0.get(url);
+        // The token goes to Discogs only, never to another host an API answer might name.
+        if is_discogs_host(url) {
+            req = req.header("Authorization", format!("Discogs token={token}"));
+        }
+        let mut r = req.call().map_err(|e| err("discogs.unreachable", e))?;
         if r.status().as_u16() != 200 {
             return Err(err("discogs.http_status", r.status().as_u16()));
         }
         r.body_mut().with_config().limit(20 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())
     }
+}
+
+/// `https://discogs.com/…` or `https://<sub>.discogs.com/…` (no user info, any port).
+pub fn is_discogs_host(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.contains('@') {
+        return false;
+    }
+    let host = authority.split(':').next().unwrap_or("").to_ascii_lowercase();
+    host == "discogs.com" || host.ends_with(".discogs.com")
 }
 
 pub(crate) fn check(status: u16, body: String) -> Result<Value, String> {
@@ -666,6 +677,16 @@ pub async fn discogs_apply(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn token_only_for_discogs_hosts() {
+        assert!(is_discogs_host("https://i.discogs.com/abc.jpg"));
+        assert!(is_discogs_host("https://api.discogs.com:443/x"));
+        assert!(!is_discogs_host("https://evil.example/discogs.com.jpg"));
+        assert!(!is_discogs_host("https://discogs.com.evil.example/x"));
+        assert!(!is_discogs_host("https://i.discogs.com@evil.example/x"));
+        assert!(!is_discogs_host("http://i.discogs.com/x"));
+    }
+
     use super::*;
     use serde_json::json;
 
