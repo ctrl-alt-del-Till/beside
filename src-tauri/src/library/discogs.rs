@@ -10,11 +10,9 @@ use crate::errors::{err, err0};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
-use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 const API: &str = "https://api.discogs.com";
-use crate::USER_AGENT;
 const SETTING_ACCOUNT: &str = "discogs.account";
 
 // ---------- HTTP ----------
@@ -30,12 +28,7 @@ pub struct UreqHttp(ureq::Agent);
 
 impl UreqHttp {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(20)))
-            .http_status_as_error(false)
-            .user_agent(USER_AGENT)
-            .build()
-            .into();
+        let agent = crate::util::http_agent(20);
         Self(agent)
     }
 }

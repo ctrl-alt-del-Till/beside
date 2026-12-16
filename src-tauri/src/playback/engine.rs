@@ -4,6 +4,7 @@
 //! a gap. `Segment`s remember at which output frame each track (or seek position) starts;
 //! comparing them with the frames the device has consumed tells what is audible right now.
 
+use crate::util::now;
 use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
 use super::decoder::TrackDecoder;
 use super::output::{ExclusiveRequest, Output, Shared};
@@ -14,7 +15,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 const POSITION_INTERVAL: Duration = Duration::from_millis(250);
 const SPECTRUM_INTERVAL: Duration = Duration::from_millis(33);
@@ -203,9 +204,6 @@ fn exclusive_request(track: &PlayableTrack, exclusive: bool, dop_wanted: bool) -
     Some(ExclusiveRequest { rate: d.sample_rate, channels: d.channels, dop: false })
 }
 
-fn unix_now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 impl Engine {
     pub fn new(
@@ -514,7 +512,7 @@ impl Engine {
         self.last_consumed = self.written;
         let track = &self.queue[index];
         if !(keep_listen && self.tracker.track_id() == Some(track.id)) {
-            self.tracker.start(track.id, track.duration_ms, unix_now());
+            self.tracker.start(track.id, track.duration_ms, now());
             (self.emit)(PlayerEvent::Started { track_id: track.id });
         }
         self.preopen_next();
@@ -702,7 +700,7 @@ impl Engine {
             // Gapless switch to the next track: the frames since its start belong to it.
             self.current = Some(seg.index);
             let track = &self.queue[seg.index];
-            self.tracker.start(track.id, track.duration_ms, unix_now());
+            self.tracker.start(track.id, track.duration_ms, now());
             (self.emit)(PlayerEvent::Started { track_id: track.id });
             let into_new = consumed.saturating_sub(seg.at);
             if let Some(id) = self.tracker.listened(into_new * 1000 / rate) {

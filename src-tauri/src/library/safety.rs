@@ -4,6 +4,7 @@
 //! packet, without decoding) and the copy is put back at once if it changed. Every batch is
 //! recorded in `tag_batches`/`tag_history` and can be undone later, as long as its backups exist.
 
+use crate::util::now;
 use super::Library;
 use crate::errors::{err, err0};
 use rusqlite::{Connection, params};
@@ -12,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// Backups older than this are deleted (the batch can no longer be undone).
 const KEEP_DAYS: i64 = 30;
@@ -26,9 +27,6 @@ pub fn max_gb(lib: &Library) -> u64 {
     lib.setting(SETTING_MAX_GB).and_then(|v| v.parse().ok()).filter(|v| ALLOWED_GB.contains(v)).unwrap_or(DEFAULT_MAX_GB)
 }
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 /// Batches still writing: their backups are never pruned or cleared under them.
 fn active() -> &'static Mutex<HashSet<i64>> {

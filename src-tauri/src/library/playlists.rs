@@ -1,17 +1,14 @@
 //! Playlists, playlist folders and their items.
 
+use crate::util::now;
 use super::Library;
 use super::smart::{self, SmartRules};
 use super::views::{TRACK_COLUMNS, TrackRow, track_from_row_at};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

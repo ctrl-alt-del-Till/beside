@@ -2,16 +2,17 @@
 //! a Wikipedia summary found via Wikidata (in the UI language, falling back to English) and,
 //! with a Discogs token, the Discogs profile and image. Cached in `artist_info` for 30 days.
 
+use crate::util::url_encode as enc;
+use crate::util::now;
 use super::Library;
 use crate::errors::{err, err0};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 const MB: &str = "https://musicbrainz.org/ws/2";
-use crate::USER_AGENT;
 const MAX_AGE_S: i64 = 30 * 86400;
 /// MusicBrainz allows one request per second.
 pub const MB_PAUSE: Duration = Duration::from_millis(1100);
@@ -79,12 +80,7 @@ pub struct UreqHttp(ureq::Agent);
 
 impl UreqHttp {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(20)))
-            .http_status_as_error(false)
-            .user_agent(USER_AGENT)
-            .build()
-            .into();
+        let agent = crate::util::http_agent(20);
         Self(agent)
     }
 }
@@ -109,19 +105,6 @@ fn json(http: &dyn Http, url: &str, headers: &[(&str, String)]) -> Result<Option
         503 | 429 => Err(err0("artist.rate_limited")),
         s => Err(err("artist.http_status", s)),
     }
-}
-
-/// Percent-encodes a query value or path segment.
-fn enc(s: &str) -> String {
-    let mut out = String::new();
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 // ---------- Parsing (pure, tested) ----------
@@ -353,9 +336,6 @@ pub fn fetch(src: &Sources, name: &str, mbid: Option<String>, lang: &str) -> Res
 
 // ---------- Cache ----------
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 fn name_key(name: &str) -> String {
     super::search::fold(name.trim())

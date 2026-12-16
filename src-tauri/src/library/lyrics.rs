@@ -15,7 +15,6 @@ pub const SETTING_WRITE_LRC: &str = "lyrics.write_lrc";
 pub const EVENT_LOOKUP_PROGRESS: &str = "lyrics://progress";
 
 const API: &str = "https://lrclib.net/api";
-use crate::USER_AGENT;
 /// A search hit counts only if its duration is this close to the file's.
 const MAX_DURATION_DIFF_S: f64 = 5.0;
 /// Pause between two requests, so a whole album does not hit LRCLIB's rate limit.
@@ -148,12 +147,7 @@ pub struct UreqHttp {
 
 impl UreqHttp {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(15)))
-            .http_status_as_error(false)
-            .user_agent(USER_AGENT)
-            .build()
-            .into();
+        let agent = crate::util::http_agent(15);
         Self { agent, last: Mutex::new(None) }
     }
 

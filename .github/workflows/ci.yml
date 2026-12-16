@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so newly published advisories for unchanged dependencies are noticed too.
+  schedule:
+    - cron: "0 6 * * 1"
 
 # Faster CI builds: see .github/cargo-ci.toml. Release (release.yml) and local builds unaffected.
 env:
@@ -39,3 +42,16 @@ jobs:
       - name: Tests
         working-directory: src-tauri
         run: cargo test --locked --config ../.github/cargo-ci.toml
+
+  # Known vulnerabilities in Rust dependencies (RustSec advisory database). Fails on
+  # vulnerabilities; "unmaintained"/"unsound" notices are only reported.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        working-directory: src-tauri
+        run: cargo audit

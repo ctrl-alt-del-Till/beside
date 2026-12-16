@@ -3,16 +3,15 @@
 //! only then the front cover goes into the tags of the chosen tracks (one song or one album,
 //! never the whole library).
 
+use crate::util::url_encode as enc;
 use super::edit::EditResult;
 use super::scanner::Scope;
 use super::tag_writer::{CoverChange, TagChanges, write_tags};
 use super::Library;
 use crate::errors::{err, err0};
-use crate::USER_AGENT;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
-use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 const MB: &str = "https://musicbrainz.org/ws/2/release";
@@ -68,11 +67,6 @@ fn quoted(s: &str) -> String {
     out
 }
 
-fn enc(s: &str) -> String {
-    s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
-        .collect()
-}
 
 pub fn search_url(artist: &str, album: &str) -> String {
     let mut q = format!("release:{}", quoted(album));
@@ -166,12 +160,7 @@ pub fn discogs_query(artist: &str, album: &str) -> String {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false)
-        .user_agent(USER_AGENT)
-        .build()
-        .into()
+    crate::util::http_agent(30)
 }
 
 /// Album artist and album of the tracks (the most common pair), and their paths.

@@ -6,9 +6,9 @@ pub mod commands;
 pub mod stream;
 pub mod sync;
 
+use crate::util::url_encode as encode;
 use serde_json::Value;
 use std::sync::RwLock;
-use std::time::Duration;
 
 pub const SETTING_URL: &str = "navidrome.url";
 pub const SETTING_USER: &str = "navidrome.user";
@@ -76,17 +76,6 @@ pub fn normalize_url(url: &str) -> String {
     if url.contains("://") { url.to_string() } else { format!("http://{url}") }
 }
 
-fn encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
 
 impl Config {
     /// Full URL of an API method with authentication and `extra` parameters.
@@ -110,12 +99,7 @@ impl Config {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false)
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into()
+    crate::util::http_agent(30)
 }
 
 /// Calls an API method and returns its `subsonic-response`, or a coded error.

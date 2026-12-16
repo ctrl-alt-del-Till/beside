@@ -13,6 +13,7 @@ mod mini_player;
 mod open_files;
 mod playback;
 mod player_commands;
+mod util;
 
 use library::{Library, covers, scanner::Scope};
 use playback::convert::ReplayGainMode;

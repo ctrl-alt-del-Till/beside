@@ -3,7 +3,6 @@
 use super::queue::{Sink, SubmitError};
 use super::{Scrobble, TrackInfo};
 use serde_json::{Value, json};
-use std::time::Duration;
 
 const API: &str = "https://api.listenbrainz.org/1";
 const CLIENT: &str = "BeSide";
@@ -21,12 +20,7 @@ pub struct UreqHttp {
 
 impl UreqHttp {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(20)))
-            .http_status_as_error(false)
-            .user_agent(crate::USER_AGENT)
-            .build()
-            .into();
+        let agent = crate::util::http_agent(20);
         Self { agent }
     }
 }

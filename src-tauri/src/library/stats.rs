@@ -2,18 +2,15 @@
 //! Listening time is the sum of the durations of counted plays: a play counts once half the track
 //! (or 4 minutes) was heard, so this is an estimate, not a stopwatch.
 
+use crate::util::now;
 use super::Library;
 use super::views::{TRACK_COLUMNS, TrackRow, track_from_row_at};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 
 const LOSSLESS: &str = "('FLAC', 'ALAC', 'WAV', 'DSF', 'DFF')";
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", tag = "kind")]

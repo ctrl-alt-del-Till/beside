@@ -6,13 +6,13 @@
 //! almost every album has count little; shared playlists (1.5); played close together (2);
 //! similar years (1) and BPM (0.5). Years and BPM alone never make a recommendation.
 
+use crate::util::now;
 use super::{AlbumSummary, Library};
 use crate::errors::{err, err0};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
@@ -332,17 +332,9 @@ pub fn mark_library(similar: &mut [SimilarArtist], library_names: &[String]) {
     }
 }
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 fn fetch_similar(mbid: &str) -> Result<Vec<SimilarArtist>, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into();
+    let agent: ureq::Agent = crate::util::http_agent(20);
     let mut r = agent
         .get(LB_SIMILAR)
         .query("artist_mbids", mbid)

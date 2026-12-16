@@ -6,6 +6,7 @@
 //!
 //! Results go into `tracks.quality_*` and `tracks.dr`; the scanner clears them when the file changes.
 
+use crate::util::now;
 use super::Library;
 use crate::db;
 use crate::errors::err0;
@@ -17,7 +18,6 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
 
 pub const EVENT_PROGRESS: &str = "library://quality-progress";
@@ -389,9 +389,6 @@ pub struct QualityStatus {
     pub missing: i64,
 }
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Candidate>> {
     let mut params: Vec<Box<dyn ToSql>> = Vec::new();

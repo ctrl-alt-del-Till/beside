@@ -70,13 +70,7 @@ pub struct HttpSource {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(10)))
-        .timeout_recv_response(Some(Duration::from_secs(20)))
-        .http_status_as_error(false)
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into()
+    crate::util::stream_agent(Duration::from_secs(10), Duration::from_secs(20), None)
 }
 
 fn request(url: &str, from: u64) -> Result<ureq::http::Response<ureq::Body>, String> {

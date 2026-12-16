@@ -5,7 +5,6 @@ use super::{Scrobble, TrackInfo};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::time::Duration;
 
 const ENDPOINT: &str = "https://ws.audioscrobbler.com/2.0/";
 
@@ -68,12 +67,7 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(20)))
-            // Last.fm reports API errors with HTTP 4xx and a JSON body; read the body ourselves.
-            .http_status_as_error(false)
-            .build()
-            .into();
+        let agent = crate::util::http_agent(20);
         Self { agent }
     }
 }

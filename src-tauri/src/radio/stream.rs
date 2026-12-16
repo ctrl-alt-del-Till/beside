@@ -126,14 +126,7 @@ impl IcyParser {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(10)))
-        .timeout_recv_response(Some(Duration::from_secs(10)))
-        .timeout_per_read(Some(STALL))
-        .http_status_as_error(false)
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into()
+    crate::util::stream_agent(Duration::from_secs(10), Duration::from_secs(10), Some(STALL))
 }
 
 /// Opens the stream (following one playlist level). Returns the body reader and the ICY interval.

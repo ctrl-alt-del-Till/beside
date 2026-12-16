@@ -6,6 +6,7 @@
 
 pub mod dsp;
 
+use crate::util::now;
 use super::Library;
 use super::tag_writer::{CoverChange, TagChanges, write_tags};
 use crate::db;
@@ -17,7 +18,6 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
 
 /// "1": detected BPM and keys are also written into the files.
@@ -78,9 +78,6 @@ struct Found {
     failed: bool,
 }
 
-fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 /// Up to two minutes from the middle of the file, mono, decimated to about 11 kHz.
 pub fn load(path: &Path, duration_ms: u64) -> Result<(Vec<f32>, f64), String> {

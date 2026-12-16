@@ -4,6 +4,8 @@
 
 pub mod stream;
 
+use crate::util::url_encode as enc;
+use crate::util::now;
 use crate::errors::{err, err0};
 use crate::library::Library;
 use crate::playback::convert::ReplayGain;
@@ -13,7 +15,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 
 pub const EVENT_TITLE: &str = "radio://title";
@@ -211,19 +212,9 @@ pub fn parse_search(v: &Value) -> Vec<SearchHit> {
 }
 
 fn agent(timeout: u64) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(timeout)))
-        .http_status_as_error(false)
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into()
+    crate::util::http_agent(timeout)
 }
 
-fn enc(s: &str) -> String {
-    s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
-        .collect()
-}
 
 pub fn search_url(query: &str, tag: Option<&str>, country: Option<&str>) -> String {
     let mut url = format!("{API}/stations/search?limit=80&hidebroken=true&order=votes&reverse=true");
@@ -239,9 +230,6 @@ pub fn search_url(query: &str, tag: Option<&str>, country: Option<&str>) -> Stri
     url
 }
 
-fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
-}
 
 // ---------- commands ----------
 
