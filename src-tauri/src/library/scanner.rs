@@ -403,22 +403,7 @@ pub(crate) mod tests {
 
     /// Writes a tiny valid PCM WAV file (mono, 8 kHz, 16 bit).
     fn write_wav(path: &Path, samples: usize) {
-        let data_len = (samples * 2) as u32;
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&(36 + data_len).to_le_bytes());
-        b.extend_from_slice(b"WAVEfmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes()); // PCM
-        b.extend_from_slice(&1u16.to_le_bytes()); // mono
-        b.extend_from_slice(&8000u32.to_le_bytes());
-        b.extend_from_slice(&16000u32.to_le_bytes());
-        b.extend_from_slice(&2u16.to_le_bytes());
-        b.extend_from_slice(&16u16.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&data_len.to_le_bytes());
-        b.resize(b.len() + data_len as usize, 0);
-        fs::write(path, b).unwrap();
+        crate::util::write_test_wav(path, 8000, 1, std::iter::repeat_n(0, samples));
     }
 
     fn run(conn: &mut Connection, folders: &[PathBuf]) -> ScanSummary {

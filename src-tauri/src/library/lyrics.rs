@@ -492,22 +492,7 @@ mod tests {
     }
 
     fn write_wav(path: &Path) {
-        let data_len = 16000u32;
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&(36 + data_len).to_le_bytes());
-        b.extend_from_slice(b"WAVEfmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes());
-        b.extend_from_slice(&8000u32.to_le_bytes());
-        b.extend_from_slice(&16000u32.to_le_bytes());
-        b.extend_from_slice(&2u16.to_le_bytes());
-        b.extend_from_slice(&16u16.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&data_len.to_le_bytes());
-        b.resize(b.len() + data_len as usize, 0);
-        std::fs::write(path, b).unwrap();
+        crate::util::write_test_wav(path, 8000, 1, std::iter::repeat_n(0, 8000));
     }
 
     #[test]

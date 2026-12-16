@@ -171,26 +171,10 @@ mod tests {
 
     /// Writes a stereo 16-bit PCM WAV with a ramp so positions are recognisable.
     fn write_wav(path: &Path, rate: u32, frames: usize) {
-        let data_len = (frames * 4) as u32;
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&(36 + data_len).to_le_bytes());
-        b.extend_from_slice(b"WAVEfmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes());
-        b.extend_from_slice(&2u16.to_le_bytes());
-        b.extend_from_slice(&rate.to_le_bytes());
-        b.extend_from_slice(&(rate * 4).to_le_bytes());
-        b.extend_from_slice(&4u16.to_le_bytes());
-        b.extend_from_slice(&16u16.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&data_len.to_le_bytes());
-        for i in 0..frames {
+        crate::util::write_test_wav(path, rate, 2, (0..frames).flat_map(|i| {
             let v = ((i % 1000) as i16) * 10;
-            b.extend_from_slice(&v.to_le_bytes());
-            b.extend_from_slice(&v.to_le_bytes());
-        }
-        std::fs::write(path, b).unwrap();
+            [v, v]
+        }));
     }
 
     fn decode_all(dec: &mut TrackDecoder) -> usize {

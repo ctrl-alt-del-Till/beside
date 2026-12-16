@@ -36,6 +36,28 @@ pub fn stream_agent(connect: Duration, response: Duration, per_read: Option<Dura
     base().timeout_connect(Some(connect)).timeout_recv_response(Some(response)).timeout_per_read(per_read).build().into()
 }
 
+/// Test helper: writes a 16-bit PCM WAV file with interleaved `samples`.
+#[cfg(test)]
+pub fn write_test_wav(path: &std::path::Path, rate: u32, channels: u16, samples: impl IntoIterator<Item = i16>) {
+    let data: Vec<u8> = samples.into_iter().flat_map(i16::to_le_bytes).collect();
+    let block = channels * 2;
+    let mut b = Vec::with_capacity(44 + data.len());
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    b.extend_from_slice(&channels.to_le_bytes());
+    b.extend_from_slice(&rate.to_le_bytes());
+    b.extend_from_slice(&(rate * block as u32).to_le_bytes());
+    b.extend_from_slice(&block.to_le_bytes());
+    b.extend_from_slice(&16u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    b.extend_from_slice(&data);
+    std::fs::write(path, b).unwrap();
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

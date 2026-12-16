@@ -569,26 +569,10 @@ mod tests {
     use crate::db;
 
     fn write_wav(path: &Path, frames: usize, seed: i16) {
-        let data_len = (frames * 4) as u32;
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&(36 + data_len).to_le_bytes());
-        b.extend_from_slice(b"WAVEfmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes());
-        b.extend_from_slice(&2u16.to_le_bytes());
-        b.extend_from_slice(&44_100u32.to_le_bytes());
-        b.extend_from_slice(&(44_100u32 * 4).to_le_bytes());
-        b.extend_from_slice(&4u16.to_le_bytes());
-        b.extend_from_slice(&16u16.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&data_len.to_le_bytes());
-        for i in 0..frames {
+        crate::util::write_test_wav(path, 44_100, 2, (0..frames).flat_map(|i| {
             let v = (i as i16).wrapping_mul(7).wrapping_add(seed);
-            b.extend_from_slice(&v.to_le_bytes());
-            b.extend_from_slice(&v.to_le_bytes());
-        }
-        std::fs::write(path, b).unwrap();
+            [v, v]
+        }));
     }
 
     fn batch(c: &Connection, dir: &Path) -> Batch {
