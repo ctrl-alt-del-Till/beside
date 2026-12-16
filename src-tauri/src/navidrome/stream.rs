@@ -1,12 +1,16 @@
 //! A streamed file as a seekable source for the decoders. A download thread writes the file into
 //! a temporary file; reads wait until their bytes are there. A seek far beyond the downloaded part
 //! starts a new download there (HTTP Range), so seeking does not wait for the whole file.
+//! Connecting and waiting are interruptible (`playback::interrupt_streams`): a slow or unreachable
+//! server never keeps the player from starting something else.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+use crate::playback::{WAIT_SLICE, stream_generation};
 
 /// A read this far ahead of the download waits for it instead of starting a new one.
 const WAIT_AHEAD: u64 = 4 * 1024 * 1024;
@@ -60,6 +64,8 @@ struct Inner {
 pub struct HttpSource {
     inner: Arc<Inner>,
     pos: u64,
+    /// `stream_generation` when opened: a newer one means the player moved on.
+    generation: u64,
     _temp: tempfile::TempPath,
 }
 
@@ -98,7 +104,24 @@ fn total_len(r: &ureq::http::Response<ureq::Body>) -> Option<u64> {
 
 impl HttpSource {
     pub fn open(url: &str) -> Result<Self, String> {
-        let response = request(url, 0)?;
+        let generation = stream_generation();
+        // Connect in a thread, so the wait can be cut short.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let u = url.to_string();
+        std::thread::Builder::new()
+            .name("navidrome-connect".into())
+            .spawn(move || {
+                let _ = tx.send(request(&u, 0));
+            })
+            .map_err(|e| e.to_string())?;
+        let response = loop {
+            match rx.recv_timeout(WAIT_SLICE) {
+                Ok(r) => break r?,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if stream_generation() == generation => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Err(crate::errors::err0("navidrome.interrupted")),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err(crate::errors::err("navidrome.failed", "connect")),
+            }
+        };
         let len = total_len(&response).ok_or_else(|| crate::errors::err("navidrome.failed", "no length"))?;
         let ranges_supported = response.status().as_u16() == 206
             || response.headers().get("accept-ranges").and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("bytes"));
@@ -115,7 +138,7 @@ impl HttpSource {
             ranges_supported,
         });
         start_download(&inner, 0, Some(response));
-        Ok(Self { inner, pos: 0, _temp: path })
+        Ok(Self { inner, pos: 0, generation, _temp: path })
     }
 }
 
@@ -191,6 +214,7 @@ impl Read for HttpSource {
             return Ok(0);
         }
         let mut st = inner.state.lock().map_err(|e| std::io::Error::other(e.to_string()))?;
+        let mut progress = (st.ranges.clone(), Instant::now());
         loop {
             if let Some(end) = st.available(self.pos) {
                 drop(st);
@@ -211,13 +235,13 @@ impl Read for HttpSource {
                 st = inner.state.lock().map_err(|e| std::io::Error::other(e.to_string()))?;
                 continue;
             }
-            let before = st.ranges.clone();
-            let (guard, timeout) = inner.changed.wait_timeout(st, STALL_TIMEOUT).map_err(|e| std::io::Error::other(e.to_string()))?;
-            st = guard;
-            if inner.closed.load(Ordering::SeqCst) {
+            st = inner.changed.wait_timeout(st, WAIT_SLICE).map_err(|e| std::io::Error::other(e.to_string()))?.0;
+            if inner.closed.load(Ordering::SeqCst) || stream_generation() != self.generation {
                 return Err(std::io::Error::other("closed"));
             }
-            if timeout.timed_out() && st.ranges == before {
+            if st.ranges != progress.0 {
+                progress = (st.ranges.clone(), Instant::now());
+            } else if progress.1.elapsed() >= STALL_TIMEOUT {
                 return Err(std::io::Error::other(crate::errors::err("navidrome.unreachable", "timeout")));
             }
         }

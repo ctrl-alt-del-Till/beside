@@ -2,11 +2,11 @@
 //! stream into a buffer, strips ICY metadata (reporting the "StreamTitle"), resolves .pls/.m3u
 //! playlists and reconnects a few times if the connection drops. Connecting happens in that
 //! thread too: the playback thread only waits in short slices and gives up at once when another
-//! track is started (`interrupt`), so a slow station never blocks the player for long.
+//! track is started (`playback::interrupt_streams`), so a slow station never blocks the player.
 
 use std::collections::VecDeque;
 use std::io::{Read, Seek, SeekFrom};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -20,16 +20,7 @@ const STALL: Duration = Duration::from_secs(15);
 const RECONNECTS: u32 = 3;
 /// A connection that delivered at least this much counts as working (resets the retry count).
 const HEALTHY: usize = 64 * 1024;
-/// Waits are cut into slices this long, to notice `interrupt` quickly.
-const SLICE: Duration = Duration::from_millis(100);
-
-/// Bumped whenever the player starts something else: waiting streams give up.
-static GENERATION: AtomicU64 = AtomicU64::new(0);
-
-/// Makes every stream that is still connecting or waiting for data give up (see `Player::send`).
-pub fn interrupt() {
-    GENERATION.fetch_add(1, Ordering::SeqCst);
-}
+use crate::playback::{WAIT_SLICE as SLICE, stream_generation};
 
 pub type TitleSink = Arc<dyn Fn(String) + Send + Sync>;
 
@@ -180,7 +171,7 @@ fn connect(url: &str) -> Result<(Box<dyn Read + Send>, usize), String> {
 impl RadioSource {
     /// Connects in the background and waits (interruptibly) until a little audio is buffered.
     pub fn open(url: &str, on_title: Option<TitleSink>) -> Result<Self, String> {
-        let generation = GENERATION.load(Ordering::SeqCst);
+        let generation = stream_generation();
         let shared = Arc::new(Shared { buf: Mutex::new(Buf::default()), cv: Condvar::new(), stop: AtomicBool::new(false) });
         let (s, url) = (shared.clone(), url.to_string());
         std::thread::Builder::new()
@@ -209,7 +200,7 @@ impl RadioSource {
     }
 
     fn interrupted(&self) -> bool {
-        GENERATION.load(Ordering::SeqCst) != self.generation
+        stream_generation() != self.generation
     }
 }
 

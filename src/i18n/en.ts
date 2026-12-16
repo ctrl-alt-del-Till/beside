@@ -917,6 +917,7 @@ export const en: Messages = {
     "navidrome.not_subsonic": (status) => `No Navidrome/Subsonic server answers at this address (status ${status})`,
     "navidrome.auth": () => "User name or password is wrong",
     "navidrome.failed": (detail) => `Navidrome reports an error: ${detail}`,
+    "navidrome.interrupted": () => "The track was still loading when something else was started.",
     "navidrome.not_found": () => "This track is no longer on the Navidrome server",
     "navidrome.not_connected": () => "Not connected to Navidrome. Sign in under Settings.",
     "navidrome.read_only": () => "Navidrome tracks are not files here: tags and lyrics can be written for local tracks only",

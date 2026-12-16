@@ -934,6 +934,7 @@ export const de = {
     "navidrome.not_subsonic": (status: string) => `Unter dieser Adresse antwortet kein Navidrome-/Subsonic-Server (Status ${status})`,
     "navidrome.auth": () => "Benutzername oder Passwort stimmt nicht",
     "navidrome.failed": (detail: string) => `Navidrome meldet einen Fehler: ${detail}`,
+    "navidrome.interrupted": () => "Der Titel wurde nicht fertig geladen, weil etwas anderes gestartet wurde.",
     "navidrome.not_found": () => "Diesen Titel gibt es auf dem Navidrome-Server nicht mehr",
     "navidrome.not_connected": () => "Nicht mit Navidrome verbunden. Melde dich in den Einstellungen an.",
     "navidrome.read_only": () => "Navidrome-Titel liegen nicht als Datei vor: Tags und Songtexte lassen sich nur bei lokalen Titeln schreiben",

@@ -67,6 +67,22 @@ impl PlayableTrack {
 }
 
 /// A file or a Navidrome stream, as a seekable source for the decoders.
+/// Bumped whenever the player starts something else (see `Player::send`): network sources
+/// (radio, Navidrome) that are still connecting or waiting for data give up at once, so the
+/// playback thread is never stuck behind a slow server.
+static STREAM_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn interrupt_streams() {
+    STREAM_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn stream_generation() -> u64 {
+    STREAM_GENERATION.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Waits of network sources are cut into slices this long, to notice an interrupt quickly.
+pub const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(100);
+
 pub fn open_media(path: &Path) -> Result<Box<dyn symphonia::core::io::MediaSource>, String> {
     let text = path.to_string_lossy();
     if text.starts_with("radio:") {
@@ -194,10 +210,10 @@ impl Player {
     }
 
     pub fn send(&self, cmd: Command) {
-        // Something else starts: a radio stream still connecting or stalled gives up at once,
-        // so the playback thread is free for this command.
+        // Something else starts: a stream still connecting or stalled gives up at once, so the
+        // playback thread is free for this command.
         if matches!(cmd, Command::Play { .. } | Command::Restore { .. } | Command::Next | Command::Previous | Command::JumpTo(_) | Command::Stop) {
-            crate::radio::stream::interrupt();
+            interrupt_streams();
         }
         if let Ok(tx) = self.tx.lock() {
             let _ = tx.send(cmd);
