@@ -68,7 +68,7 @@ impl Http for UreqHttp {
     }
 }
 
-fn check(status: u16, body: String) -> Result<Value, String> {
+pub(crate) fn check(status: u16, body: String) -> Result<Value, String> {
     match status {
         200 => serde_json::from_str(&body).map_err(|e| e.to_string()),
         401 | 403 => Err(err0("discogs.invalid_token")),
@@ -392,7 +392,7 @@ fn account(lib: &Library) -> Option<Account> {
     lib.setting(SETTING_ACCOUNT).and_then(|s| serde_json::from_str(&s).ok())
 }
 
-fn token(lib: &Library) -> Result<String, String> {
+pub(crate) fn token(lib: &Library) -> Result<String, String> {
     account(lib).map(|a| a.token).ok_or_else(|| err0("discogs.not_connected"))
 }
 
@@ -625,7 +625,9 @@ pub async fn discogs_apply(
     let token = token(&lib)?;
     let ids: Vec<i64> = items.iter().map(|i| i.track_id).collect();
     let refs = tracks(&lib, &ids)?;
-    let (result, dirs) = tauri::async_runtime::spawn_blocking(move || -> Result<(EditResult, Vec<PathBuf>), String> {
+    let paths: Vec<PathBuf> = refs.iter().map(|t| t.path.clone()).collect();
+    let mut batch = super::safety::Batch::begin(&lib, "discogs", &super::edit::batch_label(&paths))?;
+    let (result, dirs, batch) = tauri::async_runtime::spawn_blocking(move || -> Result<(EditResult, Vec<PathBuf>, super::safety::Batch), String> {
         let cover = match cover_url {
             Some(url) => CoverChange::Set(UreqHttp::new().bytes(&url, &token)?),
             None => CoverChange::Keep,
@@ -637,7 +639,8 @@ pub async fn discogs_apply(
             if item.changes.is_empty() && cover == CoverChange::Keep {
                 continue;
             }
-            match write_tags(&t.path, &item.changes, &cover) {
+            let summary = item.changes.summary(&cover);
+            match batch.write(Some(t.id), &t.path, &summary, |p| write_tags(p, &item.changes, &cover)) {
                 Ok(()) => {
                     result.written += 1;
                     if let Some(d) = t.path.parent() {
@@ -650,10 +653,11 @@ pub async fn discogs_apply(
                 }
             }
         }
-        Ok((result, dirs))
+        Ok((result, dirs, batch))
     })
     .await
     .map_err(|e| e.to_string())??;
+    batch.finish(&lib)?;
     if !dirs.is_empty() {
         app.state::<Library>().request_scan(app.clone(), Scope::Subtrees(dirs));
     }

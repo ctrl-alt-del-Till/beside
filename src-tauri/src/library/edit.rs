@@ -59,10 +59,13 @@ pub async fn edit_tags(
             stmt.execute(rusqlite::params![id, changes.bpm.is_some(), changes.musical_key.is_some()]).map_err(|e| e.to_string())?;
         }
     }
-    let (written, failed, dirs) = tauri::async_runtime::spawn_blocking(move || {
+    let label = batch_label(&paths);
+    let mut batch = super::safety::Batch::begin(&lib, "edit", &label)?;
+    let summary = changes.summary(&cover);
+    let (written, failed, dirs, batch) = tauri::async_runtime::spawn_blocking(move || {
         let (mut written, mut failed, mut dirs) = (0, Vec::new(), Vec::new());
         for path in &paths {
-            match write_tags(path, &changes, &cover) {
+            match batch.write(None, path, &summary, |p| write_tags(p, &changes, &cover)) {
                 Ok(()) => {
                     written += 1;
                     if let Some(d) = path.parent() {
@@ -72,14 +75,27 @@ pub async fn edit_tags(
                 Err(e) => failed.push(format!("{}: {e}", file_name(path))),
             }
         }
-        (written, failed, dirs)
+        (written, failed, dirs, batch)
     })
     .await
     .map_err(|e| e.to_string())?;
+    batch.finish(&lib)?;
     if !dirs.is_empty() {
         app.state::<Library>().request_scan(app.clone(), Scope::Subtrees(dirs));
     }
     Ok(EditResult { written, failed })
+}
+
+/// Name for the write history: the album folder for files from one folder, else the first file
+/// and how many more.
+pub fn batch_label(paths: &[PathBuf]) -> String {
+    let Some(first) = paths.first() else { return String::new() };
+    let same_dir = paths.iter().all(|p| p.parent() == first.parent());
+    match (paths.len(), same_dir) {
+        (1, _) => file_name(first),
+        (_, true) => first.parent().map(file_name).unwrap_or_default(),
+        (n, false) => format!("{} +{}", file_name(first), n - 1),
+    }
 }
 
 fn file_name(p: &Path) -> String {

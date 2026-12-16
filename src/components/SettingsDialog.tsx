@@ -25,6 +25,9 @@ import { ListenBrainzSettings } from "./ListenBrainzSettings";
 import { DiscogsSettings } from "./DiscogsSettings";
 import { NavidromeSettings } from "./NavidromeSettings";
 import { AboutDialog } from "./AboutDialog";
+import { HistoryDialog } from "./HistoryDialog";
+import { ConfirmDialog } from "./Dialogs";
+import { BACKUP_LIMITS, tagBackupLimitSet, tagBackupsClear, tagHistory, type HistoryOverview } from "../lib/doctor";
 import { analysisLabel, scanLabel } from "./ScanIndicator";
 import { SETTING_ANALYSIS_WRITE_TAGS } from "../lib/analysis";
 import { errorText } from "../lib/errors";
@@ -42,6 +45,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const { status, progress, lastScan, error } = library;
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [query, setQuery] = useState("");
   const gridRef = useRef<HTMLDivElement>(null);
   const matches = useSettingsFilter(gridRef, query);
@@ -162,6 +166,8 @@ export function SettingsDialog({ library, player, onClose }: Props) {
         <SwitchSetting settingKey="lyrics.write_lrc" label={t.settings.writeLrc}>
           {t.settings.writeLrcHint}
         </SwitchSetting>
+        <BackupSetting onOpenHistory={() => setHistoryOpen(true)} />
+        {historyOpen && <HistoryDialog onClose={() => setHistoryOpen(false)} />}
       </section>
 
       <section className="settings-section">
@@ -469,6 +475,74 @@ function AutomixSetting() {
       <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
     </label>
   );
+}
+
+/** Size limit for tag backups (0 = none kept), space in use, clear now, write history. */
+function BackupSetting({ onOpenHistory }: { onOpenHistory: () => void }) {
+  const [data, setData] = useState<HistoryOverview | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const load = () => tagHistory().then(setData, console.error);
+  useEffect(() => {
+    load();
+  }, []);
+  return (
+    <>
+      <label className="setting-row">
+        <span>
+          {t.history.limit}
+          <small>{data?.maxGb === 0 ? t.history.limitOffHint : t.history.limitHint(data?.keepDays ?? 30)}</small>
+        </span>
+        <select
+          value={data?.maxGb ?? 2}
+          disabled={!data}
+          onChange={(e) => {
+            const gb = Number(e.target.value);
+            setData((d) => d && { ...d, maxGb: gb });
+            tagBackupLimitSet(gb).then(load, console.error);
+          }}
+        >
+          {BACKUP_LIMITS.map((gb) => (
+            <option key={gb} value={gb}>
+              {gb === 0 ? t.history.limitOff : `${gb} GB`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="button-row settings-action">
+        <button className="btn" onClick={onOpenHistory}>
+          {t.history.open}
+        </button>
+        <button className="btn" disabled={!data?.backupBytes} onClick={() => setConfirmClear(true)}>
+          {t.history.clearNow}
+        </button>
+        {data && <span className="muted settings-action-note">{t.history.used(formatBytes(data.backupBytes))}</span>}
+      </div>
+      {confirmClear && (
+        <ConfirmDialog
+          title={t.history.clear}
+          onCancel={() => setConfirmClear(false)}
+          buttons={[
+            { label: t.common.cancel, onClick: () => setConfirmClear(false) },
+            {
+              label: t.history.clearConfirm,
+              danger: true,
+              onClick: () => {
+                setConfirmClear(false);
+                tagBackupsClear().then(load, console.error);
+              },
+            },
+          ]}
+        >
+          {t.history.clearText}
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function formatBytes(bytes: number) {
+  const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return bytes >= 1e9 ? `${f.format(bytes / 1e9)} GB` : `${f.format(bytes / 1e6)} MB`;
 }
 
 const CROSSFADE_STEPS = [0, 2000, 4000, 6000, 8000, 10000, 12000];

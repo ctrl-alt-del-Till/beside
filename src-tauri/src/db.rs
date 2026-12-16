@@ -230,6 +230,38 @@ const MIGRATIONS: &[&str] = &[
         last_played_at INTEGER
     );
     "#,
+    // v17: every batch of tag changes, with a backup of each file before it was written, so a
+    // batch can be undone (Library Doctor, tag editor, Discogs, covers, lyrics).
+    r#"
+    CREATE TABLE tag_batches (
+        id          INTEGER PRIMARY KEY,
+        source      TEXT NOT NULL,
+        label       TEXT NOT NULL,
+        created_at  INTEGER NOT NULL,
+        undone_at   INTEGER,
+        -- Backups deleted (age or space): no undo any more.
+        pruned      INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE tag_history (
+        id          INTEGER PRIMARY KEY,
+        batch_id    INTEGER NOT NULL REFERENCES tag_batches(id) ON DELETE CASCADE,
+        track_id    INTEGER,
+        path        TEXT NOT NULL,
+        backup      TEXT NOT NULL,
+        size_after  INTEGER NOT NULL,
+        mtime_after INTEGER NOT NULL,
+        -- Short description of what changed, for the list ("Album: A → B").
+        summary     TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX tag_history_batch ON tag_history(batch_id);
+    "#,
+    // v18: Library Doctor findings marked as "not a problem".
+    r#"
+    CREATE TABLE doctor_ignores (
+        finding     TEXT PRIMARY KEY,
+        created_at  INTEGER NOT NULL
+    );
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

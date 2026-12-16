@@ -34,6 +34,32 @@ impl TagChanges {
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
+
+    /// Changed fields as keys for the write history ("title,album"; the UI translates them),
+    /// with "cover" if the cover changes too.
+    pub fn summary(&self, cover: &CoverChange) -> String {
+        let fields = [
+            ("title", &self.title),
+            ("artist", &self.artist),
+            ("albumArtist", &self.album_artist),
+            ("album", &self.album),
+            ("genre", &self.genre),
+            ("year", &self.year),
+            ("trackNo", &self.track_no),
+            ("discNo", &self.disc_no),
+            ("bpm", &self.bpm),
+            ("musicalKey", &self.musical_key),
+            ("comment", &self.comment),
+            ("label", &self.label),
+            ("catalogNumber", &self.catalog_number),
+            ("country", &self.country),
+        ];
+        let mut keys: Vec<&str> = fields.iter().filter(|(_, v)| v.is_some()).map(|(k, _)| *k).collect();
+        if *cover != CoverChange::Keep {
+            keys.push("cover");
+        }
+        keys.join(",")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

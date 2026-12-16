@@ -129,6 +129,11 @@ pub fn run() {
             lib.restart_watcher(app.handle());
             media_keys::init(app.handle());
             radio::init(app.handle());
+            // Old tag backups go after 30 days (or when they take too much space).
+            {
+                let h = app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move || library::safety::prune_library(&h.state::<Library>()));
+            }
             // Started by opening files ("Open with"): they replace the restored queue.
             let cwd = std::env::current_dir().unwrap_or_default();
             open_files::open_files(app.handle(), open_files::files_from_args(std::env::args().skip(1), &cwd));
@@ -200,6 +205,16 @@ pub fn run() {
             library::playlists::playlist_count_present,
             library::playlists::playlist_membership,
             library::cover_search::cover_search,
+            library::safety::tag_history,
+            library::doctor::doctor_examine,
+            library::doctor::doctor_count,
+            library::doctor::doctor_ignore,
+            library::doctor::doctor_unignore_all,
+            library::doctor::doctor_apply,
+            library::safety::tag_history_files,
+            library::safety::tag_undo,
+            library::safety::tag_backups_clear,
+            library::safety::tag_backup_limit_set,
             library::cover_search::cover_apply,
             library::playlists::playlist_remove_tracks,
             library::playlists::playlist_add,

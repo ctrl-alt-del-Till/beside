@@ -61,6 +61,9 @@ export const de = {
       scrobbeln: ["listenbrainz", "last.fm"],
       scrobble: ["listenbrainz", "last.fm"],
       lyrics: ["songtext", "lrc"],
+      backup: ["sicherung"],
+      undo: ["sicherung", "schreibverlauf"],
+      rückgängig: ["sicherung", "schreibverlauf"],
       songtexte: ["songtext", "lrc"],
       cover: ["discogs"],
       sprache: ["sprache"],
@@ -158,6 +161,7 @@ export const de = {
     genres: { label: "Genres", empty: "Noch keine Genres in der Bibliothek." },
     folders: { label: "Ordner", empty: "Noch keine Musikordner ausgewählt." },
     radio: { label: "Radio", empty: "" },
+    doctor: { label: "Doktor", empty: "Noch keine Titel in der Bibliothek." },
     stats: { label: "Statistik", empty: "Noch keine Titel in der Bibliothek." },
     duplicates: { label: "Duplikate", empty: "Noch keine Titel in der Bibliothek." },
   },
@@ -500,16 +504,131 @@ export const de = {
     source: "Senderverzeichnis: radio-browser.info (frei, von der Community gepflegt). Gespielt wird direkt vom Sender, ohne Scrobbeln und ohne Wiedergabezähler.",
   },
 
+  doctor: {
+    title: "Bibliotheks-Doktor",
+    count: (n: number) => (n === 1 ? "1 Fund" : `${nf.format(n)} Funde`),
+    recheck: "Neu prüfen",
+    safety:
+      "Prüfen ändert nichts. Geschrieben wird nur, was du im Vergleich auswählst: vorher wird jede Datei gesichert, danach wird geprüft, dass die Audiodaten unverändert sind, und alles lässt sich im Schreibverlauf rückgängig machen.",
+    all: "Alle",
+    kinds: {
+      mojibake: "Kaputte Umlaute",
+      splitAlbum: "Geteiltes Album",
+      compilation: "Compilation",
+      years: "Unterschiedliche Jahre",
+      trackNumbers: "Tracknummern",
+      noCover: "Kein Cover",
+    },
+    explain: (kind: string, d: string[], tracks: number, fixable: boolean) => {
+      const n = tracks === 1 ? "1 Titel" : `${nf.format(tracks)} Titel`;
+      switch (kind) {
+        case "mojibake":
+          return `Zeichen wie „Ã¶“ statt „ö“ in ${n}: UTF-8 wurde als Latin-1 gelesen.`;
+        case "splitAlbum":
+          return `Ein Ordner, ein Album, aber unterschiedliche Angaben: ${d.join(" / ")}. Dadurch zerfällt es in mehrere Alben.`;
+        case "compilation":
+          return `${d[0]} verschiedene Künstler:innen ohne gemeinsame:n Albumkünstler:in: wird als „Various Artists“ vorgeschlagen.`;
+        case "years":
+          return `Die Titel des Albums haben verschiedene Jahre: ${d.join(", ")}.`;
+        case "trackNumbers": {
+          const parts = [Number(d[0]) ? `${d[0]} ohne Nummer` : "", Number(d[1]) ? `${d[1]} doppelt` : ""].filter(Boolean).join(", ");
+          return `Tracknummern: ${parts}.${fixable ? " Vorschlag aus den Dateinamen." : " Die Dateinamen geben keine eindeutigen Nummern her."}`;
+        }
+        case "noCover":
+          return `Weder in den Dateien noch im Ordner ist ein Cover (${n}).`;
+        default:
+          return "";
+      }
+    },
+    noAlbum: "Ohne Album",
+    reveal: "Im Ordner zeigen",
+    review: "Ansehen & reparieren …",
+    ignore: "Kein Problem",
+    ignoreHint: "Diesen Fund nicht mehr anzeigen",
+    ignoredCount: (n: number) => (n === 1 ? "1 Fund ist als „kein Problem“ markiert." : `${nf.format(n)} Funde sind als „kein Problem“ markiert.`),
+    showIgnored: "Wieder anzeigen",
+    more: (n: number) => `${nf.format(n)} weitere anzeigen`,
+    examining: "Prüfe die Bibliothek …",
+    healthy: "Keine Probleme gefunden.",
+    fixHint: "Leere Felder sind vorausgewählt, geänderte Werte nicht. Nur Angehaktes wird geschrieben.",
+    selectAll: (n: number) => `Alle ${nf.format(n)} Änderungen`,
+    empty: "(leer)",
+    summary: (changes: number, files: number) => `${nf.format(changes)} ${changes === 1 ? "Änderung" : "Änderungen"} in ${files === 1 ? "1 Datei" : `${nf.format(files)} Dateien`}`,
+    writing: "Sichere und schreibe …",
+    write: "Sichern & schreiben",
+    writeNoBackup: "Ohne Sicherung schreiben",
+    safetyOff:
+      "Sicherungen sind ausgeschaltet (Einstellungen → Dateien): Änderungen lassen sich nicht rückgängig machen. Die Audiodaten werden trotzdem geprüft.",
+    written: (n: number) => `${n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`} repariert. Rückgängig im Schreibverlauf.`,
+    failed: (n: number) => `${n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`} nicht geschrieben (unverändert).`,
+  },
+
+  history: {
+    title: "Schreibverlauf",
+    open: "Schreibverlauf …",
+    settingHint: "Jede Tag-Änderung von BeSide (Doktor, Tags bearbeiten, Discogs, Cover, Songtexte) mit Sicherung der Dateien; lässt sich rückgängig machen.",
+    hint: (days: number, gb: number, used: string) => `Sicherungen werden ${days} Tage aufbewahrt, höchstens ${gb} GB (älteste zuerst weg). Belegt: ${used}.`,
+    hintOff: "Sicherungen sind ausgeschaltet (Einstellungen → Dateien): Änderungen stehen hier, lassen sich aber nicht rückgängig machen.",
+    limit: "Sicherungen vor Tag-Änderungen",
+    limitHint: (days: number) =>
+      `Vor jeder Änderung durch BeSide (Doktor, Tags bearbeiten, Discogs, Cover, Songtexte) wird die Datei kopiert, damit sie sich rückgängig machen lässt. Höchstens so viel Platz, ältere Sicherungen gehen zuerst, spätestens nach ${days} Tagen.`,
+    limitOffHint:
+      "Aus: Keine Sicherungen auf Dauer, also kein Rückgängig. Beim Schreiben wird trotzdem kurz gesichert und geprüft, dass die Audiodaten unverändert bleiben.",
+    limitOff: "Aus",
+    clearNow: "Jetzt leeren",
+    used: (size: string) => `Belegt: ${size}`,
+    empty: "Noch keine Änderungen.",
+    files: "Dateien",
+    fileCount: (n: number) => (n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`),
+    sources: { edit: "Tags bearbeiten:", discogs: "Discogs:", cover: "Cover:", lyrics: "Songtexte:", doctor: "Doktor:" },
+    wasUndone: "rückgängig gemacht",
+    noBackup: "Sicherung gelöscht",
+    undo: "Rückgängig",
+    undoTitle: "Änderung rückgängig machen?",
+    undoText: (n: number) => `${n === 1 ? "Die Datei bekommt" : `Die ${nf.format(n)} Dateien bekommen`} ihren Stand von vorher zurück (aus der Sicherung, Byte für Byte).`,
+    undone: (n: number) => `${n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`} zurückgesetzt.`,
+    undoFailed: (n: number) => `${n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`} konnten nicht zurückgesetzt werden.`,
+    conflictTitle: "Inzwischen geändert",
+    conflictText:
+      "Diese Dateien wurden seitdem noch einmal geändert (von BeSide oder einem anderen Programm). Beim Zurücksetzen gehen diese späteren Änderungen verloren.",
+    keepThem: "So lassen",
+    restoreAnyway: "Trotzdem zurücksetzen",
+    clear: "Sicherungen löschen",
+    clearConfirm: "Löschen",
+    clearText: "Alle Sicherungen werden gelöscht. Danach lässt sich keine bisherige Änderung mehr rückgängig machen.",
+    fields: {
+      title: "Titel",
+      artist: "Künstler:in",
+      albumArtist: "Albumkünstler:in",
+      album: "Album",
+      genre: "Genre",
+      year: "Jahr",
+      trackNo: "Tracknummer",
+      discNo: "Disc",
+      bpm: "BPM",
+      musicalKey: "Tonart",
+      comment: "Kommentar",
+      label: "Label",
+      catalogNumber: "Katalognummer",
+      country: "Land",
+      cover: "Cover",
+      lyrics: "Songtext",
+    },
+  },
+
   coverSearch: {
     label: "Cover suchen",
     titleOne: (title: string) => `Cover für „${title}“`,
     titleMany: (n: number) => `Cover für ${nf.format(n)} Titel`,
-    source: "Quelle: Cover Art Archive über MusicBrainz. Geschrieben wird erst, wenn du ein Release wählst und übernimmst.",
+    source: "Quellen: Cover Art Archive über MusicBrainz und Discogs. Geschrieben wird erst, wenn du ein Release wählst und übernimmst.",
+    sourceNoDiscogs:
+      "Quelle: Cover Art Archive über MusicBrainz. Mit einem Discogs-Token (Einstellungen) wird auch bei Discogs gesucht. Geschrieben wird erst, wenn du ein Release wählst und übernimmst.",
+    sources: { musicbrainz: "MusicBrainz", discogs: "Discogs" },
     current: "Jetzt",
     none: "Kein Cover",
     placeholder: "Album",
     search: "Suchen",
-    searching: "Suche bei MusicBrainz …",
+    searching: "Suche Cover …",
     nothing: "Keine Cover gefunden. Versuche eine andere Schreibweise des Albums.",
     results: "Gefundene Cover",
     replaces: "Ersetzt das vorhandene Cover",
@@ -838,6 +957,15 @@ export const de = {
     "radio.no_name": () => "Bitte einen Namen eingeben.",
     "radio.directory_unreachable": (detail: string) => `Senderverzeichnis nicht erreichbar: ${detail}`,
     "radio.directory_status": (status: string) => `Das Senderverzeichnis antwortet mit Status ${status}`,
+    "safety.backup_dir": (detail: string) => `Sicherungsordner nicht anlegbar: ${detail}`,
+    "safety.backup": (detail: string) => `Sicherung fehlgeschlagen, Datei nicht geändert: ${detail}`,
+    "safety.audio_changed": () => "Die Audiodaten hätten sich verändert. Die Datei wurde aus der Sicherung wiederhergestellt.",
+    "safety.restore_failed": (detail: string) => `Wiederherstellen aus der Sicherung fehlgeschlagen: ${detail}`,
+    "safety.unknown_batch": () => "Diesen Eintrag gibt es nicht mehr.",
+    "safety.already_undone": () => "Schon rückgängig gemacht.",
+    "safety.pruned": () => "Die Sicherung ist gelöscht, Rückgängig geht nicht mehr.",
+    "safety.backup_missing": () => "Sicherung fehlt",
+    "safety.bad_limit": () => "Ungültige Größe.",
     "cover.no_tracks": () => "Keine Titel ausgewählt.",
     "cover.no_album": () => "Der Titel hat kein Album. Gib einen Albumnamen zum Suchen ein.",
     "cover.unreachable": (detail: string) => `MusicBrainz/Cover Art Archive nicht erreichbar: ${detail}`,
@@ -845,6 +973,7 @@ export const de = {
     "cover.rate_limited": () => "Zu viele Anfragen an MusicBrainz. Warte kurz und versuche es noch einmal.",
     "cover.no_art": () => "Für dieses Release gibt es kein Frontcover im Cover Art Archive.",
     "cover.bad_release": () => "Ungültige Release-ID.",
+    "cover.discogs_no_art": () => "Dieses Discogs-Release hat kein Bild.",
     "artist.unreachable": (detail: string) => `Infos zu Künstler:in nicht erreichbar: ${detail}`,
     "artist.http_status": (status: string) => `Der Infodienst antwortet mit Status ${status}`,
     "artist.rate_limited": () => "MusicBrainz ist gerade ausgelastet. Versuche es gleich noch einmal.",
@@ -1018,6 +1147,8 @@ export const de = {
     srcWikidata: "Verknüpfung zu Wikipedia (CC0)",
     srcDiscogs: "Tags, Cover, Bilder und Profile von Künstler:innen. BeSide nutzt die Discogs-API, ist aber nicht mit Discogs verbunden und wird von Discogs weder gefördert noch unterstützt. „Discogs“ ist eine Marke von Zink Media, LLC.",
     srcLrclib: "Songtexte",
+    srcCaa: "Cover",
+    srcRadio: "Verzeichnis der Radiosender",
     licenses: "Verwendete Software",
     licensesHint: (rust: number, npm: number) =>
       `BeSide baut auf ${nf.format(rust)} Rust-Crates und ${nf.format(npm)} JavaScript-Paketen auf, alle unter freien Lizenzen. Der volle Lizenztext liegt jeweils im Quellcode des Pakets.`,

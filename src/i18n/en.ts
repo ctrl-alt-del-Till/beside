@@ -59,6 +59,7 @@ export const en: Messages = {
       scrobbling: ["listenbrainz", "last.fm"],
       scrobble: ["listenbrainz", "last.fm"],
       songtext: ["lyrics", "lrc"],
+      undo: ["backup", "write history"],
       cover: ["discogs"],
       colour: ["accent", "color"],
       theme: ["accent", "color"],
@@ -150,6 +151,7 @@ export const en: Messages = {
     genres: { label: "Genres", empty: "No genres in the library yet." },
     folders: { label: "Folders", empty: "No music folders chosen yet." },
     radio: { label: "Radio", empty: "" },
+    doctor: { label: "Doctor", empty: "No tracks in the library yet." },
     stats: { label: "Statistics", empty: "No tracks in the library yet." },
     duplicates: { label: "Duplicates", empty: "No tracks in the library yet." },
   },
@@ -490,16 +492,128 @@ export const en: Messages = {
     source: "Station directory: radio-browser.info (free, community-maintained). Streams play straight from the station, without scrobbling or play counts.",
   },
 
+  doctor: {
+    title: "Library Doctor",
+    count: (n) => (n === 1 ? "1 finding" : `${nf.format(n)} findings`),
+    recheck: "Check again",
+    safety:
+      "Checking changes nothing. Only what you pick in the comparison is written: every file is backed up first, the audio data is verified unchanged afterwards, and everything can be undone in the write history.",
+    all: "All",
+    kinds: {
+      mojibake: "Broken characters",
+      splitAlbum: "Split album",
+      compilation: "Compilation",
+      years: "Different years",
+      trackNumbers: "Track numbers",
+      noCover: "No cover",
+    },
+    explain: (kind, d, tracks, fixable) => {
+      const n = tracks === 1 ? "1 track" : `${nf.format(tracks)} tracks`;
+      switch (kind) {
+        case "mojibake":
+          return `Characters like “Ã¶” instead of “ö” in ${n}: UTF-8 was read as Latin-1.`;
+        case "splitAlbum":
+          return `One folder, one album, but different values: ${d.join(" / ")}. So it falls apart into several albums.`;
+        case "compilation":
+          return `${d[0]} different artists without a shared album artist: “Various Artists” is proposed.`;
+        case "years":
+          return `The album's tracks have different years: ${d.join(", ")}.`;
+        case "trackNumbers": {
+          const parts = [Number(d[0]) ? `${d[0]} without a number` : "", Number(d[1]) ? `${d[1]} duplicated` : ""].filter(Boolean).join(", ");
+          return `Track numbers: ${parts}.${fixable ? " Proposed from the file names." : " The file names give no unique numbers."}`;
+        }
+        case "noCover":
+          return `No cover in the files or the folder (${n}).`;
+        default:
+          return "";
+      }
+    },
+    noAlbum: "No album",
+    reveal: "Show in folder",
+    review: "Review & fix …",
+    ignore: "Not a problem",
+    ignoreHint: "Don't show this finding again",
+    ignoredCount: (n) => (n === 1 ? "1 finding is marked as “not a problem”." : `${nf.format(n)} findings are marked as “not a problem”.`),
+    showIgnored: "Show again",
+    more: (n) => `Show ${nf.format(n)} more`,
+    examining: "Checking the library …",
+    healthy: "No problems found.",
+    fixHint: "Empty fields are preselected, changed values are not. Only ticked changes are written.",
+    selectAll: (n) => `All ${nf.format(n)} changes`,
+    empty: "(empty)",
+    summary: (changes, files) => `${nf.format(changes)} ${changes === 1 ? "change" : "changes"} in ${files === 1 ? "1 file" : `${nf.format(files)} files`}`,
+    writing: "Backing up and writing …",
+    write: "Back up & write",
+    writeNoBackup: "Write without backup",
+    safetyOff: "Backups are switched off (Settings → Files): changes cannot be undone. The audio data is still verified.",
+    written: (n) => `${n === 1 ? "1 file" : `${nf.format(n)} files`} fixed. Undo in the write history.`,
+    failed: (n) => `${n === 1 ? "1 file" : `${nf.format(n)} files`} not written (unchanged).`,
+  },
+
+  history: {
+    title: "Write history",
+    open: "Write history …",
+    settingHint: "Every tag change made by BeSide (Doctor, tag editor, Discogs, covers, lyrics) with backups of the files; can be undone.",
+    hint: (days, gb, used) => `Backups are kept for ${days} days, at most ${gb} GB (oldest go first). In use: ${used}.`,
+    hintOff: "Backups are switched off (Settings → Files): changes are listed here but cannot be undone.",
+    limit: "Backups before tag changes",
+    limitHint: (days) =>
+      `Before every change made by BeSide (Doctor, tag editor, Discogs, covers, lyrics) the file is copied so it can be undone. At most this much space; older backups go first, after ${days} days at the latest.`,
+    limitOffHint: "Off: no lasting backups, so no undo. While writing, a short-lived copy still makes sure the audio data stays unchanged.",
+    limitOff: "Off",
+    clearNow: "Clear now",
+    used: (size) => `In use: ${size}`,
+    empty: "No changes yet.",
+    files: "Files",
+    fileCount: (n) => (n === 1 ? "1 file" : `${nf.format(n)} files`),
+    sources: { edit: "Tag editor:", discogs: "Discogs:", cover: "Cover:", lyrics: "Lyrics:", doctor: "Doctor:" },
+    wasUndone: "undone",
+    noBackup: "backup deleted",
+    undo: "Undo",
+    undoTitle: "Undo this change?",
+    undoText: (n) => `${n === 1 ? "The file gets" : `The ${nf.format(n)} files get`} their previous state back (from the backup, byte for byte).`,
+    undone: (n) => `${n === 1 ? "1 file" : `${nf.format(n)} files`} restored.`,
+    undoFailed: (n) => `${n === 1 ? "1 file" : `${nf.format(n)} files`} could not be restored.`,
+    conflictTitle: "Changed since",
+    conflictText: "These files were changed again since (by BeSide or another program). Restoring them loses those later changes.",
+    keepThem: "Leave them",
+    restoreAnyway: "Restore anyway",
+    clear: "Delete backups",
+    clearConfirm: "Delete",
+    clearText: "All backups are deleted. No earlier change can be undone afterwards.",
+    fields: {
+      title: "Title",
+      artist: "Artist",
+      albumArtist: "Album artist",
+      album: "Album",
+      genre: "Genre",
+      year: "Year",
+      trackNo: "Track number",
+      discNo: "Disc",
+      bpm: "BPM",
+      musicalKey: "Key",
+      comment: "Comment",
+      label: "Label",
+      catalogNumber: "Catalog number",
+      country: "Country",
+      cover: "Cover",
+      lyrics: "Lyrics",
+    },
+  },
+
   coverSearch: {
     label: "Find cover",
     titleOne: (title) => `Cover for “${title}”`,
     titleMany: (n) => `Cover for ${nf.format(n)} tracks`,
-    source: "Source: Cover Art Archive via MusicBrainz. Nothing is written until you pick a release and apply it.",
+    source: "Sources: Cover Art Archive via MusicBrainz, and Discogs. Nothing is written until you pick a release and apply it.",
+    sourceNoDiscogs:
+      "Source: Cover Art Archive via MusicBrainz. With a Discogs token (Settings) Discogs is searched too. Nothing is written until you pick a release and apply it.",
+    sources: { musicbrainz: "MusicBrainz", discogs: "Discogs" },
     current: "Now",
     none: "No cover",
     placeholder: "Album",
     search: "Search",
-    searching: "Searching MusicBrainz …",
+    searching: "Searching for covers …",
     nothing: "No covers found. Try another spelling of the album.",
     results: "Covers found",
     replaces: "Replaces the current cover",
@@ -826,6 +940,15 @@ export const en: Messages = {
     "radio.no_name": () => "Please enter a name.",
     "radio.directory_unreachable": (detail) => `Station directory unreachable: ${detail}`,
     "radio.directory_status": (status) => `The station directory answers with status ${status}`,
+    "safety.backup_dir": (detail) => `Cannot create the backup folder: ${detail}`,
+    "safety.backup": (detail) => `Backup failed, file not changed: ${detail}`,
+    "safety.audio_changed": () => "The audio data would have changed. The file was restored from the backup.",
+    "safety.restore_failed": (detail) => `Restoring from the backup failed: ${detail}`,
+    "safety.unknown_batch": () => "This entry no longer exists.",
+    "safety.already_undone": () => "Already undone.",
+    "safety.pruned": () => "The backup is deleted, undo is no longer possible.",
+    "safety.backup_missing": () => "backup missing",
+    "safety.bad_limit": () => "Invalid size.",
     "cover.no_tracks": () => "No tracks selected.",
     "cover.no_album": () => "The track has no album. Type an album name to search for.",
     "cover.unreachable": (detail) => `MusicBrainz/Cover Art Archive unreachable: ${detail}`,
@@ -833,6 +956,7 @@ export const en: Messages = {
     "cover.rate_limited": () => "Too many requests to MusicBrainz. Wait a moment and try again.",
     "cover.no_art": () => "The Cover Art Archive has no front cover for this release.",
     "cover.bad_release": () => "Invalid release id.",
+    "cover.discogs_no_art": () => "This Discogs release has no image.",
     "artist.unreachable": (detail) => `Artist info unreachable: ${detail}`,
     "artist.http_status": (status) => `The info service responded with status ${status}`,
     "artist.rate_limited": () => "MusicBrainz is busy right now. Try again in a moment.",
@@ -1005,6 +1129,8 @@ export const en: Messages = {
     srcWikidata: "Links to Wikipedia (CC0)",
     srcDiscogs: "Tags, covers, artist images and profiles. BeSide uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. “Discogs” is a trademark of Zink Media, LLC.",
     srcLrclib: "Lyrics",
+    srcCaa: "Covers",
+    srcRadio: "Radio station directory",
     licenses: "Software used",
     licensesHint: (rust, npm) =>
       `BeSide is built on ${nf.format(rust)} Rust crates and ${nf.format(npm)} JavaScript packages, all under free licenses. The full license text is in each package's source code.`,

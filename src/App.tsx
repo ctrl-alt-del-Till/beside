@@ -39,6 +39,8 @@ import { StatsView } from "./components/StatsView";
 import { RadioView } from "./components/RadioView";
 import { DuplicatesView } from "./components/DuplicatesView";
 import { countDuplicates } from "./lib/duplicates";
+import { doctorCount as fetchDoctorCount } from "./lib/doctor";
+import { DoctorView } from "./components/DoctorView";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
 
 /** A page in the content area. Sub pages remember where they came from. */
@@ -111,12 +113,19 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
   const [discogsFor, setDiscogsFor] = useState<TrackRow[] | null>(null);
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [duplicatesRevision, setDuplicatesRevision] = useState(0);
+  const [doctorCount, setDoctorCount] = useState(0);
+  const [doctorRevision, setDoctorRevision] = useState(0);
   const dataChanged = () => setDataRevision((n) => n + 1);
 
   // The sidebar lists "Duplicates" only while there are some.
   useEffect(() => {
     countDuplicates().then(setDuplicateCount, console.error);
   }, [library.revision, duplicatesRevision]);
+
+  // The sidebar lists the Library Doctor only while it has findings (cover-only ones aside).
+  useEffect(() => {
+    fetchDoctorCount().then(setDoctorCount, console.error);
+  }, [library.revision, doctorRevision]);
 
   // Nothing playing any more: do not reopen the dialog with the next track.
   const hasTrack = !!player?.track;
@@ -304,6 +313,9 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
       case "duplicates":
         page = <DuplicatesView revision={library.revision} onChanged={() => { setDuplicatesRevision((r) => r + 1); dataChanged(); }} />;
         break;
+      case "doctor":
+        page = <DoctorView revision={library.revision} onChanged={() => setDoctorRevision((r) => r + 1)} />;
+        break;
       case "stats":
         page = <StatsView revision={library.revision + dataRevision} />;
         break;
@@ -346,6 +358,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         onOpenPlaylist={(id) => (route.view === "playlist" ? setRoute({ view: "playlist", id }) : navigate({ view: "playlist", id }))}
         onPlaylistsChanged={playlists.refresh}
         duplicateCount={duplicateCount}
+        doctorCount={doctorCount}
         footer={
           <ScanIndicator
             scanning={status?.scanning ?? false}

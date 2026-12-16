@@ -38,6 +38,8 @@ interface Props {
   footer?: ReactNode;
   /** Duplicate groups; the "Duplicates" entry shows only when there are some. */
   duplicateCount?: number;
+  /** Library Doctor findings (the entry shows only with some). */
+  doctorCount?: number;
 }
 
 type MenuState =
@@ -57,7 +59,7 @@ type DialogState =
   /** Result of an import/export that left something out: a text and the list of what. */
   | { kind: "report"; title: string; text: string; items: string[] };
 
-export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlaylist, onPlaylistsChanged, footer, duplicateCount = 0 }: Props) {
+export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlaylist, onPlaylistsChanged, footer, duplicateCount = 0, doctorCount = 0 }: Props) {
   const [filter, setFilter] = useState("");
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -228,11 +230,12 @@ export function Sidebar({ active, onSelect, tree, activePlaylistId, onOpenPlayli
     <nav className="sidebar">
       <div className="sidebar-section">
         <div className="sidebar-heading">{t.sidebar.library}</div>
-        {LIBRARY_VIEWS.filter((v) => !v.optional || duplicateCount > 0 || active === v.id).map(({ id, icon: Icon }) => (
+        {LIBRARY_VIEWS.filter((v) => !v.optional || active === v.id || (v.id === "duplicates" ? duplicateCount : doctorCount) > 0).map(({ id, icon: Icon }) => (
           <button key={id} className={`nav-item${active === id ? " active" : ""}`} onClick={() => onSelect(id)}>
             <Icon size={18} />
             <span>{t.views[id].label}</span>
             {id === "duplicates" && duplicateCount > 0 && <span className="nav-badge">{duplicateCount}</span>}
+            {id === "doctor" && doctorCount > 0 && <span className="nav-badge">{doctorCount}</span>}
           </button>
         ))}
       </div>

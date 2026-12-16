@@ -14,7 +14,7 @@ const MB: &str = "https://musicbrainz.org/ws/2";
 use crate::USER_AGENT;
 const MAX_AGE_S: i64 = 30 * 86400;
 /// MusicBrainz allows one request per second.
-const MB_PAUSE: Duration = Duration::from_millis(1100);
+pub const MB_PAUSE: Duration = Duration::from_millis(1100);
 
 // ---------- Data ----------
 
@@ -259,6 +259,16 @@ pub fn discogs_plain(markup: &str) -> String {
 
 /// Time of the last MusicBrainz request, shared by all lookups (MusicBrainz allows one per second).
 static MB_LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Waits until `pause` has passed since the previous MusicBrainz request of the whole app
+/// (artist info, cover search: they share one limit of about one request per second).
+pub fn mb_wait(pause: Duration) {
+    let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(at) = *last {
+        std::thread::sleep((at + pause).saturating_duration_since(std::time::Instant::now()));
+    }
+    *last = Some(std::time::Instant::now());
+}
 /// One artist lookup at a time; a second one for the same artist then finds it in the cache.
 static FETCH_LOCK: std::sync::OnceLock<tauri::async_runtime::Mutex<()>> = std::sync::OnceLock::new();
 
@@ -266,14 +276,7 @@ static FETCH_LOCK: std::sync::OnceLock<tauri::async_runtime::Mutex<()>> = std::s
 fn mb_json(src: &Sources, url: &str) -> Result<Option<Value>, String> {
     let mut attempt = 0;
     loop {
-        {
-            let mut last = MB_LAST.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(at) = *last {
-                let wait = (at + src.pause).saturating_duration_since(std::time::Instant::now());
-                std::thread::sleep(wait);
-            }
-            *last = Some(std::time::Instant::now());
-        }
+        mb_wait(src.pause);
         match json(src.http, url, &[]) {
             Err(e) if e == err0("artist.rate_limited") && attempt < 2 => {
                 attempt += 1;

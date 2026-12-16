@@ -377,11 +377,19 @@ pub async fn lyrics_save(items: Vec<SaveItem>, lib: State<'_, Library>) -> Resul
     let write_lrc = lib.setting(SETTING_WRITE_LRC).as_deref() == Some("1");
     let ids: Vec<i64> = items.iter().map(|i| i.track_id).collect();
     let refs = tracks(&lib, &ids)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    let paths: Vec<PathBuf> = refs.iter().map(|t| t.path.clone()).collect();
+    let mut batch = super::safety::Batch::begin(&lib, "lyrics", &super::edit::batch_label(&paths))?;
+    let (result, batch) = tauri::async_runtime::spawn_blocking(move || {
         let mut result = EditResult { written: 0, failed: Vec::new() };
         for item in &items {
             let Some(t) = refs.iter().find(|t| t.id == item.track_id) else { continue };
-            match save_one(&t.path, item, write_lrc) {
+            let saved = batch.write(Some(t.id), &t.path, "lyrics", |p| save_one(p, item, false)).and_then(|()| {
+                match item.synced.as_deref().filter(|s| write_lrc && looks_like_lrc(s)) {
+                    Some(s) => std::fs::write(lrc_path(&t.path), s).map_err(|e| crate::errors::err("lyrics.lrc_write", e)),
+                    None => Ok(()),
+                }
+            });
+            match saved {
                 Ok(()) => result.written += 1,
                 Err(e) => {
                     let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -389,10 +397,12 @@ pub async fn lyrics_save(items: Vec<SaveItem>, lib: State<'_, Library>) -> Resul
                 }
             }
         }
-        result
+        (result, batch)
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    batch.finish(&lib)?;
+    Ok(result)
 }
 
 #[tauri::command]

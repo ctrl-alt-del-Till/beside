@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { ImageIcon, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { coverApply, coverSearch, type CoverCandidate } from "../lib/coverSearch";
+import { candidateKey, coverApply, coverSearch, type CoverCandidate } from "../lib/coverSearch";
 import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
 import { getAlbum, type EditResult, type TrackRow } from "../lib/views";
@@ -14,13 +14,15 @@ interface Props {
 }
 
 /**
- * Finds a cover in the Cover Art Archive (via MusicBrainz) for one song or one album. Nothing is
+ * Finds a cover in the Cover Art Archive (via MusicBrainz) and, with a token, on Discogs, for one song or one album. Nothing is
  * written until a release is picked and confirmed; the current cover is shown for comparison.
  */
 export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
   const ids = tracks.map((r) => r.id);
   const [query, setQuery] = useState(tracks[0]?.album ?? "");
   const [results, setResults] = useState<CoverCandidate[] | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [discogs, setDiscogs] = useState(true);
   const [searching, setSearching] = useState(true);
   const [broken, setBroken] = useState<Set<string>>(new Set());
   const [chosen, setChosen] = useState<string | null>(null);
@@ -38,9 +40,12 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
     setError(null);
     setChosen(null);
     setBroken(new Set());
+    setWarnings([]);
     coverSearch(ids, q).then(
       (r) => {
         setResults(r.candidates);
+        setWarnings(r.warnings);
+        setDiscogs(r.discogs);
         setQuery(r.album);
         setSearching(false);
       },
@@ -61,18 +66,19 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
   }, [saving, onCancel]);
 
   const save = async () => {
-    if (!chosen) return;
+    const pick = results?.find((c) => candidateKey(c) === chosen);
+    if (!pick) return;
     setSaving(true);
     setError(null);
     try {
-      onDone(await coverApply(chosen, ids));
+      onDone(await coverApply(pick, ids));
     } catch (e) {
       setError(errorText(e));
       setSaving(false);
     }
   };
 
-  const shown = results?.filter((c) => !broken.has(c.mbid)) ?? [];
+  const shown = results?.filter((c) => !broken.has(candidateKey(c))) ?? [];
   const many = tracks.length > 1;
 
   return createPortal(
@@ -82,7 +88,9 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
           <ImageIcon size={18} className="accent" />
           <h2>{many ? t.coverSearch.titleMany(tracks.length) : t.coverSearch.titleOne(tracks[0].title)}</h2>
         </div>
-        <p className="muted tag-hint">{t.coverSearch.source}</p>
+        <p className="muted tag-hint">
+          {discogs ? t.coverSearch.source : t.coverSearch.sourceNoDiscogs}
+        </p>
 
         <div className="cover-search-top">
           <div className="cover-current">
@@ -104,25 +112,46 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
         </div>
 
         {searching && <p className="muted">{t.coverSearch.searching}</p>}
+        {!searching &&
+          warnings.map((w) => (
+            <p key={w} className="muted tag-hint">
+              {errorText(w)}
+            </p>
+          ))}
         {!searching && results && shown.length === 0 && !error && <p className="muted">{t.coverSearch.nothing}</p>}
         {!searching && shown.length > 0 && (
           <div className="cover-grid" role="listbox" aria-label={t.coverSearch.results}>
-            {shown.map((c) => (
+            {shown.map((c) => {
+              const key = candidateKey(c);
+              return (
               <button
-                key={c.mbid}
+                key={key}
                 role="option"
-                aria-selected={chosen === c.mbid}
-                className={`cover-candidate${chosen === c.mbid ? " active" : ""}`}
-                onClick={() => setChosen(c.mbid)}
+                aria-selected={chosen === key}
+                className={`cover-candidate${chosen === key ? " active" : ""}`}
+                onClick={() => setChosen(key)}
               >
-                <img src={c.thumb} alt="" loading="lazy" onError={() => setBroken((b) => new Set(b).add(c.mbid))} />
+                <span className="cover-candidate-art">
+                  <img src={c.thumb} alt="" loading="lazy" onError={() => setBroken((b) => new Set(b).add(key))} />
+                  <span className={`cover-source ${c.source}`}>{t.coverSearch.sources[c.source]}</span>
+                </span>
                 <span className="cover-candidate-title">{c.title}</span>
                 <span className="cover-candidate-sub">{c.artist}</span>
                 <span className="cover-candidate-sub">
                   {[c.date?.slice(0, 4), c.country, c.media, c.trackCount ? t.count.tracks(c.trackCount) : null].filter(Boolean).join(" · ")}
                 </span>
+                {/* Everything in full while hovered or focused (the tile cuts long titles). */}
+                <span className="cover-candidate-full" aria-hidden="true">
+                  <span className="cover-candidate-title">{c.title}</span>
+                  <span className="cover-candidate-sub">{c.artist}</span>
+                  {c.date && <span className="cover-candidate-sub">{c.date}</span>}
+                  {(c.country || c.media) && <span className="cover-candidate-sub">{[c.country, c.media].filter(Boolean).join(" · ")}</span>}
+                  {c.trackCount && <span className="cover-candidate-sub">{t.count.tracks(c.trackCount)}</span>}
+                  <span className="cover-candidate-sub">{t.coverSearch.sources[c.source]}</span>
+                </span>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
 

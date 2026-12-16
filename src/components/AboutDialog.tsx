@@ -34,6 +34,8 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     { name: "Wikidata", url: "https://www.wikidata.org/", text: t.about.srcWikidata },
     { name: "Discogs", url: "https://www.discogs.com/", text: t.about.srcDiscogs },
     { name: "LRCLIB", url: "https://lrclib.net/", text: t.about.srcLrclib },
+    { name: "Cover Art Archive", url: "https://coverartarchive.org/", text: t.about.srcCaa },
+    { name: "radio-browser.info", url: "https://www.radio-browser.info/", text: t.about.srcRadio },
   ];
 
   return (

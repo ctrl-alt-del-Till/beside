@@ -8,6 +8,7 @@ pub mod compilations;
 pub mod cover_search;
 pub mod covers;
 pub mod discogs;
+pub mod doctor;
 pub mod dj;
 pub mod duplicates;
 pub mod edit;
@@ -16,6 +17,7 @@ pub mod playlist_files;
 pub mod playlists;
 pub mod quality;
 pub mod rating;
+pub mod safety;
 pub mod recommend;
 pub mod release_type;
 pub mod scanner;
@@ -115,6 +117,16 @@ impl Library {
             analysis: Default::default(),
             quality: Default::default(),
         })
+    }
+
+    /// For work on another thread with its own connection.
+    pub fn db_path_for_threads(&self) -> PathBuf {
+        self.db_path.clone()
+    }
+
+    /// App data folder (the database lives there).
+    pub fn data_dir(&self) -> PathBuf {
+        self.db_path.parent().map(Path::to_path_buf).unwrap_or_default()
     }
 
     fn status(&self) -> Result<LibraryStatus, String> {
