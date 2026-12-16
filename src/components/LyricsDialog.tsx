@@ -30,7 +30,8 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
       (r) => {
         if (!alive) return;
         setResults(r);
-        setChosen(new Set(r.filter((c) => c.status === "found").map((c) => c.trackId)));
+        // Only missing lyrics are preselected; replacing existing ones is a deliberate choice.
+        setChosen(new Set(r.filter((c) => c.status === "found" && !c.hasExisting).map((c) => c.trackId)));
         setPreviewId((r.find((c) => c.status === "found") ?? r[0])?.trackId ?? null);
       },
       (e) => alive && setError(errorText(e)),

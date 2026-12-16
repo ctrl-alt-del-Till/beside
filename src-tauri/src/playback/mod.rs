@@ -6,6 +6,7 @@ pub(crate) mod decoder;
 pub mod dsd;
 pub mod eq;
 mod engine;
+pub use engine::MAX_CROSSFADE_MS;
 mod output;
 #[cfg(target_os = "macos")]
 mod output_coreaudio;
@@ -44,6 +45,10 @@ pub struct PlayableTrack {
     pub cover: Option<String>,
     /// Explicit lyrics (shows the "E" badge).
     pub explicit: bool,
+    /// Appended by AutoMix (labelled in the queue).
+    pub automix: bool,
+    /// Internet radio: no length, no seeking, titles come from the stream.
+    pub live: bool,
     #[serde(skip)]
     pub replay_gain: ReplayGain,
     /// Navidrome copy of a local track, played when the file cannot be reached.
@@ -64,6 +69,9 @@ impl PlayableTrack {
 /// A file or a Navidrome stream, as a seekable source for the decoders.
 pub fn open_media(path: &Path) -> Result<Box<dyn symphonia::core::io::MediaSource>, String> {
     let text = path.to_string_lossy();
+    if text.starts_with("radio:") {
+        return Ok(Box::new(crate::radio::open(&text)?));
+    }
     if let Some(id) = crate::navidrome::song_id(&text) {
         let config = crate::navidrome::current().ok_or_else(|| crate::errors::err0("navidrome.not_connected"))?;
         return Ok(Box::new(crate::navidrome::stream::HttpSource::open(&config.stream_url(id))?));
@@ -150,6 +158,8 @@ pub enum Command {
     Device(Option<String>),
     /// Exclusive mode, DSD as DoP, volume fixed at 100 % in exclusive mode.
     OutputMode { exclusive: bool, dop: bool, fixed_volume: bool },
+    /// Crossfade between tracks of different albums in ms (0 = off, gapless).
+    Crossfade(u32),
     Stop,
 }
 

@@ -16,6 +16,10 @@ export interface PlayableTrack {
   bitDepth: number | null;
   cover: string | null;
   explicit: boolean;
+  /** Appended by AutoMix. */
+  automix: boolean;
+  /** Internet radio: no length, no seeking. */
+  live: boolean;
 }
 
 /** The way from the file to the device (see `SignalPath` in `playback/mod.rs`). */
@@ -91,6 +95,12 @@ export const previousTrack = () => invoke("player_previous");
 export const seek = (positionMs: number) => invoke("player_seek", { positionMs: Math.max(0, Math.round(positionMs)) });
 export const setVolume = (volume: number) => invoke("player_set_volume", { volume });
 export const setReplayGain = (mode: ReplayGainMode) => invoke("player_set_replay_gain", { mode });
+export const getAutomix = () => invoke<boolean>("player_get_automix");
+export const setAutomix = (on: boolean) => invoke("player_set_automix", { on });
+/** Fired in this window when AutoMix is switched, so other toggles follow. */
+export const AUTOMIX_EVENT = "beside:automix";
+export const getCrossfade = () => invoke<number>("player_get_crossfade");
+export const setCrossfade = (ms: number) => invoke("player_set_crossfade", { ms });
 
 export const onPlayerState = (cb: (s: PlayerState) => void): Promise<UnlistenFn> =>
   listen<PlayerState>("player://state", (e) => cb(e.payload));

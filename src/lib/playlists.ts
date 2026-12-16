@@ -52,6 +52,10 @@ export const moveFolder = (id: number, parentId: number | null) => invoke<boolea
 export const setFolderCollapsed = (id: number, collapsed: boolean) => invoke("playlist_folder_set_collapsed", { id, collapsed });
 export const getPlaylist = (id: number) => invoke<PlaylistDetail | null>("playlist_get", { id });
 export const countPresent = (playlistId: number, trackIds: number[]) => invoke<number>("playlist_count_present", { playlistId, trackIds });
+export const playlistMembership = (trackIds: number[]) =>
+  invoke<[number, number][]>("playlist_membership", { trackIds }).then((rows) => new Map(rows));
+export const removeTracksFromPlaylist = (playlistId: number, trackIds: number[]) =>
+  invoke<number>("playlist_remove_tracks", { playlistId, trackIds });
 export const addToPlaylist = (playlistId: number, trackIds: number[], skipDuplicates: boolean) =>
   invoke<AddResult>("playlist_add", { playlistId, trackIds, skipDuplicates });
 export const removeFromPlaylist = (playlistId: number, itemIds: number[]) => invoke("playlist_remove_items", { playlistId, itemIds });

@@ -75,6 +75,9 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findLyrics(d.tracks); }}>
             {t.menu.findLyricsMany}
           </button>
+          <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findCover(d.tracks); }}>
+            {t.menu.findCover}
+          </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findDiscogs(d.tracks); }}>
             {t.menu.discogs}
           </button>

@@ -13,6 +13,7 @@ import { PlaylistView } from "./components/PlaylistView";
 import { SmartEditor } from "./components/SmartEditor";
 import { TagEditor } from "./components/TagEditor";
 import { LyricsDialog } from "./components/LyricsDialog";
+import { CoverSearchDialog } from "./components/CoverSearchDialog";
 import { DiscogsDialog } from "./components/DiscogsDialog";
 import { ConfirmDialog } from "./components/Dialogs";
 import type { TrackRow } from "./lib/views";
@@ -35,6 +36,7 @@ import { usePlayer } from "./lib/usePlayer";
 import { QueueContext, useQueue } from "./lib/useQueue";
 import { QueuePanel } from "./components/QueuePanel";
 import { StatsView } from "./components/StatsView";
+import { RadioView } from "./components/RadioView";
 import { DuplicatesView } from "./components/DuplicatesView";
 import { countDuplicates } from "./lib/duplicates";
 import { LIBRARY_VIEWS, type ViewId } from "./views";
@@ -105,6 +107,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
   const [tagEdit, setTagEdit] = useState<TrackRow[] | null>(null);
   const [tagFailures, setTagFailures] = useState<string[] | null>(null);
   const [lyricsFor, setLyricsFor] = useState<TrackRow[] | null>(null);
+  const [coverFor, setCoverFor] = useState<TrackRow[] | null>(null);
   const [discogsFor, setDiscogsFor] = useState<TrackRow[] | null>(null);
   const [duplicateCount, setDuplicateCount] = useState(0);
   const [duplicatesRevision, setDuplicatesRevision] = useState(0);
@@ -174,6 +177,15 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
     requestAnimationFrame(() => requestAnimationFrame(() => scrollEl.scrollTo({ top })));
   }, [route, scrollEl]);
 
+  // Ctrl/Cmd+P belongs to "add to playlist" (track lists): never open the webview's print dialog.
+  useEffect(() => {
+    const noPrint = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") e.preventDefault();
+    };
+    window.addEventListener("keydown", noPrint, true);
+    return () => window.removeEventListener("keydown", noPrint, true);
+  }, []);
+
   // Space toggles playback, Alt+Left goes back, unless the user is typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -221,6 +233,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
     // Navidrome songs are no files here: nothing to write tags or lyrics into.
     editTags: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setTagEdit(tracks)),
     findLyrics: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setLyricsFor(tracks)),
+    findCover: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setCoverFor(tracks)),
     findDiscogs: (tracks) => (tracks.some((r) => isRemotePath(r.path)) ? playlists.toast(errorText("err:navidrome.read_only")) : tracks.length && setDiscogsFor(tracks)),
   };
 
@@ -253,6 +266,8 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         onOpenArtist={(name) => navigate({ view: "artist", name })}
       />
     );
+  } else if (route.view === "radio") {
+    page = <RadioView player={player} />;
   } else if (!hasTracks) {
     page = <EmptyView title={t.views[current.id].label} hint={t.views[current.id].empty} icon={current.icon} />;
   } else {
@@ -388,6 +403,17 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
             setLyricsFor(null);
             if (r.failed.length) setTagFailures(r.failed.map(errorText));
             if (r.written) playlists.toast(t.app.lyricsSaved(r.written));
+          }}
+        />
+      )}
+      {coverFor && (
+        <CoverSearchDialog
+          tracks={coverFor}
+          onCancel={() => setCoverFor(null)}
+          onDone={(r) => {
+            setCoverFor(null);
+            if (r.failed.length) setTagFailures(r.failed.map(errorText));
+            if (r.written) playlists.toast(t.app.coverSaved(r.written));
           }}
         />
       )}

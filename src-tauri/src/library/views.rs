@@ -200,32 +200,73 @@ pub fn list_artists(conn: &Connection) -> rusqlite::Result<Vec<ArtistSummary>> {
 pub struct ArtistDetail {
     pub name: String,
     pub albums: Vec<super::AlbumSummary>,
+    /// The artist's albums by release type (albums, EPs, singles, live, compilations), each
+    /// newest first; only types that occur.
+    pub releases: Vec<ReleaseGroup>,
+    /// Other artists' albums (compilations, features) with tracks by this artist.
+    pub appears_on: Vec<super::AlbumSummary>,
     /// Tracks where the artist is album artist or track artist (features on other albums).
     pub tracks: Vec<TrackRow>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseGroup {
+    pub kind: super::release_type::ReleaseKind,
+    pub albums: Vec<super::AlbumSummary>,
+}
+
+fn album_summary(r: &rusqlite::Row) -> rusqlite::Result<super::AlbumSummary> {
+    Ok(super::AlbumSummary {
+        id: r.get(0)?,
+        title: r.get(1)?,
+        artist: r.get(2)?,
+        year: r.get(3)?,
+        track_count: r.get(4)?,
+        cover: r.get(5)?,
+    })
+}
+
+/// Track artist is the artist, alone or with others ("A feat. B", "A & B", "B, A").
+const TRACK_BY_ARTIST: &str = "(LOWER(TRIM(t.artist)) = ?1
+     OR LOWER(t.artist) LIKE ?1 || ' feat%' OR LOWER(t.artist) LIKE ?1 || ' ft.%' OR LOWER(t.artist) LIKE ?1 || ' & %'
+     OR LOWER(t.artist) LIKE ?1 || ', %' OR LOWER(t.artist) LIKE '% & ' || ?1 OR LOWER(t.artist) LIKE '%, ' || ?1
+     OR LOWER(t.artist) LIKE '% feat. ' || ?1 OR LOWER(t.artist) LIKE '% feat ' || ?1 OR LOWER(t.artist) LIKE '% ft. ' || ?1)";
+
 pub fn artist_detail(conn: &Connection, name: &str) -> rusqlite::Result<ArtistDetail> {
+    use super::release_type::{classify, ReleaseKind};
     let key = super::scanner::album_key(name);
     let mut stmt = conn.prepare_cached(
-        "SELECT a.id, a.title, a.artist, a.year, COUNT(t.id), NULLIF(a.cover_path, '')
+        "SELECT a.id, a.title, a.artist, a.year, COUNT(t.id), NULLIF(a.cover_path, ''),
+                GROUP_CONCAT(COALESCE(t.release_type, ''), '|')
          FROM albums a JOIN tracks t ON t.album_id = a.id
          WHERE a.artist_key = ?1
          GROUP BY a.id ORDER BY a.year DESC, a.title_key",
     )?;
-    let albums = stmt
-        .query_map([&key], |r| {
-            Ok(super::AlbumSummary {
-                id: r.get(0)?,
-                title: r.get(1)?,
-                artist: r.get(2)?,
-                year: r.get(3)?,
-                track_count: r.get(4)?,
-                cover: r.get(5)?,
-            })
-        })?
+    let rows = stmt
+        .query_map([&key], |r| Ok((album_summary(r)?, r.get::<_, Option<String>>(6)?.unwrap_or_default())))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut by_kind: std::collections::BTreeMap<ReleaseKind, Vec<super::AlbumSummary>> = Default::default();
+    let mut albums = Vec::with_capacity(rows.len());
+    for (album, types) in rows {
+        let kind = classify(types.split('|').map(|t| Some(t).filter(|t| !t.is_empty())), &album.title);
+        by_kind.entry(kind).or_default().push(album.clone());
+        albums.push(album);
+    }
+    let releases = by_kind.into_iter().map(|(kind, albums)| ReleaseGroup { kind, albums }).collect();
+
+    let appears_on = conn
+        .prepare_cached(&format!(
+            "SELECT a.id, a.title, a.artist, a.year, COUNT(t.id), NULLIF(a.cover_path, '')
+             FROM albums a JOIN tracks t ON t.album_id = a.id
+             WHERE a.artist_key <> ?1 AND {TRACK_BY_ARTIST}
+             GROUP BY a.id ORDER BY a.year DESC, a.title_key"
+        ))?
+        .query_map([&key], album_summary)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
     let tracks = tracks_where(conn, "LOWER(TRIM(album_artist)) = ?1 OR LOWER(TRIM(artist)) = ?1", [&key])?;
-    Ok(ArtistDetail { name: name.to_string(), albums, tracks })
+    Ok(ArtistDetail { name: name.to_string(), albums, releases, appears_on, tracks })
 }
 
 #[derive(Debug, Serialize)]
@@ -584,5 +625,38 @@ mod tests {
         let query = started.elapsed();
         let json = serde_json::to_string(&rows).unwrap();
         println!("{} rows: query {:?}, json {:?} total, {} KB", rows.len(), query, started.elapsed(), json.len() / 1024);
+    }
+
+    #[test]
+    fn artist_detail_groups_releases_and_finds_appearances() {
+        let conn = db::open_in_memory().unwrap();
+        for (id, artist, title, year) in [(1, "A", "First", 2020), (2, "A", "Small - EP", 2021), (3, "A", "Live", 2022), (4, "Various Artists", "Hits", 2023), (5, "C", "Other", 2019)] {
+            conn.execute(
+                "INSERT INTO albums (id, artist, title, artist_key, title_key, year) VALUES (?1, ?2, ?3, LOWER(?2), LOWER(?3), ?4)",
+                params![id, artist, title, year],
+            )
+            .unwrap();
+        }
+        let tracks: [(i64, &str, &str, Option<&str>); 6] = [
+            (1, "A", "A", Some("album")),
+            (2, "A", "A", None),
+            (3, "A", "A", Some("album; live")),
+            (4, "A feat. B", "Various Artists", Some("compilation")),
+            (5, "C & A", "C", None),
+            (5, "Ca", "C", None),
+        ];
+        for (i, (album, artist, album_artist, kind)) in tracks.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO tracks (path, title, artist, album_artist, album, album_id, release_type, format, added_at, file_size, file_mtime)
+                 VALUES (?1, ?1, ?2, ?3, 'x', ?4, ?5, 'MP3', 0, 0, 0)",
+                params![format!("t{i}"), artist, album_artist, album, kind],
+            )
+            .unwrap();
+        }
+        let d = artist_detail(&conn, "a").unwrap();
+        let groups: Vec<_> = d.releases.iter().map(|g| (g.kind, g.albums.iter().map(|a| a.id).collect::<Vec<_>>())).collect();
+        use crate::library::release_type::ReleaseKind::*;
+        assert_eq!(groups, vec![(Album, vec![1]), (Ep, vec![2]), (Live, vec![3])]);
+        assert_eq!(d.appears_on.iter().map(|a| a.id).collect::<Vec<_>>(), vec![4, 5]);
     }
 }

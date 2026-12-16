@@ -2491,6 +2491,12 @@
    "url": "https://github.com/pdeljanov/Symphonia"
   },
   {
+   "name": "symphonia-codec-vorbis",
+   "version": "0.6.1",
+   "license": "MPL-2.0",
+   "url": "https://github.com/pdeljanov/Symphonia"
+  },
+  {
    "name": "symphonia-common",
    "version": "0.6.1",
    "license": "MPL-2.0",
@@ -2504,6 +2510,12 @@
   },
   {
    "name": "symphonia-format-isomp4",
+   "version": "0.6.1",
+   "license": "MPL-2.0",
+   "url": "https://github.com/pdeljanov/Symphonia"
+  },
+  {
+   "name": "symphonia-format-ogg",
    "version": "0.6.1",
    "license": "MPL-2.0",
    "url": "https://github.com/pdeljanov/Symphonia"

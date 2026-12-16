@@ -18,6 +18,8 @@ export interface AppActions {
   editTags: (tracks: import("./views").TrackRow[]) => void;
   /** Looks up lyrics for these tracks and offers to write them into the files. */
   findLyrics: (tracks: import("./views").TrackRow[]) => void;
+  /** Looks for a cover in the Cover Art Archive for these tracks (one song or one album). */
+  findCover: (tracks: import("./views").TrackRow[]) => void;
   /** Imports tags from Discogs for these tracks (after a comparison). */
   findDiscogs: (tracks: import("./views").TrackRow[]) => void;
   /** Ratings, comments or play counts changed: smart playlists may need to update. */

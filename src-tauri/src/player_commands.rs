@@ -4,7 +4,9 @@ use crate::library::Library;
 use crate::playback::convert::ReplayGainMode;
 use crate::playback::eq::EqSettings;
 use crate::playback::{Command, PlayableTrack, Player, PlayerState};
-use tauri::State;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Manager, State};
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
@@ -49,6 +51,7 @@ pub fn player_set_output_mode(mode: OutputMode, lib: State<'_, Library>, player:
 const SETTING_DEVICE: &str = "player.device";
 /// Equalizer settings as JSON.
 const SETTING_EQ: &str = "player.eq";
+const SETTING_CROSSFADE: &str = "player.crossfade_ms";
 /// Track ids of the queue, comma-separated; only rewritten when the queue changes.
 const SETTING_SESSION_QUEUE: &str = "player.session.queue";
 /// `<index>:<position ms>` of the current track.
@@ -239,6 +242,74 @@ pub fn player_set_eq(settings: EqSettings, persist: bool, lib: State<'_, Library
     player.send(Command::Equalizer(settings));
     if persist {
         lib.set_setting(SETTING_EQ, &serde_json::to_string(&settings).map_err(|e| e.to_string())?)?;
+    }
+    Ok(())
+}
+
+pub fn load_crossfade(lib: &Library) -> u32 {
+    lib.setting(SETTING_CROSSFADE).and_then(|v| v.parse().ok()).unwrap_or(0).min(crate::playback::MAX_CROSSFADE_MS)
+}
+
+#[tauri::command]
+pub fn player_get_crossfade(lib: State<'_, Library>) -> u32 {
+    load_crossfade(&lib)
+}
+
+/// Crossfade between tracks of different albums in ms (0 = off).
+#[tauri::command]
+pub fn player_set_crossfade(ms: u32, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    let ms = ms.min(crate::playback::MAX_CROSSFADE_MS);
+    player.send(Command::Crossfade(ms));
+    lib.set_setting(SETTING_CROSSFADE, &ms.to_string())
+}
+
+/// A fill is running (Started events can come in quick succession).
+static AUTOMIX_BUSY: AtomicBool = AtomicBool::new(false);
+
+fn automix_on(lib: &Library) -> bool {
+    lib.setting(crate::library::automix::SETTING).as_deref() == Some("1")
+}
+
+/// AutoMix: if it is on and `track_id` is the last track of the queue, appends similar tracks.
+/// Runs off the playback thread.
+pub fn automix_after_start(app: &AppHandle, track_id: i64) {
+    let (Some(lib), Some(player)) = (app.try_state::<Library>(), app.try_state::<Player>()) else { return };
+    // A radio station plays on by itself.
+    if crate::radio::is_radio_track(track_id) || !automix_on(&lib) {
+        return;
+    }
+    let queue = player.queue();
+    if queue.last().map(|t| t.id) != Some(track_id) || AUTOMIX_BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let seeds: Vec<i64> = queue.iter().rev().take(5).rev().map(|t| t.id).collect();
+    let exclude: HashSet<i64> = queue.iter().map(|t| t.id).collect();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let salt = now as u64 ^ (queue.len() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let picked = lib.with_conn(|c| crate::library::automix::pick(c, &seeds, &exclude, now, crate::library::automix::BATCH, salt));
+    match picked.and_then(|ids| lib.tracks_by_ids(&ids)) {
+        Ok(mut tracks) if !tracks.is_empty() => {
+            tracks.iter_mut().for_each(|t| t.automix = true);
+            player.send(Command::Enqueue(tracks));
+        }
+        Ok(_) => {}
+        Err(e) => eprintln!("automix: {e}"),
+    }
+    AUTOMIX_BUSY.store(false, Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub fn player_get_automix(lib: State<'_, Library>) -> bool {
+    automix_on(&lib)
+}
+
+/// AutoMix on/off. Switched on during the last track, it fills the queue at once.
+#[tauri::command]
+pub fn player_set_automix(on: bool, app: AppHandle, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    lib.set_setting(crate::library::automix::SETTING, if on { "1" } else { "0" })?;
+    if on && let Some(track) = player.state().track {
+        let h = app.clone();
+        tauri::async_runtime::spawn_blocking(move || automix_after_start(&h, track.id));
     }
     Ok(())
 }

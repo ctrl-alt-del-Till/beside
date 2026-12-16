@@ -6,6 +6,7 @@ import { artistInfo } from "../lib/artistInfo";
 import { errorText } from "../lib/errors";
 import { recommendDiscover, recommendLocal, recommendOpenArtist, type LocalRec, type Reason, type SimilarArtist } from "../lib/recommend";
 import { AlbumCard } from "./AlbumCard";
+import { Carousel } from "./Carousel";
 
 function reasonText(r: Reason): string {
   switch (r.kind) {
@@ -71,14 +72,14 @@ export function Recommendations({ albumId, artist }: { albumId?: number; artist:
       {local === null ? (
         <p className="muted small">{t.libviews.loading}</p>
       ) : hasLocal ? (
-        <div className="rec-row">
+        <Carousel className="rec-row">
           {local.map((r) => (
             <div key={r.album.id} className="rec-item">
               <AlbumCard album={r.album} playing={false} onOpen={app.openAlbum} />
               <div className="rec-reason">{reasonText(r.reason)}</div>
             </div>
           ))}
-        </div>
+        </Carousel>
       ) : (
         <p className="muted small">{t.recommend.noLocal}</p>
       )}

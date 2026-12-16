@@ -214,6 +214,41 @@ pub fn count_present(conn: &Connection, playlist_id: i64, track_ids: &[i64]) -> 
     Ok(track_ids.iter().filter(|id| present.contains(id)).count())
 }
 
+/// For every normal playlist: how many distinct tracks of `track_ids` it contains (only
+/// playlists with at least one, for the picker's check marks).
+pub fn membership(conn: &Connection, track_ids: &[i64]) -> rusqlite::Result<Vec<(i64, usize)>> {
+    let wanted: HashSet<i64> = track_ids.iter().copied().collect();
+    let mut counts: std::collections::HashMap<i64, HashSet<i64>> = std::collections::HashMap::new();
+    let mut stmt = conn.prepare_cached(
+        "SELECT i.playlist_id, i.track_id FROM playlist_items i JOIN playlists p ON p.id = i.playlist_id WHERE p.rules IS NULL",
+    )?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+    for row in rows {
+        let (pl, track) = row?;
+        if wanted.contains(&track) {
+            counts.entry(pl).or_default().insert(track);
+        }
+    }
+    let mut out: Vec<(i64, usize)> = counts.into_iter().map(|(pl, set)| (pl, set.len())).collect();
+    out.sort_unstable();
+    Ok(out)
+}
+
+/// Removes every entry of these tracks from the playlist; returns how many entries went.
+pub fn remove_tracks(conn: &Connection, playlist_id: i64, track_ids: &[i64]) -> rusqlite::Result<usize> {
+    let tx = conn.unchecked_transaction()?;
+    let mut removed = 0;
+    {
+        let mut del = tx.prepare_cached("DELETE FROM playlist_items WHERE playlist_id = ?1 AND track_id = ?2")?;
+        for id in track_ids.iter().collect::<HashSet<_>>() {
+            removed += del.execute(params![playlist_id, id])?;
+        }
+    }
+    tx.commit()?;
+    renumber(conn, playlist_id)?;
+    Ok(removed)
+}
+
 fn present_ids(conn: &Connection, playlist_id: i64) -> rusqlite::Result<HashSet<i64>> {
     conn.prepare_cached("SELECT track_id FROM playlist_items WHERE playlist_id = ?1")?
         .query_map([playlist_id], |r| r.get(0))?
@@ -394,6 +429,16 @@ pub fn playlist_count_present(playlist_id: i64, track_ids: Vec<i64>, lib: State<
 }
 
 #[tauri::command]
+pub fn playlist_membership(track_ids: Vec<i64>, lib: State<'_, Library>) -> Result<Vec<(i64, usize)>, String> {
+    with_conn!(lib, |c| membership(&c, &track_ids))
+}
+
+#[tauri::command]
+pub fn playlist_remove_tracks(playlist_id: i64, track_ids: Vec<i64>, lib: State<'_, Library>) -> Result<usize, String> {
+    with_conn!(lib, |c| remove_tracks(&c, playlist_id, &track_ids))
+}
+
+#[tauri::command]
 pub fn playlist_add(playlist_id: i64, track_ids: Vec<i64>, skip_duplicates: bool, lib: State<'_, Library>) -> Result<AddResult, String> {
     with_conn!(lib, |c| add(&c, playlist_id, &track_ids, skip_duplicates))
 }
@@ -474,6 +519,19 @@ mod tests {
         assert_eq!(add(&conn, pl, &[2, 3, 3], true).unwrap(), AddResult { added: 1, skipped: 2 });
         assert_eq!(add(&conn, pl, &[1], false).unwrap(), AddResult { added: 1, skipped: 0 });
         assert_eq!(track_ids(&conn, pl), vec![1, 2, 3, 1]);
+    }
+
+    #[test]
+    fn membership_counts_distinct_tracks_and_remove_tracks_drops_all_entries() {
+        let conn = setup();
+        let a = create(&conn, "A", None).unwrap();
+        let b = create(&conn, "B", None).unwrap();
+        add(&conn, a, &[1, 2, 2, 3], false).unwrap();
+        add(&conn, b, &[4], false).unwrap();
+        assert_eq!(membership(&conn, &[2, 3, 5]).unwrap(), vec![(a, 2)]);
+        assert_eq!(membership(&conn, &[1, 4]).unwrap(), vec![(a, 1), (b, 1)]);
+        assert_eq!(remove_tracks(&conn, a, &[2, 2]).unwrap(), 2);
+        assert_eq!(track_ids(&conn, a), vec![1, 3]);
     }
 
     #[test]

@@ -1,8 +1,16 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, Toast } from "../components/Dialogs";
-import { PlaylistPicker } from "../components/PlaylistPicker";
-import { addToPlaylist, countPresent, createPlaylist, playlistTree, type PlaylistTree } from "./playlists";
+import { PlaylistPicker, type MemberChange } from "../components/PlaylistPicker";
+import {
+  addToPlaylist,
+  countPresent,
+  createPlaylist,
+  playlistMembership,
+  playlistTree,
+  removeTracksFromPlaylist,
+  type PlaylistTree,
+} from "./playlists";
 
 const TOAST_MS = 2600;
 
@@ -13,7 +21,7 @@ const TOAST_MS = 2600;
  */
 export function usePlaylistFlows() {
   const [tree, setTree] = useState<PlaylistTree>({ folders: [], playlists: [] });
-  const [picker, setPicker] = useState<number[] | null>(null);
+  const [picker, setPicker] = useState<{ trackIds: number[]; membership: Map<number, number> } | null>(null);
   const [duplicates, setDuplicates] = useState<{ playlistId: number; trackIds: number[]; present: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number>(undefined);
@@ -63,25 +71,53 @@ export function usePlaylistFlows() {
   );
 
   const openPicker = useCallback((trackIds: number[]) => {
-    if (trackIds.length) setPicker(trackIds);
+    if (!trackIds.length) return;
+    playlistMembership(trackIds).then(
+      (membership) => setPicker({ trackIds, membership }),
+      (e) => {
+        console.error(e);
+        setPicker({ trackIds, membership: new Map() });
+      },
+    );
   }, []);
+
+  /** Saves the picker's check marks: adds missing tracks (no duplicates) or removes them. */
+  const applyChanges = useCallback(
+    async (trackIds: number[], changes: Map<number, MemberChange>) => {
+      let added = 0;
+      let removed = 0;
+      for (const [id, change] of changes) {
+        if (change === "add") added += (await addToPlaylist(id, trackIds, true)).added;
+        else removed += await removeTracksFromPlaylist(id, trackIds);
+      }
+      await refresh();
+      toast(t.flows.applied(added, removed, changes.size));
+    },
+    [refresh, toast],
+  );
 
   let ui: ReactNode = null;
   if (picker) {
+    const { trackIds, membership } = picker;
     ui = (
       <PlaylistPicker
         playlists={tree.playlists.filter((p) => !p.smart)}
-        count={picker.length}
+        count={new Set(trackIds).size}
+        membership={membership}
         onClose={() => setPicker(null)}
         onPick={(id) => {
           setPicker(null);
-          addDirect(id, picker);
+          addDirect(id, trackIds);
+        }}
+        onApply={(changes) => {
+          setPicker(null);
+          applyChanges(trackIds, changes).catch(console.error);
         }}
         onCreate={async (name) => {
           setPicker(null);
           const finalName = name || t.sidebar.newPlaylist;
           const id = await createPlaylist(finalName);
-          await finishAdd(id, picker, false, finalName);
+          await finishAdd(id, trackIds, false, finalName);
         }}
       />
     );

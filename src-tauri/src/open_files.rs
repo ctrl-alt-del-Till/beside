@@ -61,6 +61,8 @@ impl ExternalTracks {
             format: meta.format,
             cover: None,
             explicit: meta.explicit,
+            automix: false,
+            live: false,
             sample_rate: meta.sample_rate,
             bit_depth: meta.bit_depth,
             replay_gain: ReplayGain {

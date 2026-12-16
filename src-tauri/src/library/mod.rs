@@ -2,8 +2,10 @@
 
 pub mod analysis;
 pub mod artist_info;
+pub mod automix;
 pub mod camelot;
 pub mod compilations;
+pub mod cover_search;
 pub mod covers;
 pub mod discogs;
 pub mod dj;
@@ -15,6 +17,7 @@ pub mod playlists;
 pub mod quality;
 pub mod rating;
 pub mod recommend;
+pub mod release_type;
 pub mod scanner;
 pub mod search;
 pub mod smart;
@@ -338,6 +341,8 @@ fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
         format: r.get(7)?,
         cover: r.get(8)?,
         explicit: r.get(13)?,
+        automix: false,
+        live: false,
         sample_rate: r.get(14)?,
         bit_depth: r.get(15)?,
         replay_gain: ReplayGain {
@@ -500,7 +505,9 @@ pub fn remove_music_folder(path: String, lib: State<'_, Library>, app: AppHandle
 pub fn rescan_library_full(lib: State<'_, Library>, app: AppHandle) -> Result<LibraryStatus, String> {
     {
         let conn = lib.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("UPDATE tracks SET file_mtime = 0", []).map_err(|e| e.to_string())?;
+        // A negative mtime forces the re-read but keeps quality results of unchanged files.
+        conn.execute("UPDATE tracks SET file_mtime = -file_mtime WHERE file_mtime > 0 AND path NOT LIKE 'navidrome:%'", [])
+            .map_err(|e| e.to_string())?;
     }
     lib.request_scan(app, Scope::Full);
     lib.status()

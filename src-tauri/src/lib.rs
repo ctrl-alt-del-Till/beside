@@ -5,6 +5,7 @@ pub mod errors;
 /// authors: the project page.
 pub const USER_AGENT: &str = concat!("BeSide/", env!("CARGO_PKG_VERSION"), " ( https://github.com/ctrl-alt-del-Till/beside )");
 mod scrobble;
+mod radio;
 mod library;
 mod media_keys;
 mod navidrome;
@@ -102,6 +103,8 @@ pub fn run() {
                         if let (Some(info), Some(scrobbler)) = (track_info(&handle, track_id), handle.try_state::<scrobble::Scrobbler>()) {
                             scrobbler.now_playing(info);
                         }
+                        let h = handle.clone();
+                        tauri::async_runtime::spawn_blocking(move || player_commands::automix_after_start(&h, track_id));
                         Ok(())
                     }
                 };
@@ -110,6 +113,7 @@ pub fn run() {
             let scrobbler = scrobble::Scrobbler::start(data_dir.join("library.db"), app.path().app_config_dir()?.join("lastfm.json"))?;
 
             player.send(playback::Command::Equalizer(player_commands::load_eq(&library)));
+            player.send(playback::Command::Crossfade(player_commands::load_crossfade(&library)));
             player.send(playback::Command::Device(player_commands::load_device(&library)));
             player.send(player_commands::output_mode_command(player_commands::load_output_mode(&library)));
             player_commands::restore_session(&library, &player);
@@ -124,6 +128,7 @@ pub fn run() {
             lib.request_scan(app.handle().clone(), Scope::Full);
             lib.restart_watcher(app.handle());
             media_keys::init(app.handle());
+            radio::init(app.handle());
             // Started by opening files ("Open with"): they replace the restored queue.
             let cwd = std::env::current_dir().unwrap_or_default();
             open_files::open_files(app.handle(), open_files::files_from_args(std::env::args().skip(1), &cwd));
@@ -193,6 +198,10 @@ pub fn run() {
             library::playlists::playlist_folder_set_collapsed,
             library::playlists::playlist_get,
             library::playlists::playlist_count_present,
+            library::playlists::playlist_membership,
+            library::cover_search::cover_search,
+            library::cover_search::cover_apply,
+            library::playlists::playlist_remove_tracks,
             library::playlists::playlist_add,
             library::playlists::playlist_remove_items,
             library::playlists::playlist_move_items,
@@ -235,6 +244,17 @@ pub fn run() {
             mini_player::mini_player_set_on_top,
             mini_player::app_quit,
             player_commands::player_set_eq,
+            player_commands::player_get_crossfade,
+            player_commands::player_get_automix,
+            radio::radio_list,
+            radio::radio_search,
+            radio::radio_add,
+            radio::radio_remove,
+            radio::radio_rename,
+            radio::radio_play,
+            radio::radio_now_title,
+            player_commands::player_set_automix,
+            player_commands::player_set_crossfade,
             scrobble::lastfm_status,
             scrobble::lastfm_reload,
             scrobble::lastfm_begin_auth,

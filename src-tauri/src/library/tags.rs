@@ -46,6 +46,8 @@ pub struct TrackMeta {
     pub compilation: bool,
     /// Explicit lyrics (iTunes advisory 1/4, or `RATING=Explicit` from download tools).
     pub explicit: bool,
+    /// MusicBrainz release type as stored (see `release_type::stored`).
+    pub release_type: Option<String>,
 }
 
 pub fn read(path: &Path) -> Result<TrackMeta, String> {
@@ -137,6 +139,9 @@ fn fill_from_tag(meta: &mut TrackMeta, tag: &Tag) {
     meta.explicit = tag.get_strings(ItemKey::ParentalAdvisory).any(|v| matches!(v.trim(), "1" | "4"))
         || tag.get_strings(ItemKey::Popularimeter).any(|v| v.trim().eq_ignore_ascii_case("explicit"));
     meta.compilation = item(ItemKey::FlagCompilation).is_some_and(|v| v != "0");
+    // Vorbis comments may hold one RELEASETYPE per value ("album", "live").
+    let release: Vec<&str> = tag.get_strings(ItemKey::MusicBrainzReleaseType).map(str::trim).filter(|s| !s.is_empty()).collect();
+    meta.release_type = super::release_type::stored(Some(release.join("; ").as_str()), meta.compilation);
     meta.rating = tag
         .ratings()
         .next()

@@ -85,6 +85,10 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
       ? [
           { label: t.menu.editTagsKey, onClick: (rows: TrackRow[]) => app.editTags(rows) },
           { label: t.menu.findLyrics, onClick: (rows: TrackRow[]) => app.findLyrics(rows) },
+          // One song or one album: a cover belongs to an album, never to a mixed selection.
+          ...(menu && new Set(menu.rows.map((r) => r.albumId ?? `t${r.id}`)).size === 1
+            ? [{ label: t.menu.findCover, onClick: (rows: TrackRow[]) => app.findCover(rows) }]
+            : []),
           { label: t.menu.discogs, onClick: (rows: TrackRow[]) => app.findDiscogs(rows) },
         ]
       : []),

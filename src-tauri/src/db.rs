@@ -205,6 +205,31 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE tracks ADD COLUMN remote_id TEXT;
     "#,
+    // v15: release type (MusicBrainz RELEASETYPE or the compilation flag) for the artist page.
+    // Every file is read again on the next scan to fill it: a negative mtime forces that and
+    // still tells the scanner the file itself is unchanged (so quality results stay).
+    r#"
+    ALTER TABLE tracks ADD COLUMN release_type TEXT;
+    UPDATE tracks SET file_mtime = -file_mtime WHERE path NOT LIKE 'navidrome:%' AND file_mtime > 0;
+    "#,
+    // v16: internet radio stations (own list; search via radio-browser.info).
+    r#"
+    CREATE TABLE radio_stations (
+        id          INTEGER PRIMARY KEY,
+        name        TEXT NOT NULL,
+        url         TEXT NOT NULL,
+        uuid        TEXT,
+        homepage    TEXT,
+        country     TEXT,
+        tags        TEXT,
+        codec       TEXT,
+        bitrate     INTEGER,
+        logo        TEXT,
+        position    INTEGER NOT NULL DEFAULT 0,
+        added_at    INTEGER NOT NULL,
+        last_played_at INTEGER
+    );
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

@@ -1,12 +1,16 @@
 import { lang, LANGS, locale, setLang, t, type Lang } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, RefreshCw, Trash2, X } from "lucide-react";
+import { FolderPlus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useSettingsFilter } from "../lib/settingsSearch";
+import { useAutomix } from "./QueuePanel";
 import { formatCount } from "../lib/library";
 import type { LibraryState } from "../lib/useLibrary";
 import {
   exclusiveSupported,
+  getCrossfade,
   getOutputMode,
+  setCrossfade,
   outputDevices,
   setOutputDevice,
   setOutputMode,
@@ -38,6 +42,9 @@ export function SettingsDialog({ library, player, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const { status, progress, lastScan, error } = library;
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const gridRef = useRef<HTMLDivElement>(null);
+  const matches = useSettingsFilter(gridRef, query);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -50,13 +57,31 @@ export function SettingsDialog({ library, player, onClose }: Props) {
 
   return (
     <dialog ref={ref} className="dialog settings-dialog" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
-      <div className="dialog-header">
+      <div className="dialog-header settings-header">
         <h2>{t.settings.title}</h2>
+        <label className="settings-search">
+          <Search size={15} />
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            placeholder={t.settings.searchPlaceholder}
+            aria-label={t.settings.searchPlaceholder}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                setQuery("");
+              }
+            }}
+          />
+        </label>
         <button className="icon-btn" onClick={onClose} aria-label={t.common.close}>
           <X size={18} />
         </button>
       </div>
-      <div className="settings-grid">
+      {query.trim() && matches === 0 && <p className="muted settings-nothing">{t.settings.searchNothing(query.trim())}</p>}
+      <div className="settings-grid" ref={gridRef}>
 
       <section className="settings-section">
         <h3>{t.settings.folders}</h3>
@@ -114,6 +139,8 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             <option value="album">{t.settings.replayGainAlbum}</option>
           </select>
         </label>
+        <AutomixSetting />
+        <CrossfadeSetting />
         <DeviceSetting />
         {exclusiveSupported() && <ExclusiveSetting />}
       </section>
@@ -228,7 +255,7 @@ function AnalysisSetting({ library }: { library: LibraryState }) {
           {t.settings.analysisLast(formatCount(last.done), formatCount(last.bpmFound), formatCount(last.keyFound), formatCount(last.failed), last.cancelled)}
         </p>
       )}
-      <div className="button-row">
+      <div className="button-row settings-action">
         {running ? (
           <button className="btn" onClick={library.cancelAnalysis}>
             {t.settings.analysisCancel}
@@ -245,6 +272,7 @@ function AnalysisSetting({ library }: { library: LibraryState }) {
             {t.settings.analyse}
           </button>
         )}
+        {!running && <span className="muted settings-action-note">{t.settings.takesLong}</span>}
       </div>
       {error && <p className="error">{error}</p>}
       <SwitchSetting settingKey={SETTING_ANALYSIS_WRITE_TAGS} label={t.settings.analysisWriteTags}>
@@ -269,7 +297,7 @@ function QualitySetting({ library }: { library: LibraryState }) {
       {last && !running && (
         <p className="muted">{t.quality.last(formatCount(last.done), formatCount(last.suspicious), formatCount(last.failed), last.cancelled)}</p>
       )}
-      <div className="button-row">
+      <div className="button-row settings-action">
         {running ? (
           <button className="btn" onClick={library.cancelQuality}>
             {t.quality.cancel}
@@ -286,6 +314,7 @@ function QualitySetting({ library }: { library: LibraryState }) {
             {t.quality.start}
           </button>
         )}
+        {!running && <span className="muted settings-action-note">{t.settings.takesLong}</span>}
       </div>
       {error && <p className="error">{error}</p>}
     </>
@@ -426,6 +455,51 @@ function ExclusiveSetting() {
         </div>
       )}
     </>
+  );
+}
+
+function AutomixSetting() {
+  const [on, set] = useAutomix();
+  return (
+    <label className="setting-row check">
+      <span>
+        {t.automix.setting}
+        <small>{t.automix.settingHint}</small>
+      </span>
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+    </label>
+  );
+}
+
+const CROSSFADE_STEPS = [0, 2000, 4000, 6000, 8000, 10000, 12000];
+
+function CrossfadeSetting() {
+  const [ms, setMs] = useState<number | null>(null);
+  useEffect(() => {
+    getCrossfade().then(setMs, console.error);
+  }, []);
+  return (
+    <label className="setting-row">
+      <span>
+        {t.settings.crossfade}
+        <small>{t.settings.crossfadeHint}</small>
+      </span>
+      <select
+        value={ms ?? 0}
+        disabled={ms === null}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          setMs(v);
+          setCrossfade(v).catch(console.error);
+        }}
+      >
+        {CROSSFADE_STEPS.map((v) => (
+          <option key={v} value={v}>
+            {v === 0 ? t.settings.crossfadeOff : t.settings.crossfadeSeconds(v / 1000)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

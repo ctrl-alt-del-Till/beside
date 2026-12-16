@@ -43,6 +43,34 @@ pub fn position_ms(segment: &Segment, consumed: u64, rate: u32) -> u64 {
     segment.offset_ms + consumed.saturating_sub(segment.at) * 1000 / rate.max(1) as u64
 }
 
+/// Longest crossfade that can be set.
+pub const MAX_CROSSFADE_MS: u32 = 12_000;
+
+/// Mixes the end of one track with the start of the next (equal power: the sum stays as loud).
+/// `tail` and `head` are interleaved with `channels`; the result has the length of `tail`, and
+/// `head` beyond that is left for the caller. A shorter `head` (very short next track) is padded
+/// with silence.
+pub fn crossfade_mix(tail: &[f32], head: &[f32], channels: usize) -> Vec<f32> {
+    let channels = channels.max(1);
+    let frames = tail.len() / channels;
+    let mut out = Vec::with_capacity(tail.len());
+    for f in 0..frames {
+        let x = (f as f32 + 0.5) / frames.max(1) as f32 * std::f32::consts::FRAC_PI_2;
+        let (fade_out, fade_in) = (x.cos(), x.sin());
+        for c in 0..channels {
+            let i = f * channels + c;
+            out.push(tail[i] * fade_out + head.get(i).copied().unwrap_or(0.0) * fade_in);
+        }
+    }
+    out
+}
+
+/// Whether two neighbouring queue entries blend: not within one album (it stays gapless, as
+/// mastered), and only with a crossfade set.
+pub fn crossfades(a: &PlayableTrack, b: &PlayableTrack, crossfade_ms: u32) -> bool {
+    crossfade_ms > 0 && (a.album_id.is_none() || a.album_id != b.album_id)
+}
+
 /// Perceived loudness grows roughly with the square of the amplitude.
 pub fn volume_curve(v: f32) -> f32 {
     let v = v.clamp(0.0, 1.0);
@@ -117,6 +145,11 @@ pub struct Engine {
     next_source: Option<Source>,
     /// Converted samples waiting for space in the ring buffer.
     pending: Vec<f32>,
+    /// Crossfade length (0 = off).
+    crossfade_ms: u32,
+    /// With a crossfade: the newest output of the current track, held back so its end can be
+    /// mixed with the next track's start.
+    held: VecDeque<f32>,
     /// Frames pushed into the ring buffer (same counting as `Shared::consumed`).
     written: u64,
     segments: VecDeque<Segment>,
@@ -153,7 +186,8 @@ pub struct Engine {
 /// The exclusive format a track needs: its own rate and channels (DoP: a sixteenth of the DSD
 /// rate). None in shared mode or if the file cannot be read (it is skipped later anyway).
 fn exclusive_request(track: &PlayableTrack, exclusive: bool, dop_wanted: bool) -> Option<ExclusiveRequest> {
-    if !exclusive {
+    // Radio plays shared: probing it would open a second connection.
+    if !exclusive || track.live {
         return None;
     }
     let path = track.media_path();
@@ -201,6 +235,8 @@ impl Engine {
             source: None,
             next_source: None,
             pending: Vec::new(),
+            crossfade_ms: 0,
+            held: VecDeque::new(),
             written: 0,
             segments: VecDeque::new(),
             end_at: None,
@@ -333,7 +369,19 @@ impl Engine {
                     self.reopen_output();
                 }
             }
+            Command::Crossfade(ms) => self.crossfade_ms = ms.min(MAX_CROSSFADE_MS),
             Command::Stop => self.stop(),
+        }
+    }
+
+    /// Crossfade in samples for the current output; 0 when off or in exclusive mode (bit-perfect
+    /// and DoP must stay untouched).
+    fn crossfade_samples(&self) -> usize {
+        match &self.output {
+            Some(out) if self.crossfade_ms > 0 && self.output_req.is_none() => {
+                (out.sample_rate as u64 * self.crossfade_ms as u64 / 1000) as usize * out.channels
+            }
+            _ => 0,
         }
     }
 
@@ -430,6 +478,7 @@ impl Engine {
         output.flush();
         self.written = self.shared.consumed.load(Ordering::SeqCst);
         self.pending.clear();
+        self.held.clear();
         self.next_source = None;
         self.segments.clear();
         self.end_at = None;
@@ -527,6 +576,7 @@ impl Engine {
         self.source = None;
         self.next_source = None;
         self.pending.clear();
+        self.held.clear();
         self.segments.clear();
         self.end_at = None;
         self.status = Status::Stopped;
@@ -535,6 +585,7 @@ impl Engine {
 
     /// Decodes until the ring buffer is full.
     fn fill(&mut self) {
+        let hold = self.crossfade_samples();
         let Some(output) = &mut self.output else { return };
         let channels = output.channels;
         loop {
@@ -552,11 +603,35 @@ impl Engine {
             }
             let Some(src) = &mut self.source else { return };
             if !src.done {
-                src.produce(&mut self.pending);
+                if hold == 0 && self.held.is_empty() {
+                    src.produce(&mut self.pending);
+                } else {
+                    // Keep the last `hold` samples back for a possible crossfade.
+                    let mut chunk = Vec::new();
+                    src.produce(&mut chunk);
+                    self.held.extend(chunk);
+                    let over = self.held.len().saturating_sub(hold);
+                    let over = over - over % channels;
+                    self.pending.extend(self.held.drain(..over));
+                }
                 continue;
             }
             // Track fully pushed: append the next one right behind it (gapless).
             let next_index = src.index + 1;
+            // Exclusive mode and the next track needs another rate (or DoP/PCM): the device has
+            // to be reopened (see below), no blend.
+            let needs_switch = next_index < self.queue.len()
+                && self.exclusive
+                && exclusive_request(&self.queue[next_index], self.exclusive, self.dop) != self.output_req;
+            let blend = next_index < self.queue.len()
+                && !needs_switch
+                && !self.held.is_empty()
+                && crossfades(&self.queue[src.index], &self.queue[next_index], self.crossfade_ms);
+            if !blend && !self.held.is_empty() {
+                // No crossfade here: the held end plays as it is, right before the next track.
+                self.pending.extend(self.held.drain(..));
+                continue;
+            }
             if next_index >= self.queue.len() {
                 self.source = None;
                 self.end_at = Some(self.written);
@@ -564,7 +639,7 @@ impl Engine {
             }
             // Exclusive mode and the next track needs another rate (or DoP/PCM): the device has
             // to be reopened, so let this one play out and start the next afterwards.
-            if self.exclusive && exclusive_request(&self.queue[next_index], self.exclusive, self.dop) != self.output_req {
+            if needs_switch {
                 self.source = None;
                 self.end_at = Some(self.written);
                 self.pending_switch = Some(next_index);
@@ -583,14 +658,29 @@ impl Engine {
                 ),
             };
             match next {
-                Ok(next) => {
+                Ok(mut next) => {
+                    // The next track becomes audible where its first samples go out: with a
+                    // crossfade at the start of the blend.
                     self.segments.push_back(Segment { at: self.written, index: next_index, offset_ms: 0 });
+                    if blend {
+                        let tail: Vec<f32> = self.held.drain(..).collect();
+                        let mut head = Vec::with_capacity(tail.len());
+                        while head.len() < tail.len() && !next.done {
+                            next.produce(&mut head);
+                        }
+                        self.pending.extend(crossfade_mix(&tail, &head, channels));
+                        if head.len() > tail.len() {
+                            self.pending.extend_from_slice(&head[tail.len()..]);
+                        }
+                    }
                     self.source = Some(next);
                     self.preopen_next();
                     return; // `output` borrow ends; the next loop run continues filling.
                 }
                 Err(err) => {
                     eprintln!("cannot play track: {err}");
+                    // The held end plays unmixed.
+                    self.pending.extend(self.held.drain(..));
                     // Pretend the broken track was played instantly and try the one after.
                     if let Some(s) = &mut self.source {
                         s.index = next_index;
@@ -752,6 +842,45 @@ mod tests {
         assert_eq!(position_ms(&seg, 1000 + 48_000, 48_000), 61_000);
         // Before the segment starts (frames still buffered from before) it reads its offset.
         assert_eq!(position_ms(&seg, 500, 48_000), 60_000);
+    }
+
+    #[test]
+    fn crossfade_keeps_length_and_fades_across() {
+        let tail = vec![1.0; 8]; // 4 stereo frames
+        let head = vec![1.0; 6]; // shorter: padded with silence
+        let mixed = crossfade_mix(&tail, &head, 2);
+        assert_eq!(mixed.len(), 8);
+        // Starts mostly with the old track, ends mostly with the new one; equal power keeps it near 1.
+        assert!(mixed[0] > 1.0 && mixed[0] < 1.42);
+        assert!(mixed[6] < 0.2, "last frame has no head left: only the faded-out tail");
+        let only_tail = crossfade_mix(&[1.0, 1.0, 1.0, 1.0], &[], 1);
+        assert!(only_tail[0] > only_tail[3]);
+    }
+
+    #[test]
+    fn crossfade_only_between_albums() {
+        let t = |album: Option<i64>| PlayableTrack {
+            id: 1,
+            path: String::new(),
+            title: String::new(),
+            artist: String::new(),
+            album: String::new(),
+            album_id: album,
+            duration_ms: 0,
+            format: String::new(),
+            sample_rate: None,
+            bit_depth: None,
+            cover: None,
+            explicit: false,
+            automix: false,
+            live: false,
+            replay_gain: Default::default(),
+            fallback: None,
+        };
+        assert!(!crossfades(&t(Some(1)), &t(Some(1)), 5000));
+        assert!(crossfades(&t(Some(1)), &t(Some(2)), 5000));
+        assert!(crossfades(&t(None), &t(None), 5000));
+        assert!(!crossfades(&t(Some(1)), &t(Some(2)), 0));
     }
 
     #[test]

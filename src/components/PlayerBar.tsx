@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
 import { Spectrum } from "./Spectrum";
 import { VinylIcon } from "./VinylIcon";
+import { displayLines, useStreamTitle } from "../lib/radio";
 import {
   formatTime,
   nextTrack,
@@ -56,6 +57,8 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
 
   const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   const progressPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+  const live = !!track?.live;
+  const lines = displayLines(track, useStreamTitle(track), t.radio.live);
 
   return (
     <footer className="player">
@@ -83,12 +86,12 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
             </div>
           ) : (
             <>
-              <div className="np-title" title={track?.title}>
-                {track?.title ?? t.player.nothing}
+              <div className="np-title" title={lines.title ?? undefined}>
+                {lines.title ?? t.player.nothing}
                 <ExplicitBadge explicit={track?.explicit} />
               </div>
-              <div className="np-artist" title={track?.artist}>
-                {track ? track.artist : "—"}
+              <div className="np-artist" title={lines.artist ?? undefined}>
+                {track ? lines.artist : "—"}
               </div>
               {track && <SignalPathButton track={track} signal={player?.signal ?? null} />}
             </>
@@ -116,6 +119,13 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
         </div>
         <div className="progress">
           <span className="time">{formatTime(position)}</span>
+          {live ? (
+            <>
+              <span className="live-line" aria-hidden="true" />
+              <span className="live-badge">{t.radio.live}</span>
+            </>
+          ) : (
+          <>
           <input
             type="range"
             min={0}
@@ -131,6 +141,8 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
             aria-label={t.player.position}
           />
           <span className="time">{formatTime(duration)}</span>
+          </>
+          )}
         </div>
       </div>
 

@@ -110,9 +110,15 @@ export interface ArtistSummary {
   cover: string | null;
 }
 
+export type ReleaseKind = "album" | "ep" | "single" | "live" | "compilation";
+
 export interface ArtistDetail {
   name: string;
   albums: import("./library").AlbumSummary[];
+  /** The artist's albums by release type, only types that occur. */
+  releases: { kind: ReleaseKind; albums: import("./library").AlbumSummary[] }[];
+  /** Other artists' albums with tracks by this artist. */
+  appearsOn: import("./library").AlbumSummary[];
   tracks: TrackRow[];
 }
 

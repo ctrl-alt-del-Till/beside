@@ -2,7 +2,7 @@ import { Recommendations } from "./Recommendations";
 import { ArtistInfoPanel } from "./ArtistInfoPanel";
 import { t } from "../i18n";
 import { ChevronRight, Folder, FolderOpen, Mic2, Play, Tags } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { coverUrl } from "../lib/library";
 import { playTracks } from "../lib/player";
 import {
@@ -141,11 +141,25 @@ export function ArtistView({
         </div>
       </div>
       <ArtistInfoPanel name={artist.name} />
-      {artist.albums.length > 0 && (
-        <>
-          <h2 className="section-title">{t.views.albums.label}</h2>
+      {artist.releases.map((g) => (
+        <Fragment key={g.kind}>
+          <h2 className="section-title">
+            {t.views.releaseKinds[g.kind]} <span className="section-count">{g.albums.length}</span>
+          </h2>
           <div className="album-grid">
-            {artist.albums.map((a) => (
+            {g.albums.map((a) => (
+              <AlbumCard key={a.id} album={a} playing={a.id === playingAlbumId} onOpen={onOpenAlbum} />
+            ))}
+          </div>
+        </Fragment>
+      ))}
+      {artist.appearsOn.length > 0 && (
+        <>
+          <h2 className="section-title">
+            {t.views.appearsOn} <span className="section-count">{artist.appearsOn.length}</span>
+          </h2>
+          <div className="album-grid">
+            {artist.appearsOn.map((a) => (
               <AlbumCard key={a.id} album={a} playing={a.id === playingAlbumId} onOpen={onOpenAlbum} />
             ))}
           </div>

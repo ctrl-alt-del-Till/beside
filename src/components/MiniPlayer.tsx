@@ -6,6 +6,7 @@ import { closeMiniPlayer, miniOnTop, quitApp, setMiniOnTop } from "../lib/mini";
 import { formatTime, nextTrack, previousTrack, seek, setVolume, togglePlay } from "../lib/player";
 import { usePlayer } from "../lib/usePlayer";
 import { ExplicitBadge } from "./ExplicitBadge";
+import { displayLines, useStreamTitle } from "../lib/radio";
 import { VinylIcon } from "./VinylIcon";
 
 /**
@@ -48,6 +49,7 @@ export function MiniPlayer() {
     setScrub(null);
   };
   const progressPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+  const lines = displayLines(track, useStreamTitle(track), t.radio.live);
 
   return (
     <div className="mini" data-tauri-drag-region>
@@ -57,12 +59,12 @@ export function MiniPlayer() {
       <div className="mini-main" data-tauri-drag-region>
         <div className="mini-head" data-tauri-drag-region>
           <div className="mini-text" data-tauri-drag-region>
-            <div className="mini-title" title={track?.title} data-tauri-drag-region>
-              {track?.title ?? t.player.nothing}
+            <div className="mini-title" title={lines.title ?? undefined} data-tauri-drag-region>
+              {lines.title ?? t.player.nothing}
               <ExplicitBadge explicit={track?.explicit} />
             </div>
-            <div className="mini-artist" title={track?.artist} data-tauri-drag-region>
-              {track?.artist ?? "—"}
+            <div className="mini-artist" title={lines.artist ?? undefined} data-tauri-drag-region>
+              {lines.artist ?? "—"}
             </div>
           </div>
           <div className="mini-window-buttons">
@@ -79,6 +81,13 @@ export function MiniPlayer() {
         </div>
         <div className="mini-progress">
           <span className="time">{formatTime(position)}</span>
+          {track?.live ? (
+            <>
+              <span className="live-line" aria-hidden="true" />
+              <span className="live-badge">{t.radio.live}</span>
+            </>
+          ) : (
+          <>
           <input
             type="range"
             min={0}
@@ -94,6 +103,8 @@ export function MiniPlayer() {
             aria-label={t.player.position}
           />
           <span className="time">{formatTime(duration)}</span>
+          </>
+          )}
         </div>
         <div className="mini-controls" data-tauri-drag-region>
           <button className="icon-btn" aria-label={t.player.previous} title={t.player.previous} onClick={previousTrack} disabled={!track}>

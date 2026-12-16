@@ -252,7 +252,10 @@ fn update_covers(
         progress(&ScanProgress { phase: ScanPhase::Covers, done, total });
     }
 
-    let mut stmt = conn.prepare("SELECT DISTINCT cover_path FROM albums WHERE cover_path <> ''")?;
+    // Album covers and radio station logos share the cache.
+    let mut stmt = conn.prepare(
+        "SELECT cover_path FROM albums WHERE cover_path <> '' UNION SELECT logo FROM radio_stations WHERE logo IS NOT NULL",
+    )?;
     let keep = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<HashSet<String>>>()?;
     covers::cleanup(cover_dir, &keep);
     Ok(false)
@@ -283,9 +286,9 @@ fn upsert_track(
             path, title, artist, album_artist, album, album_id, track_no, disc_no, year, genre,
             duration_ms, format, bitrate, sample_rate, bit_depth, bpm, musical_key, comment,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak,
-            added_at, file_size, file_mtime, rating, explicit
+            added_at, file_size, file_mtime, rating, explicit, release_type
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
+                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)
         ON CONFLICT(path) DO UPDATE SET
             title = excluded.title, artist = excluded.artist, album_artist = excluded.album_artist,
             album = excluded.album, album_id = excluded.album_id, track_no = excluded.track_no,
@@ -298,9 +301,19 @@ fn upsert_track(
             comment = excluded.comment,
             rg_track_gain = excluded.rg_track_gain, rg_track_peak = excluded.rg_track_peak,
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
-            file_size = excluded.file_size, file_mtime = excluded.file_mtime, explicit = excluded.explicit,
-            -- The file changed: its quality check no longer applies.
-            quality_at = NULL, dr = NULL, quality_cutoff = NULL, quality_bits = NULL, quality_verdict = NULL,
+            file_size = excluded.file_size, explicit = excluded.explicit,
+            release_type = excluded.release_type, file_mtime = excluded.file_mtime,
+            -- The file changed: its quality check no longer applies. A negative stored mtime only
+            -- forced a re-read (schema update) of an unchanged file.
+            quality_at = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
+                              THEN tracks.quality_at END,
+            dr = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size THEN tracks.dr END,
+            quality_cutoff = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
+                                  THEN tracks.quality_cutoff END,
+            quality_bits = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
+                                THEN tracks.quality_bits END,
+            quality_verdict = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
+                                   THEN tracks.quality_verdict END,
             -- The library's rating wins; a rating from the file only fills an empty one.
             rating = CASE WHEN tracks.rating = 0 THEN excluded.rating ELSE tracks.rating END",
     )?
@@ -308,7 +321,7 @@ fn upsert_track(
         file.path, m.title, m.artist, m.album_artist, m.album, album_id, m.track_no, m.disc_no, m.year,
         m.genre, m.duration_ms as i64, m.format, m.bitrate, m.sample_rate, m.bit_depth, m.bpm,
         m.musical_key, m.comment, m.rg_track_gain, m.rg_track_peak, m.rg_album_gain, m.rg_album_peak,
-        now, file.size, file.mtime, m.rating.unwrap_or(0), m.explicit,
+        now, file.size, file.mtime, m.rating.unwrap_or(0), m.explicit, m.release_type,
     ])?;
     Ok(())
 }
@@ -615,5 +628,28 @@ pub(crate) mod tests {
         crate::library::tag_writer::write_rating(&file, 5).unwrap();
         run(&mut conn, std::slice::from_ref(&music));
         assert_eq!(rating(&conn), 2);
+    }
+
+    #[test]
+    fn forced_reread_keeps_quality_but_a_changed_file_drops_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let music = dir.path().to_path_buf();
+        write_wav(&music.join("a.wav"), 8000);
+        let mut conn = db::open_in_memory().unwrap();
+        run(&mut conn, std::slice::from_ref(&music));
+        let dr = |c: &Connection| c.query_row("SELECT dr FROM tracks", [], |r| r.get::<_, Option<i64>>(0)).unwrap();
+        conn.execute("UPDATE tracks SET quality_at = 1, dr = 12", []).unwrap();
+
+        // Full rescan / schema update: re-read, file unchanged.
+        conn.execute("UPDATE tracks SET file_mtime = -file_mtime WHERE file_mtime > 0", []).unwrap();
+        let s = run(&mut conn, std::slice::from_ref(&music));
+        assert_eq!(s.updated, 1);
+        assert_eq!(dr(&conn), Some(12));
+        let mtime: i64 = conn.query_row("SELECT file_mtime FROM tracks", [], |r| r.get(0)).unwrap();
+        assert!(mtime > 0);
+
+        write_wav(&music.join("a.wav"), 16000);
+        run(&mut conn, std::slice::from_ref(&music));
+        assert_eq!(dr(&conn), None);
     }
 }
