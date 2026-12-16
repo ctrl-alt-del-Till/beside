@@ -166,7 +166,7 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - Spectrogram of any track in the detail panel.
 
 **Interface**
-- Dark design with an amber accent (switchable to pink or turquoise).
+- Dark design with an amber accent: pink, turquoise or any colour of your own, OLED black, compact lists, album headers tinted by the cover, and optionally an accent that follows the playing album.
 - English and German.
 - Checks for updates at startup (can be switched off) and installs them after you agree.
 - A search in the settings that also understands synonyms ("bit perfect" finds exclusive mode).
