@@ -164,6 +164,7 @@ pub fn run() {
             library::artist_info::artist_info,
             library::recommend::recommend_local,
             library::recommend::recommend_discover,
+            library::covers::cover_color,
             library::recommend::recommend_open_artist,
             library::artist_info::artist_open_link,
             library::discogs::discogs_status,

@@ -7,6 +7,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, Cloud, ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatTime } from "../lib/player";
+import { useAppearance } from "../lib/theme";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
 import { useScrollElement } from "../lib/scroll";
 import { formatWhen, isHiRes, isLossless, qualityText, type TrackRow } from "../lib/views";
@@ -127,6 +128,7 @@ export function TrackTable(props: Props) {
   }, [sorted, sort, props.discHeaders]);
 
   const ids = useMemo(() => sorted.map(rowKey), [sorted]);
+  const compact = useAppearance().density === "compact";
 
   // The list scrolls with the whole content area; measure where it starts in there.
   const listRef = useRef<HTMLDivElement>(null);
@@ -147,7 +149,7 @@ export function TrackTable(props: Props) {
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollEl,
-    estimateSize: (i) => (items[i].kind === "disc" ? 40 : ROW_HEIGHT),
+    estimateSize: (i) => (items[i].kind === "disc" ? 40 : ROW_HEIGHT) * (compact ? 0.75 : 1),
     overscan: 10,
     scrollMargin,
     getItemKey: (i) => {

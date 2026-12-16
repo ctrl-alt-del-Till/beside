@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useScrollElement } from "../lib/scroll";
+import { useAppearance } from "../lib/theme";
 
 interface Props<T> {
   items: T[];
@@ -10,7 +11,8 @@ interface Props<T> {
 }
 
 /** Fixed-height rows, virtualized against the scrolling content area. */
-export function VirtualList<T>({ items, rowHeight, getKey, renderRow }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight: comfortable, getKey, renderRow }: Props<T>) {
+  const rowHeight = useAppearance().density === "compact" ? Math.round(comfortable * 0.8) : comfortable;
   const scrollEl = useScrollElement();
   const ref = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);

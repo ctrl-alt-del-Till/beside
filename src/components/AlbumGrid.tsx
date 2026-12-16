@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listAlbums, type AlbumSummary } from "../lib/library";
 import { AlbumCard } from "./AlbumCard";
 import { useScrollElement } from "../lib/scroll";
+import { useAppearance } from "../lib/theme";
 
 interface Props {
   /** Reload trigger, changes after each scan. */
@@ -42,8 +43,9 @@ export function AlbumGrid({ revision, playingAlbumId, onOpen }: Props) {
     return () => ro.disconnect();
   }, [scrollEl]);
 
-  const columns = Math.max(1, Math.floor((width + GAP) / (MIN_CARD + GAP)));
-  const cardWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : MIN_CARD;
+  const minCard = useAppearance().density === "compact" ? 140 : MIN_CARD;
+  const columns = Math.max(1, Math.floor((width + GAP) / (minCard + GAP)));
+  const cardWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : minCard;
   const rowHeight = cardWidth + TEXT_HEIGHT + 24;
   const rows = Math.ceil(albums.length / columns);
 

@@ -2,8 +2,10 @@
   --accent: #f5a524;
   /* Derived from the accent, so every color scheme only sets --accent. */
   --accent-soft: color-mix(in srgb, var(--accent) 60%, white);
-  --accent-tint: color-mix(in srgb, var(--accent) 22%, #111113);
-  --accent-tint-weak: color-mix(in srgb, var(--accent) 14%, #111113);
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  --accent-tint-weak: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  /* Text on accent backgrounds; lib/theme.ts switches it to white for dark own accents. */
+  --on-accent: #111113;
   --bg: #111113;
   --surface: #18181b;
   --surface-hover: #202024;
@@ -23,9 +25,9 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Color schemes, chosen in the settings (html[data-theme]). */
-:root[data-theme="pink"] { --accent: #ff2e88; }
-:root[data-theme="turquoise"] { --accent: #3bd6c6; }
+/* Appearance, chosen in the settings (lib/theme.ts). The accent is set inline on <html>. */
+:root[data-bg="oled"] { --bg: #000; --surface: #0c0c0e; --surface-hover: #161619; --line: #1c1c20; }
+:root[data-bg="oled"] .track-row { border-bottom-color: #141417; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -185,7 +187,7 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 }
 .btn:hover:not(:disabled) { border-color: var(--text-muted); }
 .btn:disabled { opacity: 0.4; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #111113; font-weight: 600; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
 
 /* Dialog */
@@ -259,7 +261,7 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 .album-play {
   position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; padding-left: 3px;
-  background: var(--accent); color: #111113; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); cursor: pointer;
   opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
@@ -371,7 +373,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   margin-left: 6px; border-radius: 3px; background: #3a3a41; color: #c9c9cf;
   font-size: 10px; font-weight: 700; line-height: 1; vertical-align: 1px; cursor: default;
 }
-.track-row.playing .explicit-badge { color: var(--bg, #111113); background: var(--accent); }
+.track-row.playing .explicit-badge { color: var(--on-accent); background: var(--accent); }
 
 .stars { display: flex; }
 .star {
@@ -569,7 +571,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .picker-apply { display: flex; gap: 8px; margin-left: auto; }
 .picker-check {
   flex: none; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border-radius: 4px;
-  border: 1.5px solid #52525b; background: transparent; color: #111113; cursor: pointer;
+  border: 1.5px solid #52525b; background: transparent; color: var(--on-accent); cursor: pointer;
 }
 .picker-check:hover { border-color: var(--text-muted); }
 .picker-check.on, .picker-check.mixed { background: var(--accent); border-color: var(--accent); }
@@ -603,7 +605,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* ---------- Milestone 6b: drag & drop ---------- */
 .drag-ghost {
   position: fixed; top: -100px; left: 0; padding: 6px 12px; border-radius: 8px; max-width: 280px;
-  background: var(--accent); color: #111113; font: 600 13px "Inter Variable", Inter, sans-serif;
+  background: var(--accent); color: var(--on-accent); font: 600 13px "Inter Variable", Inter, sans-serif;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nav-item.drop-target, .sidebar-heading.drop-target { background: var(--accent-tint); color: var(--text); outline: 1px solid var(--accent); }
@@ -679,7 +681,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .tag-field.wide { grid-column: span 2; }
 .tag-field:last-child { grid-column: 1 / -1; }
 .tag-field .smart-input { min-width: 0; width: 100%; }
-.tag-field.dirty .smart-input { border-color: color-mix(in srgb, var(--accent) 50%, #111113); }
+.tag-field.dirty .smart-input { border-color: color-mix(in srgb, var(--accent) 50%, var(--bg)); }
 .tag-comment { height: auto; padding: 8px 10px; resize: vertical; line-height: 1.45; font: inherit; }
 .tag-cover { display: flex; flex-direction: column; gap: 8px; }
 .tag-cover-box {
@@ -699,6 +701,24 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .theme-option:hover { background: var(--surface-hover); }
 .theme-option.active { border-color: var(--accent); }
 .theme-swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.theme-options { flex-wrap: wrap; justify-content: flex-end; }
+/* The colour field lies invisibly over the whole chip, so a click opens the system colour picker. */
+.theme-custom { position: relative; }
+.theme-custom input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+
+/* Compact lists. */
+:root[data-density="compact"] .track-row { min-height: 36px; }
+:root[data-density="compact"] .disc-row { height: 32px; }
+:root[data-density="compact"] .folder-rows .list-row { height: 42px; }
+
+/* Album header tinted with the cover's main colour (--cover, set in AlbumView). */
+.album-view.tinted {
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--cover) 30%, var(--bg)) 0,
+    color-mix(in srgb, var(--cover) 10%, var(--bg)) 240px,
+    var(--bg) 360px) no-repeat;
+}
+.album-view.tinted .album-header-cover { box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
 
 /* ---------- Library Doctor & write history ---------- */
 .doctor-safety {
@@ -780,13 +800,13 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .station-art:hover { transform: translateY(-2px); border-color: #3a3a42; }
 .station-play {
   position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--accent); color: #111113; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); opacity: 0; translate: 0 6px; transition: opacity 0.18s, translate 0.18s;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); opacity: 0; translate: 0 6px; transition: opacity 0.18s, translate 0.18s;
 }
 .station-art:hover .station-play, .station-art:focus-visible .station-play { opacity: 1; translate: 0 0; }
 .station-card.playing .station-art { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 12px 32px color-mix(in srgb, var(--accent) 25%, transparent); }
 .station-live {
   position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 10px;
-  background: var(--accent); color: #111113; font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+  background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
 }
 .station-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: live-pulse 1.4s ease-in-out infinite; }
 @keyframes live-pulse { 50% { opacity: 0.25; } }
@@ -1011,7 +1031,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .carousel-btn.back { left: -6px; }
 .carousel-btn.forward { right: -6px; }
 .carousel:hover .carousel-btn, .carousel-btn:focus-visible { opacity: 1; scale: 1; }
-.carousel-btn:hover { background: var(--accent); border-color: var(--accent); color: #111113; scale: 1.06; }
+.carousel-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); scale: 1.06; }
 @media (hover: none) { .carousel-btn { opacity: 1; scale: 1; } }
 .rec-reason { margin-top: 4px; font-size: 12px; color: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-artists { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1100,7 +1120,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   border-radius: 13px; border: 1px solid var(--line); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .automix-toggle:hover { color: var(--text); border-color: var(--text-muted); }
-.automix-toggle.on { color: #111113; background: var(--accent); border-color: var(--accent); }
+.automix-toggle.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .automix-tag {
   margin-right: 6px; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 15px;
   background: var(--accent-tint); color: var(--accent-soft); vertical-align: 1px;

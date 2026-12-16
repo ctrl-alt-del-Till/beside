@@ -7,6 +7,7 @@ import { SignalPathButton } from "./SignalPath";
 import { openMiniPlayer } from "../lib/mini";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
+import { useCoverAccent } from "../lib/theme";
 import { Spectrum } from "./Spectrum";
 import { VinylIcon } from "./VinylIcon";
 import { displayLines, useStreamTitle } from "../lib/radio";
@@ -38,6 +39,7 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
   const [scrub, setScrub] = useState<number | null>(null);
   const position = scrub ?? player?.positionMs ?? 0;
 
+  useCoverAccent(track?.cover);
   const [volume, setLocalVolume] = useState(player?.volume ?? 0.8);
   const volumeTouched = useRef(false);
   useEffect(() => {

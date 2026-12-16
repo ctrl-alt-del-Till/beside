@@ -5,10 +5,10 @@ import "./styles.css";
 import App from "./App";
 import { MiniPlayer } from "./components/MiniPlayer";
 import { isMiniWindow } from "./lib/mini";
-import { applyTheme, loadTheme } from "./lib/theme";
+import { applyAppearance, loadAppearance } from "./lib/theme";
 
 // Before the first render, so the app never flashes in the wrong color.
-applyTheme(loadTheme());
+applyAppearance(loadAppearance());
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

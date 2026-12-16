@@ -7,6 +7,7 @@ import { formatTime, nextTrack, previousTrack, seek, setVolume, togglePlay } fro
 import { usePlayer } from "../lib/usePlayer";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { displayLines, useStreamTitle } from "../lib/radio";
+import { useCoverAccent } from "../lib/theme";
 import { VinylIcon } from "./VinylIcon";
 
 /**
@@ -16,6 +17,7 @@ import { VinylIcon } from "./VinylIcon";
 export function MiniPlayer() {
   const player = usePlayer();
   const track = player?.track ?? null;
+  useCoverAccent(track?.cover);
   const playing = player?.status === "playing";
   const duration = player?.durationMs ?? 0;
   const [scrub, setScrub] = useState<number | null>(null);

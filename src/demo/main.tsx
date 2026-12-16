@@ -3,7 +3,7 @@
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
-import { albums, COVERS, details, genreOf, history, LOSSY_SOURCE, NOW, rng, tracks } from "./data";
+import { albums, COVER_COLORS, COVERS, details, genreOf, history, LOSSY_SOURCE, NOW, rng, tracks } from "./data";
 import type { Period } from "../lib/stats";
 import type { TrackRow } from "../lib/views";
 
@@ -11,6 +11,10 @@ import type { TrackRow } from "../lib/views";
 const shot = new URLSearchParams(location.search).get("shot") ?? "albums";
 
 localStorage.setItem("ui.lang", "en");
+// `?look={"density":"compact",...}` tries appearance settings; otherwise the defaults.
+const look = new URLSearchParams(location.search).get("look");
+if (look) localStorage.setItem("ui.appearance", look);
+else localStorage.removeItem("ui.appearance");
 localStorage.setItem("ui.detail.open", ["dj", "quality", "spectrogram"].includes(shot) ? "1" : "0");
 localStorage.setItem("ui.detail.tab", shot === "dj" ? "dj" : "details");
 // Album table columns per shot (the DR column starts hidden in the app).
@@ -269,6 +273,7 @@ const handlers: Record<string, (args: never) => unknown> = {
   }),
   player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal, volumeFixed: false }),
   quality_status: () => ({ running: false, missing: 0 }),
+  cover_color: ({ key }: { key: string }) => COVER_COLORS.get(key) ?? null,
   matching_tracks: matchingTracks,
   quality_spectrogram: spectrogram,
   player_get_eq: () => ({ enabled: true, preampDb: 0, autoPreamp: true, gainsDb: [4, 3.5, 2, 0.5, -1, -1, 0, 1.5, 3, 3.5] }),
@@ -333,8 +338,8 @@ const { default: ReactDOM } = await import("react-dom/client");
 await import("@fontsource-variable/inter");
 await import("../styles.css");
 const { default: App } = await import("../App");
-const { applyTheme, loadTheme } = await import("../lib/theme");
-applyTheme(loadTheme());
+const { applyAppearance, loadAppearance } = await import("../lib/theme");
+applyAppearance(loadAppearance());
 
 const albumOf: Record<string, number> = { album: 1, playing: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
 const props: Parameters<typeof App>[0] =

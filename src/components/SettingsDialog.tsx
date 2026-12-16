@@ -32,7 +32,7 @@ import { analysisLabel, scanLabel } from "./ScanIndicator";
 import { SETTING_ANALYSIS_WRITE_TAGS } from "../lib/analysis";
 import { errorText } from "../lib/errors";
 import { appSettingGet, appSettingSet } from "../lib/views";
-import { applyTheme, loadTheme, THEMES } from "../lib/theme";
+import { saveAppearance, THEMES, tooDark, useAppearance, type Appearance } from "../lib/theme";
 import { KEY_FORMATS, loadKeyFormat, saveKeyFormat, type KeyFormat } from "../lib/keys";
 import { keepOpenWhileOverlay } from "../lib/modal";
 
@@ -153,7 +153,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
       <section className="settings-section">
         <h3>{t.settings.appearance}</h3>
         <LanguageSetting />
-        <ThemeSetting />
+        <AppearanceSettings />
         <KeyFormatSetting />
       </section>
 
@@ -352,29 +352,82 @@ function SwitchSetting({ settingKey, label, children }: { settingKey: string; la
   );
 }
 
-function ThemeSetting() {
-  const [theme, setTheme] = useState(loadTheme);
+function AppearanceSettings() {
+  const a = useAppearance();
+  const set = (change: Partial<Appearance>) => saveAppearance({ ...a, ...change });
   return (
-    <div className="setting-row">
-      <span>{t.settings.accent}</span>
-      <div className="theme-options" role="radiogroup" aria-label={t.settings.accent}>
-        {THEMES.map((th) => (
-          <button
-            key={th.id}
+    <>
+      <div className="setting-row">
+        <span>
+          {t.settings.accent}
+          {a.theme === "custom" && tooDark(a.custom) && <small>{t.settings.accentTooDark}</small>}
+        </span>
+        <div className="theme-options" role="radiogroup" aria-label={t.settings.accent}>
+          {THEMES.map((th) => (
+            <button
+              key={th.id}
+              role="radio"
+              aria-checked={a.theme === th.id}
+              className={`theme-option${a.theme === th.id ? " active" : ""}`}
+              onClick={() => set({ theme: th.id })}
+            >
+              <span className="theme-swatch" style={{ background: th.color }} />
+              {t.settings.themes[th.id]}
+            </button>
+          ))}
+          <label
             role="radio"
-            aria-checked={theme === th.id}
-            className={`theme-option${theme === th.id ? " active" : ""}`}
-            onClick={() => {
-              applyTheme(th.id);
-              setTheme(th.id);
-            }}
+            aria-checked={a.theme === "custom"}
+            className={`theme-option theme-custom${a.theme === "custom" ? " active" : ""}`}
+            title={t.settings.customAccent}
+            onClick={() => a.theme !== "custom" && set({ theme: "custom" })}
           >
-            <span className="theme-swatch" style={{ background: th.color }} />
-            {t.settings.themes[th.id]}
-          </button>
-        ))}
+            <span className="theme-swatch" style={{ background: a.custom }} />
+            {t.settings.themes.custom}
+            <input
+              type="color"
+              value={a.custom}
+              aria-label={t.settings.customAccent}
+              onChange={(e) => set({ theme: "custom", custom: e.target.value })}
+            />
+          </label>
+        </div>
       </div>
-    </div>
+      <label className="setting-row">
+        <span>
+          {t.settings.background}
+          <small>{t.settings.backgroundHint}</small>
+        </span>
+        <select value={a.background} onChange={(e) => set({ background: e.target.value as Appearance["background"] })}>
+          <option value="dark">{t.settings.backgrounds.dark}</option>
+          <option value="oled">{t.settings.backgrounds.oled}</option>
+        </select>
+      </label>
+      <label className="setting-row">
+        <span>
+          {t.settings.density}
+          <small>{t.settings.densityHint}</small>
+        </span>
+        <select value={a.density} onChange={(e) => set({ density: e.target.value as Appearance["density"] })}>
+          <option value="comfortable">{t.settings.densities.comfortable}</option>
+          <option value="compact">{t.settings.densities.compact}</option>
+        </select>
+      </label>
+      <label className="setting-row check">
+        <span>
+          {t.settings.coverHeader}
+          <small>{t.settings.coverHeaderHint}</small>
+        </span>
+        <input type="checkbox" checked={a.coverHeader} onChange={(e) => set({ coverHeader: e.target.checked })} />
+      </label>
+      <label className="setting-row check">
+        <span>
+          {t.settings.coverAccent}
+          <small>{t.settings.coverAccentHint}</small>
+        </span>
+        <input type="checkbox" checked={a.coverAccent} onChange={(e) => set({ coverAccent: e.target.checked })} />
+      </label>
+    </>
   );
 }
 

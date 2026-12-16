@@ -104,6 +104,74 @@ pub fn cleanup(cache_dir: &Path, keep: &HashSet<String>) {
     }
 }
 
+/// Main colour of a cached cover as `#rrggbb`, used to tint the album header and, optionally, the accent.
+pub fn color(cache_dir: &Path, key: &str) -> Option<String> {
+    if key.len() != 16 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let img = image::open(file_path(cache_dir, key, "s")).ok()?.to_rgb8();
+    let (r, g, b) = dominant(img.pixels().map(|p| (p[0], p[1], p[2])))?;
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+/// The colour that stands out: the most weighted hue bucket (12 buckets, saturated pixels count more),
+/// if it covers at least 3 % of the picture; otherwise the average grey. Near-black and near-white
+/// pixels (borders, backgrounds) are ignored; a picture made only of them has no colour.
+fn dominant(pixels: impl Iterator<Item = (u8, u8, u8)>) -> Option<(u8, u8, u8)> {
+    const BUCKETS: usize = 12;
+    let mut weight = [0f64; BUCKETS];
+    let mut count = [0u32; BUCKETS];
+    let mut sum = [[0f64; 3]; BUCKETS];
+    let (mut grey, mut grey_n, mut considered) = ([0f64; 3], 0u32, 0u32);
+    for (r, g, b) in pixels {
+        let (rf, gf, bf) = (r as f64 / 255.0, g as f64 / 255.0, b as f64 / 255.0);
+        let (max, min) = (rf.max(gf).max(bf), rf.min(gf).min(bf));
+        let l = (max + min) / 2.0;
+        if !(0.08..=0.94).contains(&l) {
+            continue;
+        }
+        considered += 1;
+        let s = if max == min { 0.0 } else { (max - min) / (1.0 - (2.0 * l - 1.0).abs()) };
+        if s < 0.18 {
+            grey = [grey[0] + rf, grey[1] + gf, grey[2] + bf];
+            grey_n += 1;
+            continue;
+        }
+        let d = max - min;
+        let h = if max == rf {
+            ((gf - bf) / d).rem_euclid(6.0)
+        } else if max == gf {
+            (bf - rf) / d + 2.0
+        } else {
+            (rf - gf) / d + 4.0
+        } / 6.0;
+        let i = ((h * BUCKETS as f64) as usize).min(BUCKETS - 1);
+        let w = s * (1.0 - (2.0 * l - 1.0).abs());
+        weight[i] += w;
+        count[i] += 1;
+        sum[i] = [sum[i][0] + rf * w, sum[i][1] + gf * w, sum[i][2] + bf * w];
+    }
+    if considered == 0 {
+        return None;
+    }
+    let to_u8 = |v: f64| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    let best = (0..BUCKETS).max_by(|&a, &b| weight[a].total_cmp(&weight[b]))?;
+    if count[best] as f64 >= considered as f64 * 0.03 && weight[best] > 0.0 {
+        let w = weight[best];
+        return Some((to_u8(sum[best][0] / w), to_u8(sum[best][1] / w), to_u8(sum[best][2] / w)));
+    }
+    (grey_n > 0).then(|| {
+        let n = grey_n as f64;
+        (to_u8(grey[0] / n), to_u8(grey[1] / n), to_u8(grey[2] / n))
+    })
+}
+
+#[tauri::command]
+pub async fn cover_color(key: String, lib: tauri::State<'_, super::Library>) -> Result<Option<String>, String> {
+    let dir = lib.cover_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || color(&dir, &key)).await.map_err(|e| e.to_string())
+}
+
 /// Stable 64-bit FNV-1a hash (std's hasher is not guaranteed stable across releases).
 fn fnv1a64(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
@@ -154,6 +222,24 @@ mod tests {
         assert_eq!(folder_image(dir.path()).unwrap().file_name().unwrap(), "Folder.JPG");
         fs::write(dir.path().join("cover.png"), png(10, 10)).unwrap();
         assert_eq!(folder_image(dir.path()).unwrap().file_name().unwrap(), "cover.png");
+    }
+
+    #[test]
+    fn dominant_colour_prefers_the_vivid_part() {
+        // 80 % white background, 20 % red: the red wins, the white is ignored.
+        let px = std::iter::repeat_n((255, 255, 255), 80).chain(std::iter::repeat_n((200, 30, 30), 20));
+        let (r, g, b) = dominant(px).unwrap();
+        assert!(r > 150 && g < 60 && b < 60, "{r} {g} {b}");
+    }
+
+    #[test]
+    fn dominant_colour_of_grey_and_black_covers() {
+        let grey = std::iter::repeat_n((120, 120, 120), 50);
+        assert_eq!(dominant(grey), Some((120, 120, 120)));
+        assert_eq!(dominant(std::iter::repeat_n((0, 0, 0), 50)), None);
+        // A few coloured specks on grey do not count.
+        let specks = std::iter::repeat_n((120, 120, 120), 99).chain(std::iter::once((0, 0, 255)));
+        assert_eq!(dominant(specks), Some((120, 120, 120)));
     }
 
     #[test]

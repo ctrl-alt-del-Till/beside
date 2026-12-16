@@ -112,6 +112,8 @@ function coverSvg(a: AlbumSeed, index: number): string {
 
 /** Cover key → data URI (the app asks for `${key}_${size}.jpg`). */
 export const COVERS = new Map<string, string>();
+/** Cover key → main colour (what the backend's `cover_color` would find). */
+export const COVER_COLORS = new Map<string, string>();
 
 export const albums: AlbumSummary[] = [];
 export const tracks: TrackRow[] = [];
@@ -121,6 +123,7 @@ ALBUMS.forEach((a, i) => {
   const id = i + 1;
   const key = `demo${id}`;
   COVERS.set(key, coverSvg(a, i));
+  COVER_COLORS.set(key, a.colors[0]);
   const r = rng(id * 31);
   const titles =
     a.tracks ?? Array.from({ length: 8 + Math.floor(r() * 5) }, () => `${WORDS_A[Math.floor(r() * WORDS_A.length)]} ${WORDS_B[Math.floor(r() * WORDS_B.length)]}`);

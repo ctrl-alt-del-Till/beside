@@ -2,10 +2,11 @@ import { Recommendations } from "./Recommendations";
 import { DrBadge } from "./QualityInfo";
 import { t } from "../i18n";
 import { Activity, AlertTriangle, CheckCircle2, Disc3, ListPlus, Loader2, Play, Shuffle, Tags } from "lucide-react";
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "../lib/app";
 import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
+import { useAppearance, useCoverColor } from "../lib/theme";
 import { isSuspicious, qualityStart } from "../lib/quality";
 import { playTracks } from "../lib/player";
 import { formatLongDuration, formatRating, getAlbum, type AlbumDetail, type AlbumRating, type TrackRow } from "../lib/views";
@@ -51,6 +52,8 @@ export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }
     [],
   );
   const onAlbumRating = useCallback((rating: AlbumRating) => setAlbum((a) => a && { ...a, rating }), []);
+  const appearance = useAppearance();
+  const tint = useCoverColor(album?.cover, appearance.coverHeader);
 
   if (missing) {
     return (
@@ -74,7 +77,7 @@ export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }
   const checkQuality = () => qualityStart(ids).then(() => app.toast(t.menu.checkQualityStarted), (e) => app.toast(errorText(e)));
 
   return (
-    <section className="view album-view">
+    <section className={`view album-view${tint ? " tinted" : ""}`} style={tint ? ({ "--cover": tint } as CSSProperties) : undefined}>
       <header className="album-header">
         <div className="album-header-cover">
           {album.cover ? <img src={coverUrl(album.cover)} alt="" draggable={false} /> : <Disc3 size={72} strokeWidth={1} />}
