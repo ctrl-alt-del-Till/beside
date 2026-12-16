@@ -18,15 +18,25 @@ export function Carousel({ className = "", children }: { className?: string; chi
     setEdges({ start: el.scrollLeft <= 2, end: el.scrollLeft >= max - 2 });
   }, []);
 
+  // Set up once: size changes of the row and its items, and items coming or going, update the edges.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    update();
     const ro = new ResizeObserver(update);
-    ro.observe(el);
-    for (const child of el.children) ro.observe(child);
-    return () => ro.disconnect();
-  }, [update, children]);
+    const observeAll = () => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const child of el.children) ro.observe(child);
+      update();
+    };
+    observeAll();
+    const mo = new MutationObserver(observeAll);
+    mo.observe(el, { childList: true });
+    return () => {
+      mo.disconnect();
+      ro.disconnect();
+    };
+  }, [update]);
 
   const page = (dir: 1 | -1) => {
     const el = ref.current;

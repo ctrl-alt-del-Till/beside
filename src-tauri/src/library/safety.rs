@@ -111,7 +111,8 @@ fn replace_file(from: &Path, to: &Path) -> Result<(), String> {
 struct Entry {
     track_id: Option<i64>,
     path: PathBuf,
-    backup: PathBuf,
+    /// None: the file did not exist before (a new sidecar); undo deletes it.
+    backup: Option<PathBuf>,
     size_after: i64,
     mtime_after: i64,
     summary: String,
@@ -192,7 +193,7 @@ impl Batch {
         // The file is written: record it even if its stamp cannot be read (undo then asks first).
         let (size_after, mtime_after) = stamp(path).unwrap_or((-1, -1));
         self.entries.retain(|e| e.path != path);
-        self.entries.push(Entry { track_id, path: path.to_path_buf(), backup: backup.clone(), size_after, mtime_after, summary: summary.to_string() });
+        self.entries.push(Entry { track_id, path: path.to_path_buf(), backup: Some(backup.clone()), size_after, mtime_after, summary: summary.to_string() });
         if !self.keep {
             // Only needed during the write: never more than one file's copy on disk.
             let _ = std::fs::remove_file(&backup);
@@ -203,6 +204,35 @@ impl Batch {
             for b in self.backups.values() {
                 let _ = std::fs::remove_file(b);
             }
+        }
+        Ok(())
+    }
+
+    /// Writes a small file next to a song (a `.lrc`): an existing one is backed up first, a new
+    /// one is recorded as created, so undo deletes it again. No audio check (it is not audio).
+    pub fn write_sidecar(&mut self, track_id: Option<i64>, path: &Path, contents: &[u8], summary: &str) -> Result<(), String> {
+        // Created earlier in this batch: it stays "created" (undo deletes it).
+        let created_before = self.entries.iter().any(|e| e.path == path && e.backup.is_none());
+        let backup = if created_before || !path.exists() {
+            None
+        } else {
+            Some(match self.backups.get(path) {
+                Some(b) => b.clone(),
+                None => {
+                    let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+                    let b = self.dir.join(format!("{}.{ext}", self.backups.len() + 1));
+                    self.bytes += std::fs::copy(path, &b).map_err(|e| err("safety.backup", e))?;
+                    self.backups.insert(path.to_path_buf(), b.clone());
+                    b
+                }
+            })
+        };
+        std::fs::write(path, contents).map_err(|e| err("lyrics.lrc_write", e))?;
+        let (size_after, mtime_after) = stamp(path).unwrap_or((-1, -1));
+        self.entries.retain(|e| e.path != path);
+        self.entries.push(Entry { track_id, path: path.to_path_buf(), backup: backup.clone(), size_after, mtime_after, summary: summary.to_string() });
+        if let (false, Some(b)) = (self.keep, &backup) {
+            let _ = std::fs::remove_file(b);
         }
         Ok(())
     }
@@ -241,7 +271,7 @@ impl Batch {
                     self.id,
                     e.track_id,
                     e.path.to_string_lossy(),
-                    e.backup.to_string_lossy(),
+                    e.backup.as_ref().map(|b| b.to_string_lossy().into_owned()).unwrap_or_default(),
                     e.size_after,
                     e.mtime_after,
                     e.summary
@@ -283,6 +313,19 @@ pub fn undo(c: &Connection, batch_id: i64, force: bool) -> Result<(UndoResult, V
     for (path, backup, size, mtime) in rows {
         let (p, b) = (PathBuf::from(&path), PathBuf::from(&backup));
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(path.clone());
+        if backup.is_empty() {
+            // Created by the batch (a new `.lrc`): undo removes it, unless changed since.
+            if !force && p.exists() && stamp(&p).ok() != Some((size, mtime)) {
+                result.conflicts.push(name);
+                continue;
+            }
+            match std::fs::remove_file(&p) {
+                Ok(()) => result.restored += 1,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => result.restored += 1,
+                Err(e) => result.failed.push(format!("{name}: {e}")),
+            }
+            continue;
+        }
         if !b.exists() {
             result.failed.push(format!("{name}: {}", err0("safety.backup_missing")));
             continue;
@@ -605,6 +648,25 @@ mod tests {
         assert_eq!(std::fs::read_dir(&b.dir).unwrap().count(), 0, "no copies left on disk");
         assert_eq!(b.entries.len(), 2, "both writes recorded");
         drop(b);
+    }
+
+    #[test]
+    fn sidecars_are_backed_up_or_removed_again_on_undo() {
+        let dir = tempfile::tempdir().unwrap();
+        let (new_lrc, old_lrc) = (dir.path().join("a.lrc"), dir.path().join("b.lrc"));
+        std::fs::write(&old_lrc, b"[00:01.00]old").unwrap();
+        let c = db::open_in_memory().unwrap();
+        let mut b = batch(&c, dir.path());
+        b.write_sidecar(None, &new_lrc, b"[00:01.00]new", "lrc").unwrap();
+        b.write_sidecar(None, &old_lrc, b"[00:01.00]replaced", "lrc").unwrap();
+        // Written twice in one batch: still "created", undo must delete it.
+        b.write_sidecar(None, &new_lrc, b"[00:01.00]newer", "lrc").unwrap();
+        let id = b.id;
+        b.record(&c).unwrap();
+        let (r, _) = undo(&c, id, false).unwrap();
+        assert_eq!(r.restored, 2, "{r:?}");
+        assert!(!new_lrc.exists(), "created sidecar removed");
+        assert_eq!(std::fs::read(&old_lrc).unwrap(), b"[00:01.00]old", "existing one restored");
     }
 
     #[test]

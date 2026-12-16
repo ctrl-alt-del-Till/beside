@@ -85,6 +85,13 @@ pub fn is_valid_file_name(name: &str) -> bool {
         && SIZES.iter().any(|(_, s)| rest == format!("{s}.jpg"))
 }
 
+/// Deletes all cached sizes of one key.
+pub fn remove(cache_dir: &Path, key: &str) {
+    for &(_, suffix) in SIZES {
+        let _ = fs::remove_file(file_path(cache_dir, key, suffix));
+    }
+}
+
 /// Deletes cached files whose key is not in `keep`.
 pub fn cleanup(cache_dir: &Path, keep: &HashSet<String>) {
     let Ok(entries) = fs::read_dir(cache_dir) else { return };

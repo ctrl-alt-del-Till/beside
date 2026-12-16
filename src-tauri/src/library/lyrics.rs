@@ -354,16 +354,17 @@ pub struct SaveItem {
     pub synced: Option<String>,
 }
 
-/// Writes the lyrics into the files' tags and, if enabled, synced lyrics as `.lrc` next to them.
-pub fn save_one(path: &Path, item: &SaveItem, write_lrc: bool) -> Result<(), String> {
+/// Writes the lyrics into the file's tag (the `.lrc` next to it goes through the batch).
+pub fn save_one(path: &Path, item: &SaveItem) -> Result<(), String> {
     if crate::navidrome::is_remote(&path.to_string_lossy()) {
         return Err(crate::errors::err0("navidrome.read_only"));
     }
-    super::tag_writer::write_lyrics(path, Some(&item.plain))?;
-    if write_lrc && let Some(s) = item.synced.as_deref().filter(|s| looks_like_lrc(s)) {
-        std::fs::write(lrc_path(path), s).map_err(|e| crate::errors::err("lyrics.lrc_write", e))?;
-    }
-    Ok(())
+    super::tag_writer::write_lyrics(path, Some(&item.plain))
+}
+
+/// Contents for a `.lrc` next to the song: only real synced lyrics.
+pub fn lrc_contents(item: &SaveItem) -> Option<&str> {
+    item.synced.as_deref().filter(|s| looks_like_lrc(s))
 }
 
 #[tauri::command]
@@ -377,9 +378,9 @@ pub async fn lyrics_save(items: Vec<SaveItem>, lib: State<'_, Library>) -> Resul
         let mut result = EditResult { written: 0, failed: Vec::new() };
         for item in &items {
             let Some(t) = refs.iter().find(|t| t.id == item.track_id) else { continue };
-            let saved = batch.write(Some(t.id), &t.path, "lyrics", |p| save_one(p, item, false)).and_then(|()| {
-                match item.synced.as_deref().filter(|s| write_lrc && looks_like_lrc(s)) {
-                    Some(s) => std::fs::write(lrc_path(&t.path), s).map_err(|e| crate::errors::err("lyrics.lrc_write", e)),
+            let saved = batch.write(Some(t.id), &t.path, "lyrics", |p| save_one(p, item)).and_then(|()| {
+                match lrc_contents(item).filter(|_| write_lrc) {
+                    Some(s) => batch.write_sidecar(Some(t.id), &lrc_path(&t.path), s.as_bytes(), "lrc"),
                     None => Ok(()),
                 }
             });
@@ -528,13 +529,13 @@ mod tests {
         write_wav(&path);
         let item = SaveItem { track_id: 1, plain: "Zeile 1\nZeile 2".into(), synced: Some("[00:01.00]Zeile 1\n[00:03.50]Zeile 2".into()) };
 
-        save_one(&path, &item, false).unwrap();
+        save_one(&path, &item).unwrap();
         assert!(!lrc_path(&path).exists());
         let l = read_lyrics(&path);
         assert_eq!(l.plain.as_deref(), Some("Zeile 1\nZeile 2"));
         assert!(l.lines.is_empty());
 
-        save_one(&path, &item, true).unwrap();
+        std::fs::write(lrc_path(&path), lrc_contents(&item).unwrap()).unwrap();
         let l = read_lyrics(&path);
         assert_eq!(l.plain.as_deref(), Some("Zeile 1\nZeile 2"));
         assert_eq!(l.lines.len(), 2);

@@ -613,6 +613,7 @@ export const de = {
       country: "Land",
       cover: "Cover",
       lyrics: "Songtext",
+      lrc: ".lrc-Datei",
     },
   },
 

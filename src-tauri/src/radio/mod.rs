@@ -287,9 +287,24 @@ pub async fn radio_add(station: Station, favicon: Option<String>, lib: State<'_,
     lib.with_conn(|c| get(c, id))?.ok_or_else(|| err0("radio.unknown_station"))
 }
 
+/// Removes a station; its logo goes too, unless another station or an album uses the same image.
 #[tauri::command]
 pub fn radio_remove(id: i64, lib: State<'_, Library>) -> Result<(), String> {
-    lib.with_conn(|c| c.execute("DELETE FROM radio_stations WHERE id = ?1", [id]).map(|_| ()))
+    let orphan = lib.with_conn(|c| {
+        let logo: Option<String> = c.query_row("SELECT logo FROM radio_stations WHERE id = ?1", [id], |r| r.get(0)).optional()?.flatten();
+        c.execute("DELETE FROM radio_stations WHERE id = ?1", [id])?;
+        let Some(logo) = logo else { return Ok(None) };
+        let used: bool = c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM radio_stations WHERE logo = ?1) OR EXISTS(SELECT 1 FROM albums WHERE cover_path = ?1)",
+            [&logo],
+            |r| r.get(0),
+        )?;
+        Ok((!used).then_some(logo))
+    })?;
+    if let Some(key) = orphan.filter(|k| crate::library::covers::is_valid_file_name(&format!("{k}_l.jpg"))) {
+        crate::library::covers::remove(&lib.cover_dir, &key);
+    }
+    Ok(())
 }
 
 #[tauri::command]

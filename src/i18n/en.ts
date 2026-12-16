@@ -598,6 +598,7 @@ export const en: Messages = {
       country: "Country",
       cover: "Cover",
       lyrics: "Lyrics",
+      lrc: ".lrc file",
     },
   },
 
