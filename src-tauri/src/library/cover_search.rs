@@ -5,14 +5,13 @@
 
 use crate::util::url_encode as enc;
 use super::edit::EditResult;
-use super::scanner::Scope;
 use super::tag_writer::{CoverChange, TagChanges, write_tags};
 use super::Library;
 use crate::errors::{err, err0};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 const MB: &str = "https://musicbrainz.org/ws/2/release";
 const CAA: &str = "https://coverartarchive.org/release";
@@ -298,9 +297,9 @@ pub async fn cover_apply(source: Source, id: String, track_ids: Vec<i64>, app: A
         Source::Musicbrainz => None,
     };
     let paths = context(&lib, &track_ids)?.paths;
-    let label = super::edit::batch_label(&paths.iter().map(PathBuf::from).collect::<Vec<_>>());
-    let mut batch = super::safety::Batch::begin(&lib, "cover", &label)?;
-    let (result, mut dirs, batch) = tauri::async_runtime::spawn_blocking(move || -> Result<(EditResult, Vec<PathBuf>, super::safety::Batch), String> {
+    let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    let label = super::edit::batch_label(&paths);
+    super::safety::run(&app, "cover", &label, move |w| {
         let bytes = match token {
             Some(token) => discogs_cover(&id, &token)?,
             None => caa_cover(&id)?,
@@ -309,36 +308,12 @@ pub async fn cover_apply(source: Source, id: String, track_ids: Vec<i64>, app: A
             return Err(err0("cover.no_art"));
         }
         let cover = CoverChange::Set(bytes);
-        let mut result = EditResult { written: 0, failed: Vec::new() };
-        let mut dirs = Vec::new();
         for path in &paths {
-            let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            if crate::navidrome::is_remote(path) {
-                result.failed.push(format!("{name}: {}", err0("navidrome.read_only")));
-                continue;
-            }
-            let p = PathBuf::from(path);
-            match batch.write(None, &p, "cover", |p| write_tags(p, &TagChanges::default(), &cover)) {
-                Ok(()) => {
-                    result.written += 1;
-                    if let Some(d) = p.parent() {
-                        dirs.push(d.to_path_buf());
-                    }
-                }
-                Err(e) => result.failed.push(format!("{name}: {e}")),
-            }
+            w.write(None, path, "cover", |p| write_tags(p, &TagChanges::default(), &cover));
         }
-        Ok((result, dirs, batch))
+        Ok(())
     })
     .await
-    .map_err(|e| e.to_string())??;
-    batch.finish(&lib)?;
-    if !dirs.is_empty() {
-        dirs.sort();
-        dirs.dedup();
-        app.state::<Library>().request_scan(app.clone(), Scope::Subtrees(dirs));
-    }
-    Ok(result)
 }
 
 #[cfg(test)]

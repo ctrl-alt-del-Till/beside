@@ -12,7 +12,7 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 #[derive(Debug, Clone)]
 struct Row {
@@ -454,35 +454,15 @@ pub async fn doctor_apply(label: String, items: Vec<ApplyItem>, app: AppHandle, 
         }
         Ok(m)
     })?;
-    let mut batch = super::safety::Batch::begin(&lib, "doctor", &label)?;
-    let (result, dirs, batch) = tauri::async_runtime::spawn_blocking(move || {
-        let mut result = super::edit::EditResult { written: 0, failed: Vec::new() };
-        let mut dirs = Vec::new();
+    super::safety::run(&app, "doctor", &label, move |w| {
         for item in &items {
             let Some(path) = paths.get(&item.track_id) else { continue };
             let summary = item.changes.summary(&CoverChange::Keep);
-            match batch.write(Some(item.track_id), path, &summary, |p| write_tags(p, &item.changes, &CoverChange::Keep)) {
-                Ok(()) => {
-                    result.written += 1;
-                    if let Some(d) = path.parent() {
-                        dirs.push(d.to_path_buf());
-                    }
-                }
-                Err(e) => result.failed.push(format!("{}: {e}", file_name(&path.to_string_lossy()))),
-            }
+            w.write(Some(item.track_id), path, &summary, |p| write_tags(p, &item.changes, &CoverChange::Keep));
         }
-        (result, dirs, batch)
+        Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?;
-    batch.finish(&lib)?;
-    if !dirs.is_empty() {
-        let mut dirs = dirs;
-        dirs.sort();
-        dirs.dedup();
-        app.state::<Library>().request_scan(app.clone(), super::scanner::Scope::Subtrees(dirs));
-    }
-    Ok(result)
 }
 
 #[cfg(test)]

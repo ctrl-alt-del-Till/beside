@@ -3,14 +3,13 @@
 //! writing goes through `tag_writer` (see `discogs_apply`).
 
 use super::edit::EditResult;
-use super::scanner::Scope;
 use super::tag_writer::{CoverChange, TagChanges, write_tags};
 use super::Library;
 use crate::errors::{err, err0};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 const API: &str = "https://api.discogs.com";
 const SETTING_ACCOUNT: &str = "discogs.account";
@@ -630,42 +629,22 @@ pub async fn discogs_apply(
     let ids: Vec<i64> = items.iter().map(|i| i.track_id).collect();
     let refs = tracks(&lib, &ids)?;
     let paths: Vec<PathBuf> = refs.iter().map(|t| t.path.clone()).collect();
-    let mut batch = super::safety::Batch::begin(&lib, "discogs", &super::edit::batch_label(&paths))?;
-    let (result, dirs, batch) = tauri::async_runtime::spawn_blocking(move || -> Result<(EditResult, Vec<PathBuf>, super::safety::Batch), String> {
+    super::safety::run(&app, "discogs", &super::edit::batch_label(&paths), move |w| {
         let cover = match cover_url {
             Some(url) => CoverChange::Set(UreqHttp::new().bytes(&url, &token)?),
             None => CoverChange::Keep,
         };
-        let mut result = EditResult { written: 0, failed: Vec::new() };
-        let mut dirs = Vec::new();
         for item in &items {
             let Some(t) = refs.iter().find(|t| t.id == item.track_id) else { continue };
             if item.changes.is_empty() && cover == CoverChange::Keep {
                 continue;
             }
             let summary = item.changes.summary(&cover);
-            match batch.write(Some(t.id), &t.path, &summary, |p| write_tags(p, &item.changes, &cover)) {
-                Ok(()) => {
-                    result.written += 1;
-                    if let Some(d) = t.path.parent() {
-                        dirs.push(d.to_path_buf());
-                    }
-                }
-                Err(e) => {
-                    let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    result.failed.push(format!("{name}: {e}"));
-                }
-            }
+            w.write(Some(t.id), &t.path, &summary, |p| write_tags(p, &item.changes, &cover));
         }
-        Ok((result, dirs, batch))
+        Ok(())
     })
     .await
-    .map_err(|e| e.to_string())??;
-    batch.finish(&lib)?;
-    if !dirs.is_empty() {
-        app.state::<Library>().request_scan(app.clone(), Scope::Subtrees(dirs));
-    }
-    Ok(result)
 }
 
 #[cfg(test)]

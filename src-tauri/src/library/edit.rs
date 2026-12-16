@@ -1,12 +1,11 @@
 //! Tag editing commands: edit fields and cover of one or many files, cover previews, settings.
 
-use super::scanner::Scope;
 use super::tag_writer::{CoverChange, TagChanges, write_tags};
 use super::{Library, SETTING_WRITE_BACK};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,30 +59,14 @@ pub async fn edit_tags(
         }
     }
     let label = batch_label(&paths);
-    let mut batch = super::safety::Batch::begin(&lib, "edit", &label)?;
     let summary = changes.summary(&cover);
-    let (written, failed, dirs, batch) = tauri::async_runtime::spawn_blocking(move || {
-        let (mut written, mut failed, mut dirs) = (0, Vec::new(), Vec::new());
+    super::safety::run(&app, "edit", &label, move |w| {
         for path in &paths {
-            match batch.write(None, path, &summary, |p| write_tags(p, &changes, &cover)) {
-                Ok(()) => {
-                    written += 1;
-                    if let Some(d) = path.parent() {
-                        dirs.push(d.to_path_buf());
-                    }
-                }
-                Err(e) => failed.push(format!("{}: {e}", file_name(path))),
-            }
+            w.write(None, path, &summary, |p| write_tags(p, &changes, &cover));
         }
-        (written, failed, dirs, batch)
+        Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?;
-    batch.finish(&lib)?;
-    if !dirs.is_empty() {
-        app.state::<Library>().request_scan(app.clone(), Scope::Subtrees(dirs));
-    }
-    Ok(EditResult { written, failed })
 }
 
 /// Name for the write history: the album folder for files from one folder, else the first file

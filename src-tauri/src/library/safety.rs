@@ -282,6 +282,78 @@ impl Batch {
     }
 }
 
+// ---------- running a batch ----------
+
+/// Writes the files of one batch for a command and collects the outcome per file.
+pub struct Writer {
+    batch: Batch,
+    result: super::edit::EditResult,
+    dirs: Vec<PathBuf>,
+}
+
+impl Writer {
+    /// Writes one file through the safety net; a failure is noted, the batch goes on.
+    pub fn write(&mut self, track_id: Option<i64>, path: &Path, summary: &str, write: impl FnOnce(&Path) -> Result<(), String>) {
+        let r = self.batch.write(track_id, path, summary, write);
+        self.done(path, r);
+    }
+
+    /// Like `write`, but leaves noting the outcome to the caller (`done`), for steps that belong together.
+    pub fn try_write(&mut self, track_id: Option<i64>, path: &Path, summary: &str, write: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+        self.batch.write(track_id, path, summary, write)
+    }
+
+    /// A small file next to a song (see `Batch::write_sidecar`).
+    pub fn write_sidecar(&mut self, track_id: Option<i64>, path: &Path, contents: &[u8], summary: &str) -> Result<(), String> {
+        self.batch.write_sidecar(track_id, path, contents, summary)
+    }
+
+    /// Notes the outcome for one song file.
+    pub fn done(&mut self, path: &Path, result: Result<(), String>) {
+        match result {
+            Ok(()) => {
+                self.result.written += 1;
+                if let Some(d) = path.parent() {
+                    self.dirs.push(d.to_path_buf());
+                }
+            }
+            Err(e) => {
+                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+                self.result.failed.push(format!("{name}: {e}"));
+            }
+        }
+    }
+}
+
+/// Runs `work` as one batch in the background: the batch is always finished (recorded, or
+/// removed again if nothing was written, even when `work` fails early, e.g. a download), and the
+/// folders of written files are rescanned. `label` names the batch in the write history.
+pub async fn run(
+    app: &tauri::AppHandle,
+    source: &str,
+    label: &str,
+    work: impl FnOnce(&mut Writer) -> Result<(), String> + Send + 'static,
+) -> Result<super::edit::EditResult, String> {
+    use tauri::Manager;
+    let lib = app.state::<Library>();
+    let batch = Batch::begin(&lib, source, label)?;
+    let (writer, outcome) = tauri::async_runtime::spawn_blocking(move || {
+        let mut w = Writer { batch, result: super::edit::EditResult { written: 0, failed: Vec::new() }, dirs: Vec::new() };
+        let outcome = work(&mut w);
+        (w, outcome)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Writer { batch, result, mut dirs } = writer;
+    batch.finish(&lib)?;
+    if !dirs.is_empty() {
+        dirs.sort();
+        dirs.dedup();
+        lib.request_scan(app.clone(), super::scanner::Scope::Subtrees(dirs));
+    }
+    outcome.map(|()| result)
+}
+
 // ---------- undo ----------
 
 #[derive(Debug, Serialize, Default, PartialEq)]

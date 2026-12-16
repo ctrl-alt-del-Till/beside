@@ -368,36 +368,24 @@ pub fn lrc_contents(item: &SaveItem) -> Option<&str> {
 }
 
 #[tauri::command]
-pub async fn lyrics_save(items: Vec<SaveItem>, lib: State<'_, Library>) -> Result<EditResult, String> {
+pub async fn lyrics_save(items: Vec<SaveItem>, app: AppHandle, lib: State<'_, Library>) -> Result<EditResult, String> {
     let write_lrc = lib.setting(SETTING_WRITE_LRC).as_deref() == Some("1");
     let ids: Vec<i64> = items.iter().map(|i| i.track_id).collect();
     let refs = tracks(&lib, &ids)?;
     let paths: Vec<PathBuf> = refs.iter().map(|t| t.path.clone()).collect();
-    let mut batch = super::safety::Batch::begin(&lib, "lyrics", &super::edit::batch_label(&paths))?;
-    let (result, batch) = tauri::async_runtime::spawn_blocking(move || {
-        let mut result = EditResult { written: 0, failed: Vec::new() };
+    super::safety::run(&app, "lyrics", &super::edit::batch_label(&paths), move |w| {
         for item in &items {
             let Some(t) = refs.iter().find(|t| t.id == item.track_id) else { continue };
-            let saved = batch.write(Some(t.id), &t.path, "lyrics", |p| save_one(p, item)).and_then(|()| {
-                match lrc_contents(item).filter(|_| write_lrc) {
-                    Some(s) => batch.write_sidecar(Some(t.id), &lrc_path(&t.path), s.as_bytes(), "lrc"),
-                    None => Ok(()),
-                }
+            // Tag and `.lrc` belong together: one outcome per song.
+            let saved = w.try_write(Some(t.id), &t.path, "lyrics", |p| save_one(p, item)).and_then(|()| match lrc_contents(item).filter(|_| write_lrc) {
+                Some(s) => w.write_sidecar(Some(t.id), &lrc_path(&t.path), s.as_bytes(), "lrc"),
+                None => Ok(()),
             });
-            match saved {
-                Ok(()) => result.written += 1,
-                Err(e) => {
-                    let name = t.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    result.failed.push(format!("{name}: {e}"));
-                }
-            }
+            w.done(&t.path, saved);
         }
-        (result, batch)
+        Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?;
-    batch.finish(&lib)?;
-    Ok(result)
 }
 
 #[tauri::command]
