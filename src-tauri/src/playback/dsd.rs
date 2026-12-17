@@ -315,12 +315,39 @@ impl Halver {
         if self.odd {
             return None;
         }
+        // Oldest sample first, without a modulo per tap (this loop dominates the conversion).
+        let (newer, older) = self.history.split_at(self.pos);
         let mut acc = 0.0;
-        for (k, t) in self.taps.iter().enumerate() {
-            acc += t * self.history[(self.pos + k) % n];
+        for (t, x) in self.taps.iter().zip(older.iter().chain(newer)) {
+            acc += t * x;
         }
         Some(acc)
     }
+}
+
+/// First stage: keeps everything below ~0.4 of its output Nyquist band edge.
+fn first_stage() -> ByteFir {
+    ByteFir::new(16, 0.45 / 8.0)
+}
+
+/// The halving stages from the first stage's output down to `target` Hz.
+fn halving_stages(dsd_rate: u32, target: u32) -> Vec<Halver> {
+    let stages = (dsd_rate / 8 / target).max(1).trailing_zeros() as usize;
+    (0..stages)
+        .map(|i| {
+            let last = i + 1 == stages;
+            // The last stage sets the final band: flat to ~0.43 × its output rate.
+            if last { Halver::new(127, 0.225) } else { Halver::new(63, 0.21) }
+        })
+        .collect()
+}
+
+/// Sends a sample through all halving stages; a result comes out every 2^stages calls.
+fn halve(stages: &mut [Halver], mut x: f32) -> Option<f32> {
+    for h in stages {
+        x = h.push(x)?;
+    }
+    Some((x * GAIN).clamp(-1.0, 1.0))
 }
 
 struct ChannelChain {
@@ -330,30 +357,12 @@ struct ChannelChain {
 
 impl ChannelChain {
     fn new(dsd_rate: u32) -> Self {
-        let after_first = dsd_rate / 8;
-        let target = pcm_rate(dsd_rate);
-        let stages = (after_first / target).max(1).trailing_zeros() as usize;
-        // First stage keeps everything below ~0.4 of its output Nyquist band edge.
-        let first = ByteFir::new(16, 0.45 / 8.0);
-        let halvers = (0..stages)
-            .map(|i| {
-                let last = i + 1 == stages;
-                // The last stage sets the final band: flat to ~0.43 × its output rate.
-                if last { Halver::new(127, 0.225) } else { Halver::new(63, 0.21) }
-            })
-            .collect();
-        Self { first, halvers }
+        Self { first: first_stage(), halvers: halving_stages(dsd_rate, pcm_rate(dsd_rate)) }
     }
 
     fn push_byte(&mut self, byte: u8, out: &mut Vec<f32>) {
-        let mut x = self.first.push(byte);
-        for h in &mut self.halvers {
-            match h.push(x) {
-                Some(y) => x = y,
-                None => return,
-            }
-        }
-        out.push((x * GAIN).clamp(-1.0, 1.0));
+        let x = self.first.push(byte);
+        out.extend(halve(&mut self.halvers, x));
     }
 }
 
@@ -478,6 +487,41 @@ impl DopDecoder {
     pub fn seek(&mut self, ms: u64) -> Result<u64, String> {
         self.carry.iter_mut().for_each(|c| *c = None);
         self.reader.seek(ms).map_err(|e| e.to_string())
+    }
+}
+
+/// Turns the DoP words the device plays back into mono PCM, only for the spectrum analyser: the
+/// words themselves are markers and raw DSD bits, not sound.
+pub struct DopMonitor {
+    /// One first stage per channel; they are mixed to mono before the halving stages.
+    firsts: Vec<ByteFir>,
+    halvers: Vec<Halver>,
+}
+
+impl DopMonitor {
+    /// Rate of the mono signal.
+    pub const RATE: u32 = 88_200;
+
+    /// `dop_rate`: rate of the DoP frames (a sixteenth of the DSD rate).
+    pub fn new(dop_rate: u32, channels: usize) -> Self {
+        Self { firsts: (0..channels).map(|_| first_stage()).collect(), halvers: halving_stages(dop_rate * 16, Self::RATE) }
+    }
+
+    /// Whole interleaved DoP frames in, mono samples appended to `out`.
+    pub fn push(&mut self, frames: &[f32], out: &mut Vec<f32>) {
+        let channels = self.firsts.len();
+        for frame in frames.chunks_exact(channels) {
+            for shift in [8, 0] {
+                let mut sum = 0.0;
+                for (first, &x) in self.firsts.iter_mut().zip(frame) {
+                    let word = (x * 8_388_608.0) as i32;
+                    // No marker: not DSD (e.g. zeros), so feed silence.
+                    let dsd = DOP_MARKERS.contains(&((word >> 16) as u8));
+                    sum += first.push(if dsd { (word >> shift) as u8 } else { 0x69 });
+                }
+                out.extend(halve(&mut self.halvers, sum / channels as f32));
+            }
+        }
     }
 }
 
@@ -683,6 +727,32 @@ pub(crate) mod tests {
             assert_eq!(((l >> 8) & 0xFF, l & 0xFF), (left[2 * f] as i32, left[2 * f + 1] as i32));
             assert_eq!(((r >> 8) & 0xFF, r & 0xFF), (right[2 * f] as i32, right[2 * f + 1] as i32));
         }
+    }
+
+    /// What the spectrum analyser sees during native DSD must be the music, at every DSD rate.
+    #[test]
+    fn dop_monitor_recovers_the_sound() {
+        for factor in [1, 2, 4] {
+            let rate = DSD64 * factor;
+            let tone = sigma_delta(1_000.0, 0.5, rate, 0.5);
+            let frames: Vec<f32> = tone
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &[a, b])| [DopDecoder::word(DOP_MARKERS[i % 2], a, b); 2])
+                .collect();
+            let mut pcm = Vec::new();
+            DopMonitor::new(rate / 16, 2).push(&frames, &mut pcm);
+            assert!((pcm.len() as i64 - 44_100).abs() < 200, "x{factor}: {}", pcm.len());
+            let (rms, freq) = analyse(&pcm, DopMonitor::RATE);
+            assert!((rms - 0.707).abs() < 0.05, "x{factor}: rms {rms}");
+            assert!((freq - 1_000.0).abs() < 15.0, "x{factor}: {freq} Hz");
+        }
+        // Plain zeros carry no marker: silence, not full-scale DC.
+        let mut pcm = Vec::new();
+        DopMonitor::new(DSD64 / 16, 2).push(&vec![0.0; 20_000], &mut pcm);
+        assert!(pcm.iter().all(|x| x.abs() < 0.01));
     }
 
     #[test]

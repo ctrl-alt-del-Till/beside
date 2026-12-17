@@ -311,31 +311,58 @@ pub fn spectrogram(path: &Path, duration_ms: u64, cols: usize, rows: usize) -> R
     let mut grid = vec![0f64; cols * rows];
     let mut counts = vec![0u32; cols];
     let bins_per_row = (size / 2) as f64 / rows as f64;
-    let mut ring: std::collections::VecDeque<f32> = std::collections::VecDeque::with_capacity(size + 8192);
-    let mut w = 0usize;
-    let mut chunk = Vec::new();
-    loop {
-        chunk.clear();
-        if !dec.next_chunk(&mut chunk)? {
-            break;
+    let mut add = |samples: &mut dyn Iterator<Item = f32>, w: usize| {
+        for (b, (x, &h)) in buf.iter_mut().zip(samples.zip(&window)) {
+            *b = Complex::new(x * h, 0.0);
         }
-        ring.extend(chunk.chunks_exact(ch).map(|f| f.iter().sum::<f32>() / ch as f32));
-        while ring.len() >= size {
-            if w.is_multiple_of(step) {
-                for (i, (b, &h)) in buf.iter_mut().zip(&window).enumerate() {
-                    *b = Complex::new(ring[i] * h, 0.0);
+        fft.process(&mut buf);
+        let col = (w * cols / windows).min(cols - 1);
+        counts[col] += 1;
+        for row in 0..rows {
+            let (a, b) = ((row as f64 * bins_per_row) as usize, (((row + 1) as f64 * bins_per_row) as usize).max(1));
+            let p = buf[a..b.min(size / 2)].iter().map(|c| c.norm_sqr() as f64).fold(0.0, f64::max);
+            grid[row * cols + col] += p;
+        }
+    };
+    let mut ring: std::collections::VecDeque<f32> = std::collections::VecDeque::with_capacity(size + 8192);
+    let mut chunk = Vec::new();
+    // DSD files are huge (gigabytes) and slow to convert, but cheap to seek in: for long local ones
+    // read only two windows per column (each jump costs a disk seek on hard drives).
+    let jump = windows / (cols * 2);
+    let seeking = jump >= 4 && crate::playback::dsd::is_dsd_path(path) && !crate::navidrome::is_remote(&path.to_string_lossy());
+    if seeking {
+        // The converter's filters need a moment after each jump.
+        const SETTLE: usize = 256;
+        for w in (0..windows).step_by(jump) {
+            dec.seek((w * hop) as u64 * 1000 / rate as u64)?;
+            ring.clear();
+            while ring.len() < SETTLE + size {
+                chunk.clear();
+                if !dec.next_chunk(&mut chunk)? {
+                    break;
                 }
-                fft.process(&mut buf);
-                let col = (w * cols / windows).min(cols - 1);
-                counts[col] += 1;
-                for row in 0..rows {
-                    let (a, b) = ((row as f64 * bins_per_row) as usize, (((row + 1) as f64 * bins_per_row) as usize).max(1));
-                    let p = buf[a..b.min(size / 2)].iter().map(|c| c.norm_sqr() as f64).fold(0.0, f64::max);
-                    grid[row * cols + col] += p;
-                }
+                ring.extend(chunk.chunks_exact(ch).map(|f| f.iter().sum::<f32>() / ch as f32));
             }
-            ring.drain(..hop);
-            w += 1;
+            if ring.len() >= SETTLE + size {
+                add(&mut ring.iter().skip(SETTLE).copied(), w);
+            }
+        }
+    }
+    if !seeking {
+        let mut w = 0usize;
+        loop {
+            chunk.clear();
+            if !dec.next_chunk(&mut chunk)? {
+                break;
+            }
+            ring.extend(chunk.chunks_exact(ch).map(|f| f.iter().sum::<f32>() / ch as f32));
+            while ring.len() >= size {
+                if w.is_multiple_of(step) {
+                    add(&mut ring.iter().copied(), w);
+                }
+                ring.drain(..hop);
+                w += 1;
+            }
         }
     }
     // Full-scale sine in a Hann window of `size`: amplitude size/4 → power (size/4)².
@@ -538,6 +565,39 @@ mod tests {
         let mut m = DrMeter::new(44_100, 1);
         m.push(&y);
         assert!(m.finish().unwrap() >= 20);
+    }
+
+    #[test]
+    fn spectrogram_of_dsd_shows_the_tone() {
+        use crate::playback::dsd::{DSD64, tests::{sigma_delta, write_dsf}};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.dsf");
+        let tone = sigma_delta(10_000.0, 0.4, DSD64, 2.0);
+        write_dsf(&path, &tone, &tone);
+        // Few columns: jumps from window to window. Many: reads everything.
+        for (cols, rows) in [(10, 64), (100, 64)] {
+            let out = spectrogram(&path, 2_000, cols, rows).unwrap();
+            let want = (10_000.0 / 44_100.0 * rows as f32) as usize;
+            for col in 1..cols - 1 {
+                let level = |row: usize| out[8 + (rows - 1 - row) * cols + col];
+                let loudest = (0..rows).max_by_key(|&r| level(r)).unwrap();
+                assert_eq!(loudest, want, "{cols} columns, column {col}");
+                assert!(level(want) > 200 && level(want / 2) < 150, "{cols} columns, column {col}");
+            }
+        }
+    }
+
+    /// Time for a real file: `set QUALITY_FILE=C:\\path\\song.dsf` then
+    /// `cargo test spectrogram_time -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn spectrogram_time() {
+        let path = PathBuf::from(std::env::var("QUALITY_FILE").expect("set QUALITY_FILE"));
+        let ms = std::env::var("QUALITY_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(240_000);
+        let start = std::time::Instant::now();
+        let out = spectrogram(&path, ms, 600, 256).unwrap();
+        let dark = (0..600).filter(|c| (0..256).all(|r| out[8 + r * 600 + c] == 0)).count();
+        println!("{:?}, {dark} empty columns", start.elapsed());
     }
 
     /// Pink-ish noise with a brick wall at `cut` Hz (built in the frequency domain), plus a tiny

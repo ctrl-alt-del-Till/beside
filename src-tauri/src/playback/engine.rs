@@ -181,6 +181,8 @@ pub struct Engine {
     /// Analyser for the current output's sample rate.
     spectrum: Option<Spectrum>,
     tap_buf: Vec<f32>,
+    /// With DoP the tap delivers DSD words: turns them into sound for the analyser.
+    dop_monitor: Option<super::dsd::DopMonitor>,
     last_spectrum: Instant,
 }
 
@@ -253,6 +255,7 @@ impl Engine {
             resume_ms: None,
             spectrum: None,
             tap_buf: Vec::new(),
+            dop_monitor: None,
             last_spectrum: Instant::now(),
         }
     }
@@ -412,7 +415,9 @@ impl Engine {
             match opened {
                 Ok(out) => {
                     self.written = self.shared.consumed.load(Ordering::SeqCst);
-                    self.spectrum = Some(Spectrum::new(out.sample_rate));
+                    let dop = out.exclusive.as_ref().is_some_and(|x| x.request.dop);
+                    self.dop_monitor = dop.then(|| super::dsd::DopMonitor::new(out.sample_rate, out.channels));
+                    self.spectrum = Some(Spectrum::new(if dop { super::dsd::DopMonitor::RATE } else { out.sample_rate }));
                     self.output = Some(out);
                 }
                 Err(err) => {
@@ -736,7 +741,11 @@ impl Engine {
     /// Reads what the device played since the last call and, if wanted, sends a spectrum frame.
     fn tick_spectrum(&mut self) {
         let Some(out) = &mut self.output else { return };
-        let n = out.tap.slots();
+        let mut n = out.tap.slots();
+        if self.dop_monitor.is_some() {
+            // The callback may be in the middle of a frame.
+            n -= n % out.channels;
+        }
         self.tap_buf.clear();
         if let Ok(chunk) = out.tap.read_chunk(n) {
             let (a, b) = chunk.as_slices();
@@ -748,7 +757,14 @@ impl Engine {
         if !self.spectrum_on {
             return;
         }
-        spectrum.push(&self.tap_buf);
+        match &mut self.dop_monitor {
+            Some(monitor) => {
+                let mut mono = Vec::new();
+                monitor.push(&self.tap_buf, &mut mono);
+                spectrum.push(&mono);
+            }
+            None => spectrum.push(&self.tap_buf),
+        }
         if self.last_spectrum.elapsed() >= SPECTRUM_INTERVAL {
             self.last_spectrum = Instant::now();
             (self.emit)(PlayerEvent::Spectrum(spectrum.frame()));
