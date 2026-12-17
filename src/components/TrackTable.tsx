@@ -5,11 +5,11 @@ import { DrBadge, verdictText } from "./QualityInfo";
 import { isSuspicious } from "../lib/quality";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertTriangle, Cloud, ArrowDown, ArrowUp, Columns3, Volume2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatTime } from "../lib/player";
 import { useAppearance } from "../lib/theme";
 import { nextSelection, nextSort, useColumnLayout, type SortState } from "../lib/columns";
-import { useScrollElement } from "../lib/scroll";
+import { FocusTrackContext, useScrollElement } from "../lib/scroll";
 import { formatWhen, isHiRes, isLossless, qualityText, type TrackRow } from "../lib/views";
 import { currentDrag, endDrag, startDrag, type DragPayload } from "../lib/dnd";
 import { useApp } from "../lib/app";
@@ -157,6 +157,23 @@ export function TrackTable(props: Props) {
       return it.kind === "disc" ? `disc-${it.disc}` : rowKey(it.track);
     },
   });
+
+  // "Back to what is playing": bring that row into view, unless it already is.
+  const focus = useContext(FocusTrackContext);
+  useEffect(() => {
+    if (focus.trackId === null || !scrollEl || !listRef.current) return;
+    const index = items.findIndex((it) => it.kind === "track" && it.track.id === focus.trackId);
+    if (index < 0) return;
+    // Measured here: `scrollMargin` is not up to date yet right after mounting.
+    const view = scrollEl.getBoundingClientRect();
+    const height = ROW_HEIGHT * (compact ? 0.75 : 1);
+    const before = items.slice(0, index).reduce((sum, it) => sum + (it.kind === "disc" ? 40 * (compact ? 0.75 : 1) : height), 0);
+    const top = listRef.current.getBoundingClientRect().top + before;
+    if (top < view.top || top + height > view.bottom) {
+      scrollEl.scrollTo({ top: scrollEl.scrollTop + top - view.top - (view.height - height) / 2 });
+    }
+    focus.done();
+  }, [focus, items, scrollEl, compact]);
 
   const template = visible
     .map((c) => {

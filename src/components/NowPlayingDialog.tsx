@@ -1,6 +1,5 @@
 import { Music, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import type { DetailTab } from "../lib/dj";
 import { coverUrl } from "../lib/library";
@@ -10,7 +9,7 @@ import { formatWhen, getTrack, isLossless, type TrackRow } from "../lib/views";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { QualitySection } from "./QualityInfo";
 import { DjSection, LyricsSection, TAB_LABELS, trackFacts } from "./TrackDetail";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 /** The details sit next to the cover already, so their tab (with the rest) comes last. */
 const TABS: readonly DetailTab[] = ["lyrics", "dj", "details"];
@@ -20,10 +19,12 @@ interface Props {
   /** Changes whenever library data may have changed (scan, quality check, play counts). */
   revision: number;
   onClose: () => void;
+  onGoToPlaying: () => void;
+  onOpenArtist: (name: string) => void;
 }
 
 /** Large view of the playing track, opened from the cover in the player bar. Follows track changes; the player bar stays usable. */
-export function NowPlayingDialog({ track, revision, onClose }: Props) {
+export function NowPlayingDialog({ track, revision, onClose, onGoToPlaying, onOpenArtist }: Props) {
   const backdrop = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState<TrackRow | null>(null);
@@ -57,8 +58,24 @@ export function NowPlayingDialog({ track, revision, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  /** Artist and album lead to their pages. */
+  const factValue = (label: string, value: string) => {
+    const open =
+      label === t.columns.album && row?.albumId != null
+        ? { title: t.player.goToAlbum, go: onGoToPlaying }
+        : label === t.columns.artist && row?.artist
+          ? { title: t.tracks.openArtist(row.artist), go: () => onOpenArtist(row.artist) }
+          : null;
+    if (!open) return value;
+    return (
+      <button className="np-link wrap" title={open.title} onClick={open.go}>
+        {value}
+      </button>
+    );
+  };
+
   const cover = track.cover ? coverUrl(track.cover) : null;
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop np-backdrop" ref={backdrop} onMouseDown={onClose}>
       <div
         className={`np-dialog${row ? "" : " basic"}`}
@@ -85,7 +102,7 @@ export function NowPlayingDialog({ track, revision, onClose }: Props) {
                 {trackFacts(row ?? { ...track, genre: null, bitrate: null, year: null, bpm: null, musicalKey: null, camelot: null }).map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
-                    <dd className={k === t.columns.quality && isLossless(track.format) ? "lossless-text" : undefined}>{v}</dd>
+                    <dd className={k === t.columns.quality && isLossless(track.format) ? "lossless-text" : undefined}>{factValue(k, v)}</dd>
                   </div>
                 ))}
               </dl>
@@ -112,9 +129,7 @@ export function NowPlayingDialog({ track, revision, onClose }: Props) {
           )}
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }
 
 /** What does not fit next to the cover: comment, play count, date added and file. */

@@ -256,6 +256,8 @@ export const de = {
     nothing: "Nichts wird abgespielt",
     nowPlaying: "Läuft gerade",
     showNowPlaying: "Infos zum laufenden Titel",
+    goToAlbum: "Zum laufenden Album",
+    goToRadio: "Zum Radio",
     previous: "Zurück",
     next: "Weiter",
     play: "Abspielen",

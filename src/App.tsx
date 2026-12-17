@@ -2,7 +2,7 @@ import { errorText } from "./lib/errors";
 import { isRemotePath } from "./lib/navidrome";
 import { t } from "./i18n";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlbumGrid } from "./components/AlbumGrid";
 import { AlbumView } from "./components/AlbumView";
 import { EmptyView } from "./components/EmptyView";
@@ -16,7 +16,7 @@ import { LyricsDialog } from "./components/LyricsDialog";
 import { CoverSearchDialog } from "./components/CoverSearchDialog";
 import { DiscogsDialog } from "./components/DiscogsDialog";
 import { ConfirmDialog } from "./components/Dialogs";
-import type { TrackRow } from "./lib/views";
+import { getTrack, type TrackRow } from "./lib/views";
 import { emptyRules, smartCreate, smartUpdate, type SmartRules } from "./lib/smart";
 import { getPlaylist } from "./lib/playlists";
 import { listen } from "@tauri-apps/api/event";
@@ -30,7 +30,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { Sidebar } from "./components/Sidebar";
 import { togglePlay } from "./lib/player";
-import { ScrollContext } from "./lib/scroll";
+import { FocusTrackContext, ScrollContext } from "./lib/scroll";
 import { useLibrary } from "./lib/useLibrary";
 import { usePlayer } from "./lib/usePlayer";
 import { QueueContext, useQueue } from "./lib/useQueue";
@@ -99,6 +99,9 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const pendingScroll = useRef<number | null>(null);
+  const [focusTrack, setFocusTrack] = useState<number | null>(null);
+  const focusDone = useCallback(() => setFocusTrack(null), []);
+  const focus = useMemo(() => ({ trackId: focusTrack, done: focusDone }), [focusTrack, focusDone]);
   const library = useLibrary();
   const player = usePlayer();
   const queue = useQueue(player);
@@ -157,6 +160,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
       setFilters(NO_FILTERS);
     }
     setRoute(next);
+    setFocusTrack(null);
     pendingScroll.current = 0;
   };
   const goBack = () => {
@@ -164,6 +168,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
     if (!prev) return;
     setHistory((h) => h.slice(0, -1));
     setRoute(prev.route);
+    setFocusTrack(null);
     if (prev.search) {
       setQuery(prev.search.query);
       setFilters(prev.search.filters);
@@ -175,7 +180,33 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
     setQuery("");
     setFilters(NO_FILTERS);
     setRoute({ view: v });
+    setFocusTrack(null);
     pendingScroll.current = 0;
+  };
+
+  // From the player bar and its dialog: back to what is playing. No extra "back" step if the page is already open.
+  const openArtistOfPlaying = (name: string) => {
+    setNowPlayingOpen(false);
+    if (searching || route.view !== "artist" || route.name !== name) navigate({ view: "artist", name });
+  };
+  const goToPlaying = async () => {
+    const track = player?.track;
+    if (!track) return;
+    setNowPlayingOpen(false);
+    if (track.live) {
+      if (searching || route.view !== "radio") navigate({ view: "radio" });
+      return;
+    }
+    // Asked fresh: new tags may have moved the track to another album since it started.
+    const albumId = (await getTrack(track.id).catch(() => null))?.albumId ?? track.albumId;
+    if (albumId === null) return;
+    if (searching || route.view !== "album" || route.albumId !== albumId) {
+      navigate({ view: "album", albumId });
+      // The track table scrolls to the row itself: start at the top, so short albums keep their header in view.
+      pendingScroll.current = null;
+      scrollEl?.scrollTo({ top: 0 });
+    }
+    setFocusTrack(track.id);
   };
 
   // Restore the scroll position once the new page has rendered.
@@ -372,6 +403,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
       />
       <main className="content" ref={setScrollEl}>
         <ScrollContext.Provider value={scrollEl}>
+        <FocusTrackContext.Provider value={focus}>
           {prev && !searching && hasTracks && (
             <button className="back-link floating" onClick={goBack} title={t.app.backHint}>
               <ArrowLeft size={16} /> {backLabel(prev.route)}
@@ -381,6 +413,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
           {!hasTracks && status && status.folders.length > 0 && status.scanning && (
             <p className="muted center">{t.app.readSoFar(status.trackCount)}</p>
           )}
+        </FocusTrackContext.Provider>
         </ScrollContext.Provider>
       </main>
       {queue.open && <QueuePanel queue={queue} />}
@@ -390,9 +423,17 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         onToggleQueue={() => queue.setOpen(!queue.open)}
         infoOpen={nowPlayingOpen}
         onToggleInfo={() => setNowPlayingOpen((open) => !open)}
+        onGoToPlaying={goToPlaying}
+        onOpenArtist={openArtistOfPlaying}
       />
       {nowPlayingOpen && player?.track && (
-        <NowPlayingDialog track={player.track} revision={library.revision + dataRevision} onClose={() => setNowPlayingOpen(false)} />
+        <NowPlayingDialog
+          track={player.track}
+          revision={library.revision + dataRevision}
+          onClose={() => setNowPlayingOpen(false)}
+          onGoToPlaying={goToPlaying}
+          onOpenArtist={openArtistOfPlaying}
+        />
       )}
       {settingsOpen && <SettingsDialog library={library} player={player} onClose={() => setSettingsOpen(false)} />}
       <UpdateBanner />

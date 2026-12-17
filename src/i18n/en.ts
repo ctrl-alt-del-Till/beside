@@ -245,6 +245,8 @@ export const en: Messages = {
     nothing: "Nothing playing",
     nowPlaying: "Now playing",
     showNowPlaying: "About the playing track",
+    goToAlbum: "Go to the playing album",
+    goToRadio: "Go to radio",
     previous: "Previous",
     next: "Next",
     play: "Play",

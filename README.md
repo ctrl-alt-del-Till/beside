@@ -105,7 +105,8 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - Mini player: a small frameless window with cover, transport, progress and volume, optionally always on top; stacks when narrow, side by side when wide.
 - Window size and position are remembered.
 - Open audio files from Explorer/Finder ("Open with"); files outside your library play without being added.
-- Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust.
+- Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust; also works with native DSD (DoP).
+- Player bar with title, artist and album of the playing track: click the title or the album to open the album at that track, the artist to open the artist page, the cover for a large view with lyrics and details.
 - The play button is a little record that turns at 33⅓ rpm.
 
 **Album view and editing**

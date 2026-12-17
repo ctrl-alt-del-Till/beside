@@ -27,9 +27,12 @@ interface Props {
   onToggleQueue: () => void;
   infoOpen: boolean;
   onToggleInfo: () => void;
+  /** Back to what is playing: its album (or the radio view). */
+  onGoToPlaying: () => void;
+  onOpenArtist: (name: string) => void;
 }
 
-export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggleInfo }: Props) {
+export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggleInfo, onGoToPlaying, onOpenArtist }: Props) {
   const track = player?.track ?? null;
   const playing = player?.status === "playing";
   const duration = player?.durationMs ?? 0;
@@ -89,12 +92,37 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
           ) : (
             <>
               <div className="np-title" title={lines.title ?? undefined}>
-                {lines.title ?? t.player.nothing}
+                {track && (track.live || track.albumId !== null) ? (
+                  <button className="np-link" title={`${lines.title ?? ""} · ${live ? t.player.goToRadio : t.player.goToAlbum}`} onClick={onGoToPlaying}>
+                    {lines.title}
+                  </button>
+                ) : (
+                  (lines.title ?? t.player.nothing)
+                )}
                 <ExplicitBadge explicit={track?.explicit} />
               </div>
               <div className="np-artist" title={lines.artist ?? undefined}>
-                {track ? lines.artist : "—"}
+                {track && !live && track.albumId !== null && track.artist ? (
+                  <button className="np-link" title={t.tracks.openArtist(track.artist)} onClick={() => onOpenArtist(track.artist)}>
+                    {track.artist}
+                  </button>
+                ) : track ? (
+                  lines.artist
+                ) : (
+                  "—"
+                )}
               </div>
+              {track && !live && track.album && (
+                <div className="np-album" title={track.album}>
+                  {track.albumId !== null ? (
+                    <button className="np-link" title={`${track.album} · ${t.player.goToAlbum}`} onClick={onGoToPlaying}>
+                      {track.album}
+                    </button>
+                  ) : (
+                    track.album
+                  )}
+                </div>
+              )}
               {track && <SignalPathButton track={track} signal={player?.signal ?? null} />}
             </>
           )}
