@@ -1,12 +1,11 @@
 import { t } from "../i18n";
 import { ImageIcon, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { candidateKey, coverApply, coverSearch, type CoverCandidate } from "../lib/coverSearch";
 import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
 import { getAlbum, type EditResult, type TrackRow } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -82,7 +81,7 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
   const shown = results?.filter((c) => !broken.has(candidateKey(c))) ?? [];
   const many = tracks.length > 1;
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
       <div className="lyrics-dialog cover-dialog" role="dialog" aria-label={t.coverSearch.label} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -167,7 +166,5 @@ export function CoverSearchDialog({ tracks, onCancel, onDone }: Props) {
           </button>
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   /** Click position. The menu opens to the right and below, or flips left/up if it would leave the window. */
@@ -27,7 +26,7 @@ export function Menu({ x, y, onClose, children }: Props) {
     setPos({ left, top });
   }, [x, y]);
 
-  return createPortal(
+  return <Portal>{
     <div
       className="menu-backdrop"
       // Portals pass events up the React tree; keep clicks from reaching e.g. an album card.
@@ -56,7 +55,5 @@ export function Menu({ x, y, onClose, children }: Props) {
       >
         {children}
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

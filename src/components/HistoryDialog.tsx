@@ -1,12 +1,11 @@
 import { ChevronDown, ChevronRight, History, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { locale, t } from "../i18n";
 import { useApp } from "../lib/app";
 import { tagBackupsClear, tagHistory, tagHistoryFiles, tagUndo, type BatchInfo, type HistoryOverview } from "../lib/doctor";
 import { errorText } from "../lib/errors";
 import { ConfirmDialog } from "./Dialogs";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 const gb = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
@@ -66,7 +65,7 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
       .map((k) => t.history.fields[k as keyof typeof t.history.fields] ?? k)
       .join(", ");
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !busy && onClose()}>
       <div className="lyrics-dialog history-dialog" role="dialog" aria-label={t.history.title} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -175,7 +174,5 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
           {t.history.clearText}
         </ConfirmDialog>
       )}
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

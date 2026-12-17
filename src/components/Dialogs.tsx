@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 export interface DialogButton {
   label: string;
@@ -17,7 +16,7 @@ export function ConfirmDialog({ title, children, buttons, onCancel }: { title: s
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={onCancel}>
       <div className="confirm" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
@@ -35,9 +34,7 @@ export function ConfirmDialog({ title, children, buttons, onCancel }: { title: s
           ))}
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }
 
 /** Asks for a name (new playlist, rename, new folder). */
@@ -45,7 +42,7 @@ export function NameDialog({ title, initial = "", confirmLabel, onConfirm, onCan
   const [name, setName] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={onCancel}>
       <form
         className="confirm"
@@ -73,12 +70,10 @@ export function NameDialog({ title, initial = "", confirmLabel, onConfirm, onCan
           </button>
         </div>
       </form>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }
 
 /** Short message at the bottom of the window. */
 export function Toast({ message }: { message: string }) {
-  return createPortal(<div className="toast" role="status">{message}</div>, modalRoot());
+  return <Portal>{<div className="toast" role="status">{message}</div>}</Portal>;
 }

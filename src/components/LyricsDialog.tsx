@@ -2,10 +2,9 @@ import { errorText } from "../lib/errors";
 import { t } from "../i18n";
 import { Mic2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { LYRICS_SAVED_EVENT, lyricsLookup, lyricsSave, onLyricsProgress, type LyricsCandidate } from "../lib/lyrics";
 import type { EditResult, TrackRow } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -80,7 +79,7 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
     }
   };
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
       <div className="lyrics-dialog" role="dialog" aria-label={t.lyrics.dialogLabel} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -158,7 +157,5 @@ export function LyricsDialog({ tracks, onDone, onCancel }: Props) {
           )}
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

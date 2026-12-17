@@ -1,6 +1,5 @@
 import { ArrowLeft, Disc3, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import {
   discogsApply,
@@ -12,7 +11,7 @@ import {
 } from "../lib/discogs";
 import { errorText } from "../lib/errors";
 import type { EditResult, TagChanges, TrackRow } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -164,7 +163,7 @@ export function DiscogsDialog({ tracks, onDone, onCancel }: Props) {
   const trackFields = proposal ? TRACK_FIELDS.filter((f) => proposal.tracks.some((tp) => tp.changes.some((c) => c.field === f))) : [];
   const unmatched = proposal?.tracks.filter((tp) => tp.matched === null).length ?? 0;
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
       <div className="lyrics-dialog discogs-dialog" role="dialog" aria-label={t.discogs.dialogLabel} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -310,7 +309,5 @@ export function DiscogsDialog({ tracks, onDone, onCancel }: Props) {
           )}
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

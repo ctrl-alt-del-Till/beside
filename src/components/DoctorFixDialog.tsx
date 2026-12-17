@@ -1,11 +1,10 @@
 import { ArrowRight, Stethoscope } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { t } from "../i18n";
 import { doctorApply, tagHistory, type Finding } from "../lib/doctor";
 import { errorText } from "../lib/errors";
 import type { EditResult, TagChanges } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 /** Key of one proposed change. */
 const keyOf = (trackId: number, field: string) => `${trackId}:${field}`;
@@ -59,7 +58,7 @@ export function DoctorFixDialog({ finding, onCancel, onDone }: { finding: Findin
     }
   };
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
       <div className="lyrics-dialog doctor-dialog" role="dialog" aria-label={t.doctor.review} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -112,7 +111,5 @@ export function DoctorFixDialog({ finding, onCancel, onDone }: { finding: Findin
           </button>
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

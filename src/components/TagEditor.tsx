@@ -3,9 +3,8 @@ import { t } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ImageMinus, ImagePlus, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { editTags, imagePreview, type EditResult, type TagChanges, type TrackRow } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   tracks: TrackRow[];
@@ -101,7 +100,7 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
 
   const nothingChanged = dirty.size === 0 && !coverPath && !removeCover;
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={() => !saving && onCancel()}>
       <div className="tag-editor" role="dialog" aria-label={t.tags.dialogLabel} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -174,7 +173,5 @@ export function TagEditor({ tracks, onDone, onCancel }: Props) {
           </button>
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }

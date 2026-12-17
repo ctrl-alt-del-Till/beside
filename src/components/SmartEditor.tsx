@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import { FolderTree, Plus, Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { searchFilterOptions } from "../lib/search";
 import {
   FIELDS,
@@ -24,7 +23,7 @@ import {
   type SmartRules,
 } from "../lib/smart";
 import { formatLongDuration } from "../lib/views";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 interface Props {
   title: string;
@@ -65,7 +64,7 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
   const setLimit = (patch: Partial<{ value: number; unit: LimitUnit }> | null) =>
     setRules((r) => ({ ...r, limit: patch === null ? null : { value: 50, unit: "songs", ...r.limit, ...patch } }));
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={onCancel}>
       <div className="smart-editor" role="dialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
         <div className="smart-head">
@@ -162,9 +161,7 @@ export function SmartEditor({ title, initialName, initialRules, onSave, onCancel
           </button>
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }
 
 function GroupEditor({

@@ -1,9 +1,8 @@
 import { t } from "../i18n";
 import { Check, ListMusic, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { PlaylistInfo } from "../lib/playlists";
-import { modalRoot } from "../lib/modal";
+import { Portal } from "../lib/modal";
 
 /** Planned change per playlist: add the missing tracks, or remove all of them. */
 export type MemberChange = "add" | "remove";
@@ -82,7 +81,7 @@ export function PlaylistPicker({ playlists, count, membership, onPick, onCreate,
     else onCreate(filter.trim());
   };
 
-  return createPortal(
+  return <Portal>{
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="picker" role="dialog" aria-label={t.picker.label} onMouseDown={(e) => e.stopPropagation()}>
         <div className="picker-head">
@@ -165,9 +164,7 @@ export function PlaylistPicker({ playlists, count, membership, onPick, onCreate,
           )}
         </div>
       </div>
-    </div>,
-    modalRoot(),
-  );
+    </div>}</Portal>;
 }
 
 function CheckBox({ state, label, title, onToggle }: { state: CheckState; label: string; title: string; onToggle: () => void }) {
