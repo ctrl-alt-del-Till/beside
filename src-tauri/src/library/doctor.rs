@@ -291,14 +291,27 @@ fn check_split_albums(rows: &[Row], out: &mut Vec<Finding>) {
     }
 }
 
+/// Folder that holds one copy of an album: the parent, or above it for "CD2"-style disc folders.
+fn album_folder(path: &str) -> String {
+    let dir = Path::new(path).parent();
+    let dir = if disc_from_folder(path).is_some() { dir.and_then(Path::parent) } else { dir };
+    dir.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
 fn check_track_numbers(rows: &[Row], out: &mut Vec<Finding>) {
-    let mut by_album: BTreeMap<i64, Vec<&Row>> = BTreeMap::new();
+    // Per album and folder: two copies of one album (e.g. FLAC and MP3 folder) share every number
+    // without either of them being wrong.
+    let mut by_album: BTreeMap<(i64, String), Vec<&Row>> = BTreeMap::new();
     for r in rows {
         if let Some(a) = r.album_id {
-            by_album.entry(a).or_default().push(r);
+            by_album.entry((a, album_folder(&r.path))).or_default().push(r);
         }
     }
-    for (album_id, group) in by_album {
+    let mut copies: HashMap<i64, usize> = HashMap::new();
+    for (a, _) in by_album.keys() {
+        *copies.entry(*a).or_default() += 1;
+    }
+    for ((album_id, dir), group) in by_album {
         if group.len() < 2 {
             continue;
         }
@@ -319,7 +332,9 @@ fn check_track_numbers(rows: &[Row], out: &mut Vec<Finding>) {
         let keys: Vec<Option<(i64, i64)>> = parsed.iter().zip(&discs).map(|(p, d)| p.map(|p| (d.unwrap_or(1), p.1))).collect();
         let unique = keys.iter().all(Option::is_some) && keys.iter().collect::<HashSet<_>>().len() == keys.len();
         let album = group[0].album.trim();
-        let mut f = finding("trackNumbers", &album_id.to_string(), album, &group[0].album_artist, Some(album_id), &group);
+        // The key stays the album id when there is only one copy, so earlier "no problem" marks hold.
+        let key = if copies[&album_id] > 1 { format!("{album_id}|{dir}") } else { album_id.to_string() };
+        let mut f = finding("trackNumbers", &key, album, &group[0].album_artist, Some(album_id), &group);
         f.details = vec![missing.to_string(), duplicates.to_string()];
         if unique {
             let multi_disc = discs.iter().flatten().collect::<HashSet<_>>().len() > 1;
@@ -566,6 +581,29 @@ mod tests {
         let mut out = Vec::new();
         check_track_numbers(&rows, &mut out);
         assert!(out[0].tracks.is_empty());
+    }
+
+    #[test]
+    fn track_numbers_two_copies_of_one_album_are_fine() {
+        let rows = vec![
+            row(1, "/m/A/01 - a.flac", "X", "X", "A", 1, Some(1), None),
+            row(2, "/m/A/02 - b.flac", "X", "X", "A", 1, Some(2), None),
+            row(3, "/m/A (MP3)/01 - a.mp3", "X", "X", "A", 1, Some(1), None),
+            row(4, "/m/A (MP3)/02 - b.mp3", "X", "X", "A", 1, Some(2), None),
+        ];
+        let mut out = Vec::new();
+        check_track_numbers(&rows, &mut out);
+        assert!(out.is_empty());
+
+        // Disc folders belong to one copy: the same number on CD1 and CD2 without disc tags is found.
+        let rows = vec![
+            row(1, "/m/A/CD1/01 - a.flac", "X", "X", "A", 1, Some(1), None),
+            row(2, "/m/A/CD2/01 - b.flac", "X", "X", "A", 1, Some(1), None),
+        ];
+        let mut out = Vec::new();
+        check_track_numbers(&rows, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].id, "trackNumbers:1");
     }
 
     #[test]
