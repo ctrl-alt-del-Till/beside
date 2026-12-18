@@ -71,6 +71,8 @@ interface Props {
   playingTrackId: number | null;
   /** Insert disc headers when unsorted and the tracks span several discs. */
   discHeaders?: boolean;
+  /** Set: rows it returns false for are dimmed. */
+  isMatch?: (track: TrackRow) => boolean;
   selected: Set<number>;
   onSelect: (selected: Set<number>) => void;
   onPlay: (ordered: TrackRow[], index: number) => void;
@@ -413,6 +415,7 @@ export function TrackTable(props: Props) {
           const classes = ["track-row"];
           if (t.id === playingTrackId) classes.push("playing");
           if (selected.has(key)) classes.push("selected");
+          if (props.isMatch && !props.isMatch(t)) classes.push("dimmed");
           if (dropAt?.key === key) classes.push(dropAt.after ? "drop-after" : "drop-before");
           return (
             <div

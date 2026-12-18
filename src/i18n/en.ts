@@ -383,6 +383,8 @@ export const en: Messages = {
   album: {
     gone: "This album no longer exists.",
     eyebrow: "Album",
+    genreHighlight: (n, total, genre) => `${nf.format(n)} of ${nf.format(total)} tracks in the genre “${genre}” highlighted`,
+    clearHighlight: "Clear highlight",
     ratingLabel: (avg) => `Album rating ${avg} out of 5`,
     ratingText: (avg, rated, total) => `${avg} · from ${rated} of ${total} tracks`,
     noRatings: "No ratings yet",
@@ -691,6 +693,9 @@ export const en: Messages = {
     loading: "Loading …",
     folderPath: "Folder path",
     folderEmpty: "This folder is empty.",
+    viewTracks: "Track view",
+    viewAlbums: "Album view",
+    matchOf: (n, total) => `${nf.format(n)} of ${nf.format(total)} tracks`,
   },
 
   playlist: {

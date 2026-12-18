@@ -395,6 +395,8 @@ export const de = {
   album: {
     gone: "Dieses Album gibt es nicht mehr.",
     eyebrow: "Album",
+    genreHighlight: (n: number, total: number, genre: string) => `${nf.format(n)} von ${nf.format(total)} Titeln im Genre „${genre}“ hervorgehoben`,
+    clearHighlight: "Hervorhebung aufheben",
     ratingLabel: (avg: string) => `Albumbewertung ${avg} von 5`,
     ratingText: (avg: string, rated: number, total: number) => `${avg} · aus ${rated} von ${total} Tracks`,
     noRatings: "Noch keine Bewertungen",
@@ -706,6 +708,9 @@ export const de = {
     loading: "Lade …",
     folderPath: "Ordnerpfad",
     folderEmpty: "Dieser Ordner ist leer.",
+    viewTracks: "Trackansicht",
+    viewAlbums: "Albumansicht",
+    matchOf: (n: number, total: number) => `${nf.format(n)} von ${nf.format(total)} Titeln`,
   },
 
   playlist: {

@@ -39,10 +39,12 @@ interface Props {
   /** Set in playlists: rows can be reordered by dragging. */
   playlistId?: number;
   onReorder?: (itemIds: number[], beforeItemId: number | null) => void;
+  /** Set: rows it returns false for are dimmed (e.g. other genres in an album). */
+  isMatch?: (track: TrackRow) => boolean;
 }
 
 /** Track table with selection, playback, editing, context menu and the detail panel. */
-export function TrackList({ tracks, setTracks, storageKey, playingTrackId, columns = ALL, defaultHidden, discHeaders, onAlbumRating, extraActions, onDelete, playlistId, onReorder }: Props) {
+export function TrackList({ tracks, setTracks, storageKey, playingTrackId, columns = ALL, defaultHidden, discHeaders, onAlbumRating, extraActions, onDelete, playlistId, onReorder, isMatch }: Props) {
   const app = useApp();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [menu, setMenu] = useState<{ rows: TrackRow[]; x: number; y: number } | null>(null);
@@ -128,6 +130,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           storageKey={storageKey}
           playingTrackId={playingTrackId}
           discHeaders={discHeaders}
+          isMatch={isMatch}
           selected={selected}
           onSelect={setSelected}
           onPlay={(ordered, index) => playTracks(ordered.map((t) => t.id), index)}

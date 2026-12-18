@@ -454,6 +454,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .view-head .view-title { margin: 0; overflow-wrap: anywhere; }
 .view-count { color: var(--text-muted); }
 .view-head-actions { margin-left: auto; display: flex; gap: 8px; align-self: center; }
+.view-switch { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; }
+.view-switch .icon-btn { width: 28px; height: 28px; }
+.album-note { margin-top: 2px; font-size: 12px; color: var(--text-muted); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album-highlight { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+.track-row.dimmed:not(.playing):not(.selected) > * { opacity: 0.45; }
 .section-title { margin: 8px 0 16px; font-size: 18px; font-weight: 700; }
 .album-grid + .section-title { margin-top: 32px; }
 .section-count { margin-left: 6px; color: var(--text-muted); font-size: 14px; font-weight: 500; }

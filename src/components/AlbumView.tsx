@@ -2,7 +2,7 @@ import { Recommendations } from "./Recommendations";
 import { DrBadge } from "./QualityInfo";
 import { t } from "../i18n";
 import { Activity, AlertTriangle, CheckCircle2, Disc3, ListPlus, Loader2, Play, Shuffle, Tags } from "lucide-react";
-import { useCallback, useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "../lib/app";
 import { errorText } from "../lib/errors";
 import { coverUrl } from "../lib/library";
@@ -19,6 +19,8 @@ const HIDDEN: ColumnId[] = ["artist", "year", "bpm", "key", "plays", "lastPlayed
 
 interface Props {
   albumId: number;
+  /** Opened from a genre: its tracks are highlighted, the others dimmed. */
+  genre?: string;
   playingTrackId: number | null;
   /** Reload trigger, changes after each scan. */
   revision: number;
@@ -35,9 +37,11 @@ function shuffled<T>(items: T[]): T[] {
   return out;
 }
 
-export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }: Props) {
+export function AlbumView({ albumId, genre, playingTrackId, revision, checkingQuality }: Props) {
   const app = useApp();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
+  const [highlight, setHighlight] = useState(genre);
+  useEffect(() => setHighlight(genre), [genre]);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
@@ -54,6 +58,12 @@ export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }
   const onAlbumRating = useCallback((rating: AlbumRating) => setAlbum((a) => a && { ...a, rating }), []);
   const appearance = useAppearance();
   const tint = useCoverColor(album?.cover, appearance.coverHeader);
+  // Same comparison as the genre view (case and surrounding spaces ignored).
+  const isMatch = useCallback(
+    (tr: TrackRow) => !!highlight && tr.genre?.trim().toLowerCase() === highlight.trim().toLowerCase(),
+    [highlight],
+  );
+  const matchCount = useMemo(() => (album ? album.tracks.filter(isMatch).length : 0), [album, isMatch]);
 
   if (missing) {
     return (
@@ -127,6 +137,14 @@ export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }
         </div>
       </header>
 
+      {highlight && matchCount > 0 && matchCount < album.tracks.length && (
+        <div className="album-highlight">
+          <span>{t.album.genreHighlight(matchCount, album.tracks.length, highlight)}</span>
+          <button className="btn" onClick={() => setHighlight(undefined)}>
+            {t.album.clearHighlight}
+          </button>
+        </div>
+      )}
       <TrackList
         tracks={album.tracks}
         setTracks={setTracks}
@@ -136,6 +154,7 @@ export function AlbumView({ albumId, playingTrackId, revision, checkingQuality }
         defaultHidden={HIDDEN}
         discHeaders
         onAlbumRating={onAlbumRating}
+        isMatch={matchCount > 0 && matchCount < album.tracks.length ? isMatch : undefined}
       />
       <Recommendations albumId={album.id} artist={album.artist} />
     </section>

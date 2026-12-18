@@ -14,9 +14,11 @@ interface Props {
   album: AlbumSummary;
   playing: boolean;
   onOpen: (albumId: number) => void;
+  /** Extra line under the artist. */
+  note?: string | null;
 }
 
-export function AlbumCard({ album: a, playing, onOpen }: Props) {
+export function AlbumCard({ album: a, playing, onOpen, note }: Props) {
   const app = useApp();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -57,6 +59,7 @@ export function AlbumCard({ album: a, playing, onOpen }: Props) {
         {a.artist}
         {a.year ? ` · ${a.year}` : ""}
       </div>
+      {note && <div className="album-note">{note}</div>}
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           <div className="menu-heading">{a.title}</div>

@@ -1,9 +1,10 @@
 import { Recommendations } from "./Recommendations";
 import { ArtistInfoPanel } from "./ArtistInfoPanel";
 import { t } from "../i18n";
-import { ChevronRight, Folder, FolderOpen, Mic2, Play, Tags } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
-import { coverUrl } from "../lib/library";
+import { ChevronRight, Folder, FolderOpen, LayoutGrid, List, Mic2, Play, Tags } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { coverUrl, listAlbums, type AlbumSummary } from "../lib/library";
+import { usePersistentState } from "../lib/persist";
 import { playTracks } from "../lib/player";
 import {
   getArtist,
@@ -19,6 +20,7 @@ import {
   type TrackRow,
 } from "../lib/views";
 import { AlbumCard } from "./AlbumCard";
+import { VirtualAlbumGrid } from "./AlbumGrid";
 import { TrackList } from "./TrackList";
 import { VirtualList } from "./VirtualList";
 
@@ -215,29 +217,84 @@ export function GenresView({ revision, onOpen }: { revision: number; onOpen: (na
   );
 }
 
-export function GenreView({ name, revision, playingTrackId }: Common & { name: string }) {
+const GENRE_MODES = ["albums", "tracks"] as const;
+
+export function GenreView({
+  name,
+  revision,
+  playingTrackId,
+  playingAlbumId,
+  onOpenAlbum,
+}: Common & { name: string; playingAlbumId: number | null; onOpenAlbum: (id: number) => void }) {
   const [tracks, setTracks] = useState<TrackRow[]>([]);
+  const [albums, setAlbums] = useState<AlbumSummary[] | null>(null);
+  const [mode, setMode] = usePersistentState("ui.genreView", "albums", GENRE_MODES);
   useEffect(() => {
     getGenreTracks(name).then(setTracks, console.error);
   }, [name, revision]);
+  useEffect(() => {
+    if (mode === "albums") listAlbums().then(setAlbums, console.error);
+  }, [mode, revision]);
+
+  // Albums with at least one track of the genre, in the usual album order.
+  const matches = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const tr of tracks) if (tr.albumId !== null) counts.set(tr.albumId, (counts.get(tr.albumId) ?? 0) + 1);
+    return counts;
+  }, [tracks]);
+  const genreAlbums = useMemo(() => (albums ?? []).filter((a) => matches.has(a.id)), [albums, matches]);
 
   return (
     <section className="view">
       <div className="view-head">
         <h1 className="view-title">{name}</h1>
-        <span className="view-count">{t.count.tracks(tracks.length)}</span>
+        <span className="view-count">
+          {t.count.albums(matches.size)} · {t.count.tracks(tracks.length)}
+        </span>
         <div className="view-head-actions">
+          <div className="view-switch" role="group">
+            <button
+              className={`icon-btn${mode === "albums" ? " active" : ""}`}
+              aria-pressed={mode === "albums"}
+              title={t.libviews.viewAlbums}
+              aria-label={t.libviews.viewAlbums}
+              onClick={() => setMode("albums")}
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              className={`icon-btn${mode === "tracks" ? " active" : ""}`}
+              aria-pressed={mode === "tracks"}
+              title={t.libviews.viewTracks}
+              aria-label={t.libviews.viewTracks}
+              onClick={() => setMode("tracks")}
+            >
+              <List size={16} />
+            </button>
+          </div>
           <PlayAllButton tracks={tracks} />
         </div>
       </div>
-      {tracks.length > 0 && (
-        <TrackList
-          tracks={tracks}
-          setTracks={setTracks}
-          storageKey="genre"
-          playingTrackId={playingTrackId}
-          defaultHidden={["genre", "year", "bpm", "key", "plays"]}
+      {mode === "albums" ? (
+        <VirtualAlbumGrid
+          albums={genreAlbums}
+          playingAlbumId={playingAlbumId}
+          onOpen={onOpenAlbum}
+          note={(a) => {
+            const n = matches.get(a.id) ?? 0;
+            return n < a.trackCount ? t.libviews.matchOf(n, a.trackCount) : null;
+          }}
         />
+      ) : (
+        tracks.length > 0 && (
+          <TrackList
+            tracks={tracks}
+            setTracks={setTracks}
+            storageKey="genre"
+            playingTrackId={playingTrackId}
+            defaultHidden={["genre", "year", "bpm", "key", "plays"]}
+          />
+        )
       )}
     </section>
   );

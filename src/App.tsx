@@ -46,7 +46,7 @@ import { LIBRARY_VIEWS, type ViewId } from "./views";
 /** A page in the content area. Sub pages remember where they came from. */
 export type Route =
   | { view: ViewId }
-  | { view: "album"; albumId: number }
+  | { view: "album"; albumId: number; /** Opened from a genre: its tracks are highlighted. */ genre?: string }
   | { view: "artist"; name: string }
   | { view: "genre"; name: string }
   | { view: "folder"; path: string }
@@ -316,7 +316,7 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         page = <AlbumGrid revision={library.revision} playingAlbumId={playingAlbumId} onOpen={(albumId) => navigate({ view: "album", albumId })} />;
         break;
       case "album":
-        page = <AlbumView key={route.albumId} albumId={route.albumId} playingTrackId={playingTrackId} revision={library.revision} checkingQuality={library.quality.running} />;
+        page = <AlbumView key={route.albumId} albumId={route.albumId} genre={route.genre} playingTrackId={playingTrackId} revision={library.revision} checkingQuality={library.quality.running} />;
         break;
       case "artists":
         page = <ArtistsView revision={library.revision} onOpen={(name) => navigate({ view: "artist", name })} />;
@@ -339,7 +339,15 @@ export default function App({ initialRoute, initialQuery }: { initialRoute?: Rou
         page = <GenresView revision={library.revision} onOpen={(name) => navigate({ view: "genre", name })} />;
         break;
       case "genre":
-        page = <GenreView key={route.name} name={route.name} {...common} />;
+        page = (
+          <GenreView
+            key={route.name}
+            name={route.name}
+            {...common}
+            playingAlbumId={playingAlbumId}
+            onOpenAlbum={(albumId) => navigate({ view: "album", albumId, genre: route.name })}
+          />
+        );
         break;
       case "duplicates":
         page = <DuplicatesView revision={library.revision} onChanged={() => { setDuplicatesRevision((r) => r + 1); dataChanged(); }} />;
