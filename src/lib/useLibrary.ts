@@ -26,7 +26,7 @@ export interface LibraryState {
   removeFolder: (path: string) => Promise<void>;
   rescan: () => Promise<void>;
   rescanFull: () => Promise<void>;
-  /** BPM/key analysis: progress while it runs (null otherwise), last result, tracks still missing values. */
+  /** BPM/key/danceability analysis: progress while it runs (null otherwise), last result, tracks still missing values. */
   analysis: { running: boolean; progress: AnalysisProgress | null; last: AnalysisSummary | null; missing: number | null };
   analyze: (trackIds?: number[]) => Promise<void>;
   cancelAnalysis: () => Promise<void>;

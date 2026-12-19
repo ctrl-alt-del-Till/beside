@@ -2,6 +2,8 @@
 //!
 //! - Tempo: spectral flux as onset strength, its autocorrelation summed over the beat's multiples
 //!   (comb), weighted towards 120 BPM so the octave is usually the one people count.
+//! - Danceability: how much of the onset signal repeats with the beat, plus the stationarity of
+//!   the loudness (detrended fluctuation analysis) and the tempo (see `danceability`).
 //! - Key: chromagram (energy per pitch class, 55 Hz – 1.76 kHz) correlated with the
 //!   Krumhansl–Kessler major and minor profiles in all 12 transpositions.
 
@@ -88,27 +90,72 @@ const TEMPO_FRAME: usize = 1024;
 const TEMPO_HOP: usize = 128;
 
 /// Tempo in BPM (one decimal), `None` for silence or no steady pulse.
+#[cfg(test)]
 pub fn estimate_bpm(x: &[f32], rate: f64) -> Option<f64> {
-    // Onset strength: positive change of the log spectrum.
-    let mut prev: Vec<f32> = Vec::new();
-    let mut flux: Vec<f32> = Vec::new();
-    spectra(x, TEMPO_FRAME, TEMPO_HOP, |mag| {
-        let log: Vec<f32> = mag.iter().map(|m| (1.0 + 100.0 * m).ln()).collect();
-        if !prev.is_empty() {
-            flux.push(log.iter().zip(&prev).map(|(a, b)| (a - b).max(0.0)).sum());
-        }
-        prev = log;
-    });
-    let fps = rate / TEMPO_HOP as f64;
-    // Remove the slowly varying part (about half a second), keep the peaks.
+    tempo(x, rate).map(|t| t.bpm)
+}
+
+pub struct Tempo {
+    pub bpm: f64,
+    /// Pulse of the bass (20–200 Hz onsets): their normalised autocorrelation at one or two beats
+    /// (0–1), in 10 s windows, the value four in five windows reach. A kick that keeps going.
+    pub bass_pulse: f64,
+    /// The same for the highs (2–5.5 kHz, hi-hats and snare) over the whole excerpt.
+    pub high_pulse: f64,
+}
+
+/// Positive change of the log spectrum in bins `lo..hi`.
+fn flux(log: &[f32], prev: &[f32], lo: usize, hi: usize) -> f32 {
+    log[lo..hi].iter().zip(&prev[lo..hi]).map(|(a, b)| (a - b).max(0.0)).sum()
+}
+
+/// Removes the slowly varying part (about half a second) of a flux curve, keeps the peaks.
+fn detrend(flux: &[f32], fps: f64) -> Vec<f64> {
     let w = (fps * 0.25) as usize;
-    let onset: Vec<f64> = (0..flux.len())
+    (0..flux.len())
         .map(|i| {
             let (a, b) = (i.saturating_sub(w), (i + w + 1).min(flux.len()));
             let mean = flux[a..b].iter().map(|v| *v as f64).sum::<f64>() / (b - a) as f64;
             (flux[i] as f64 - mean).max(0.0)
         })
-        .collect();
+        .collect()
+}
+
+/// Normalised autocorrelation (0–1) of an onset curve at one or two beats of `lag` frames, each
+/// the best of ±1 frame.
+fn pulse_at(onset: &[f64], lag: usize) -> f64 {
+    if lag == 0 || onset.len() < 2 * lag + 2 {
+        return 0.0;
+    }
+    let m = onset.iter().sum::<f64>() / onset.len() as f64;
+    let ac = |l: usize| onset.iter().zip(&onset[l..]).map(|(a, b)| a * b).sum::<f64>() / (onset.len() - l) as f64;
+    let var = ac(0) - m * m;
+    if var <= 1e-12 {
+        return 0.0;
+    }
+    let near = |c: usize| (c - 1..=c + 1).map(ac).fold(f64::MIN, f64::max);
+    ((near(lag).max(near(2 * lag)) - m * m) / var).clamp(0.0, 1.0)
+}
+
+pub fn tempo(x: &[f32], rate: f64) -> Option<Tempo> {
+    // Onset strength: positive change of the log spectrum, all of it and in the bass and highs.
+    let bin = rate / TEMPO_FRAME as f64;
+    let half = TEMPO_FRAME / 2;
+    let band = |lo_hz: f64, hi_hz: f64| (((lo_hz / bin) as usize).max(1), ((hi_hz / bin) as usize).clamp(2, half));
+    let (bass, high) = (band(20.0, 200.0), band(2000.0, 5500.0));
+    let mut prev: Vec<f32> = Vec::new();
+    let (mut all, mut low, mut top) = (Vec::new(), Vec::new(), Vec::new());
+    spectra(x, TEMPO_FRAME, TEMPO_HOP, |mag| {
+        let log: Vec<f32> = mag.iter().map(|m| (1.0 + 100.0 * m).ln()).collect();
+        if !prev.is_empty() {
+            all.push(flux(&log, &prev, 0, half));
+            low.push(flux(&log, &prev, bass.0, bass.1));
+            top.push(flux(&log, &prev, high.0, high.1));
+        }
+        prev = log;
+    });
+    let fps = rate / TEMPO_HOP as f64;
+    let onset = detrend(&all, fps);
     let energy: f64 = onset.iter().map(|v| v * v).sum();
     let lag_min = (fps * 60.0 / BPM_MAX).floor() as usize;
     let lag_max = (fps * 60.0 / BPM_MIN).ceil() as usize;
@@ -130,7 +177,6 @@ pub fn estimate_bpm(x: &[f32], rate: f64) -> Option<f64> {
     if score(best) < mean * 1.15 {
         return None;
     }
-
     // Refine: the peaks at 1, 2 and 4 beats, each to a fraction of a frame.
     let mut sum = 0.0;
     let mut weight = 0.0;
@@ -147,7 +193,108 @@ pub fn estimate_bpm(x: &[f32], rate: f64) -> Option<f64> {
     }
     let lag = sum / weight;
     let bpm = fps * 60.0 / lag;
-    Some((bpm * 10.0).round() / 10.0)
+
+    let beat = lag.round() as usize;
+    let high_pulse = pulse_at(&detrend(&top, fps), beat);
+    let low = detrend(&low, fps);
+    let win = (fps * 10.0) as usize;
+    let mut windows: Vec<f64> = (0..).map(|i| i * win / 2).take_while(|a| a + win <= low.len()).map(|a| pulse_at(&low[a..a + win], beat)).collect();
+    windows.sort_by(f64::total_cmp);
+    let bass_pulse = windows.get(((windows.len().max(1) - 1) as f64 * 0.2).round() as usize).copied().unwrap_or(0.0);
+    Some(Tempo { bpm: (bpm * 10.0).round() / 10.0, bass_pulse, high_pulse })
+}
+
+/// Detrended fluctuation analysis of the loudness envelope (Streich & Herrera 2005, as in
+/// Essentia's Danceability): the mean of 1/α over time scales of 0.31–8.8 s. A steady pulse keeps
+/// the fluctuation from growing with the scale (small α, high value); free rhythm, breaks and
+/// slow swells make it grow (large α, low value). About 0 to 3; `None` for silence.
+pub fn dfa(x: &[f32], rate: f64) -> Option<f64> {
+    // Standard deviation in frames of 10 ms.
+    let frame = ((rate * 0.01).round() as usize).max(1);
+    let s: Vec<f64> = x
+        .chunks_exact(frame)
+        .map(|f| {
+            let m = f.iter().map(|v| *v as f64).sum::<f64>() / frame as f64;
+            (f.iter().map(|v| (*v as f64 - m).powi(2)).sum::<f64>() / frame as f64).sqrt()
+        })
+        .collect();
+    let n = s.len();
+    let mean = s.iter().sum::<f64>() / n.max(1) as f64;
+    if n < 2000 || mean < 1e-4 {
+        return None;
+    }
+    // Integrated, mean-free profile, with prefix sums to fit lines over any window in O(1).
+    let mut y = Vec::with_capacity(n);
+    let mut acc = 0.0;
+    for v in &s {
+        acc += v - mean;
+        y.push(acc);
+    }
+    let (mut sy, mut syy, mut siy) = (vec![0.0; n + 1], vec![0.0; n + 1], vec![0.0; n + 1]);
+    for (i, v) in y.iter().enumerate() {
+        sy[i + 1] = sy[i] + v;
+        syy[i + 1] = syy[i] + v * v;
+        siy[i + 1] = siy[i] + i as f64 * v;
+    }
+    // Mean squared residual of the least-squares line through y[a..a + t].
+    let residual = |a: usize, t: usize| -> f64 {
+        let tf = t as f64;
+        let (s_y, s_yy) = (sy[a + t] - sy[a], syy[a + t] - syy[a]);
+        // Positions relative to the window's start: Σi = t(t-1)/2, Σi² = (t-1)t(2t-1)/6.
+        let s_iy = siy[a + t] - siy[a] - a as f64 * s_y;
+        let (s_i, s_ii) = (tf * (tf - 1.0) / 2.0, (tf - 1.0) * tf * (2.0 * tf - 1.0) / 6.0);
+        let sxx = s_ii - s_i * s_i / tf;
+        let sxy = s_iy - s_i * s_y / tf;
+        let syy_c = s_yy - s_y * s_y / tf;
+        ((syy_c - sxy * sxy / sxx) / tf).max(0.0)
+    };
+    let mut taus = Vec::new();
+    let mut tau = 31.0f64;
+    while tau <= 880.0 && (tau as usize) < n {
+        taus.push(tau as usize);
+        tau *= 1.1;
+    }
+    taus.dedup();
+    let f: Vec<f64> = taus
+        .iter()
+        .map(|&t| {
+            let jump = (t / 50).max(1);
+            let (mut sum, mut count) = (0.0, 0usize);
+            let mut a = 0;
+            while a + t <= n {
+                sum += residual(a, t);
+                count += 1;
+                a += jump;
+            }
+            (sum / count as f64).sqrt()
+        })
+        .collect();
+    let mut inv = Vec::new();
+    for i in 0..f.len().saturating_sub(1) {
+        if f[i] <= 0.0 || f[i + 1] <= 0.0 {
+            continue;
+        }
+        let alpha = (f[i + 1] / f[i]).log10() / (taus[i + 1] as f64 / taus[i] as f64).log10();
+        if alpha > 1e-3 {
+            inv.push(1.0 / alpha);
+        }
+    }
+    (!inv.is_empty()).then(|| inv.iter().sum::<f64>() / inv.len() as f64)
+}
+
+/// Danceability 0–100: the DFA value (log scale), the bass and high pulses and how close the
+/// tempo is to 122 BPM (Gaussian over octaves, σ = half an octave). Weights fitted on about 90
+/// tracks: 20 rated by hand (weighted 6×) and 70 by genre (dance styles 85, rock/punk/soul 50,
+/// folk, jazz, classical, ambient 15). Typical error ±15 points; an estimate.
+pub fn danceability(dfa: Option<f64>, tempo: Option<&Tempo>) -> Option<u8> {
+    let d = dfa?.max(1e-6).ln();
+    let v = -0.168
+        + 0.182 * d
+        + tempo.map_or(0.0, |t| {
+            let closeness = (-0.5 * ((t.bpm / 122.0).log2() / 0.5).powi(2)).exp();
+            0.273 * t.bass_pulse + 0.606 * t.high_pulse + 0.314 * closeness
+        });
+    Some((100.0 * v).clamp(0.0, 100.0).round() as u8)
 }
 
 const KEY_FRAME: usize = 8192;
@@ -274,6 +421,36 @@ pub(crate) mod tests {
             let got = estimate_bpm(&beat(bpm, 40.0), RATE).unwrap_or_else(|| panic!("{bpm}: none"));
             assert!((got - bpm).abs() <= 0.6, "{bpm}: got {got}");
         }
+    }
+
+    /// A free-floating chord pad without beat against the same pad with a steady beat.
+    #[test]
+    fn a_steady_beat_is_more_danceable_than_a_pad() {
+        let pad = chords(&[&[57, 60, 64], &[53, 57, 60], &[48, 52, 55], &[55, 59, 62]], 10.0);
+        // Slow swells: loudness rises and falls over several seconds.
+        let pad: Vec<f32> = pad
+            .iter()
+            .enumerate()
+            .map(|(i, v)| v * (0.6 + 0.4 * (i as f64 / RATE * 0.37).sin() as f32 * (i as f64 / RATE * 0.11).cos() as f32))
+            .collect();
+        let beat = beat(124.0, 40.0);
+        let score = |x: &[f32]| danceability(dfa(x, RATE), tempo(x, RATE).as_ref()).expect("value");
+        let (p, b) = (score(&pad), score(&beat));
+        assert!(b >= 60 && p <= 30 && b > p + 30, "beat {b}, pad {p}");
+        assert!(dfa(&vec![0.0; (RATE * 30.0) as usize], RATE).is_none(), "silence");
+    }
+
+    #[test]
+    fn danceability_scale() {
+        let t = |bpm, pulse| Tempo { bpm, bass_pulse: pulse, high_pulse: pulse };
+        assert_eq!(danceability(None, Some(&t(122.0, 0.8))), None);
+        assert_eq!(danceability(Some(1.0), None), Some(0));
+        assert_eq!(danceability(Some(3.0), Some(&t(122.0, 0.9))), Some(100));
+        // Rock: medium pulse, a little faster.
+        let rock = danceability(Some(1.4), Some(&t(150.0, 0.5))).unwrap();
+        assert!((45..=70).contains(&rock), "{rock}");
+        // The same pulse far from the dance tempo counts less.
+        assert!(danceability(Some(1.4), Some(&t(70.0, 0.5))).unwrap() < rock);
     }
 
     #[test]

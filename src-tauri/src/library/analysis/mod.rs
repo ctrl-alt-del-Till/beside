@@ -1,8 +1,9 @@
-//! Fills in missing BPM and keys by analysing the audio, in the background.
+//! Fills in missing BPM and keys by analysing the audio, in the background, and estimates every
+//! track's danceability.
 //!
 //! Only empty fields are filled; values from the tags are never replaced. Results go into the
 //! database (`analyzed_bpm`/`analyzed_key` keep them across rescans) and, if the setting is on,
-//! into the files' tags.
+//! BPM and key into the files' tags. Danceability (0–100) stays in the database only.
 
 pub mod dsp;
 
@@ -27,6 +28,8 @@ pub const EVENT_FINISHED: &str = "library://analysis-finished";
 
 const NEEDS_BPM: &str = "(bpm IS NULL OR bpm <= 0)";
 const NEEDS_KEY: &str = "(musical_key IS NULL OR TRIM(musical_key) = '')";
+/// The whole library: Navidrome songs only on request (each would be downloaded).
+const NOT_ANALYSED: &str = "analyzed_at IS NULL AND path NOT LIKE 'navidrome:%'";
 /// Length of audio analysed per track, taken from the middle.
 const WINDOW_MS: u64 = 120_000;
 
@@ -50,6 +53,7 @@ pub struct AnalysisSummary {
     pub total: usize,
     pub bpm_found: usize,
     pub key_found: usize,
+    pub dance_found: usize,
     /// Files that could not be decoded.
     pub failed: usize,
     pub cancelled: bool,
@@ -59,7 +63,7 @@ pub struct AnalysisSummary {
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisStatus {
     pub running: bool,
-    /// Tracks without BPM or key that were not analysed yet.
+    /// Local tracks not analysed yet.
     pub missing: i64,
 }
 
@@ -75,6 +79,7 @@ struct Candidate {
 struct Found {
     bpm: Option<f64>,
     key: Option<&'static str>,
+    dance: Option<u8>,
     failed: bool,
 }
 
@@ -107,11 +112,15 @@ pub fn load(path: &Path, duration_ms: u64) -> Result<(Vec<f32>, f64), String> {
 
 fn analyse(c: &Candidate) -> Found {
     match load(&c.path, c.duration_ms) {
-        Ok((x, rate)) => Found {
-            bpm: if c.need_bpm { dsp::estimate_bpm(&x, rate) } else { None },
-            key: if c.need_key { dsp::estimate_key(&x, rate) } else { None },
-            failed: false,
-        },
+        Ok((x, rate)) => {
+            let tempo = dsp::tempo(&x, rate);
+            Found {
+                bpm: if c.need_bpm { tempo.as_ref().map(|t| t.bpm) } else { None },
+                key: if c.need_key { dsp::estimate_key(&x, rate) } else { None },
+                dance: dsp::danceability(dsp::dfa(&x, rate), tempo.as_ref()),
+                failed: false,
+            }
+        }
         Err(e) => {
             eprintln!("analysis: {e}");
             Found { failed: true, ..Default::default() }
@@ -119,7 +128,8 @@ fn analyse(c: &Candidate) -> Found {
     }
 }
 
-/// Tracks to analyse: the given ones (again, even if analysed before) or all not analysed yet.
+/// Tracks to analyse: the given ones (again, even if analysed before) or all local ones not
+/// analysed yet. Every track is analysed once for its danceability, even with BPM and key.
 fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Candidate>> {
     let mut params: Vec<Box<dyn ToSql>> = Vec::new();
     let scope = match ids {
@@ -127,13 +137,9 @@ fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Ca
             params.extend(ids.iter().map(|id| Box::new(*id) as Box<dyn ToSql>));
             format!("id IN ({})", vec!["?"; ids.len()].join(", "))
         }
-        // The whole library: Navidrome songs only on request (each would be downloaded).
-        None => "analyzed_at IS NULL AND path NOT LIKE 'navidrome:%'".into(),
+        None => NOT_ANALYSED.into(),
     };
-    let sql = format!(
-        "SELECT id, path, duration_ms, {NEEDS_BPM}, {NEEDS_KEY} FROM tracks
-         WHERE {scope} AND ({NEEDS_BPM} OR {NEEDS_KEY}) ORDER BY path"
-    );
+    let sql = format!("SELECT id, path, duration_ms, {NEEDS_BPM}, {NEEDS_KEY} FROM tracks WHERE {scope} ORDER BY path");
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(rusqlite::params_from_iter(params.iter().map(|p| p.as_ref())), |r| {
         Ok(Candidate {
@@ -147,22 +153,24 @@ fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Ca
     rows.collect()
 }
 
-/// Stores a result: always in `analyzed_*`, in `bpm`/`musical_key` only where they are empty.
+/// Stores a result: always in `analyzed_*` and `danceability`, in `bpm`/`musical_key` only where
+/// they are empty.
 fn store(conn: &Connection, id: i64, f: &Found) -> rusqlite::Result<()> {
     conn.prepare_cached(&format!(
         "UPDATE tracks SET analyzed_at = ?2,
             analyzed_bpm = COALESCE(?3, analyzed_bpm), analyzed_key = COALESCE(?4, analyzed_key),
+            danceability = COALESCE(?5, danceability),
             bpm = CASE WHEN {NEEDS_BPM} THEN COALESCE(?3, bpm) ELSE bpm END,
             musical_key = CASE WHEN {NEEDS_KEY} THEN COALESCE(?4, musical_key) ELSE musical_key END
          WHERE id = ?1"
     ))?
-    .execute(params![id, now(), f.bpm, f.key])?;
+    .execute(params![id, now(), f.bpm, f.key, f.dance])?;
     Ok(())
 }
 
 fn missing(conn: &Connection) -> rusqlite::Result<i64> {
     conn.query_row(
-        &format!("SELECT COUNT(*) FROM tracks WHERE analyzed_at IS NULL AND ({NEEDS_BPM} OR {NEEDS_KEY})"),
+        &format!("SELECT COUNT(*) FROM tracks WHERE {NOT_ANALYSED}"),
         [],
         |r| r.get(0),
     )
@@ -172,7 +180,7 @@ fn run(db_path: &Path, ids: Option<Vec<i64>>, write_tags_on: bool, cancel: &Atom
     let conn = db::open(db_path).map_err(|e| e.to_string())?;
     let list = candidates(&conn, ids.as_deref()).map_err(|e| e.to_string())?;
     let total = list.len();
-    let mut s = AnalysisSummary { done: 0, total, bpm_found: 0, key_found: 0, failed: 0, cancelled: false };
+    let mut s = AnalysisSummary { done: 0, total, bpm_found: 0, key_found: 0, dance_found: 0, failed: 0, cancelled: false };
     let _ = app.emit(EVENT_PROGRESS, AnalysisProgress { done: 0, total });
     // Half the cores: the app (and playback) must stay smooth.
     let threads = std::thread::available_parallelism().map(|n| (n.get() / 2).max(1)).unwrap_or(1);
@@ -206,6 +214,7 @@ fn run(db_path: &Path, ids: Option<Vec<i64>>, write_tags_on: bool, cancel: &Atom
             store(&tx, c.id, f).map_err(|e| e.to_string())?;
             s.bpm_found += f.bpm.is_some() as usize;
             s.key_found += f.key.is_some() as usize;
+            s.dance_found += f.dance.is_some() as usize;
             s.failed += f.failed as usize;
         }
         tx.commit().map_err(|e| e.to_string())?;
@@ -269,14 +278,14 @@ mod tests {
     }
 
     #[test]
-    fn only_tracks_with_gaps_and_only_empty_fields_are_filled() {
+    fn every_track_once_and_only_empty_fields_are_filled() {
         let conn = library();
         let list = candidates(&conn, None).unwrap();
         let got: Vec<(i64, bool, bool)> = list.iter().map(|c| (c.id, c.need_bpm, c.need_key)).collect();
-        assert_eq!(got, vec![(2, true, false), (3, false, true), (4, true, true)]);
-        assert_eq!(missing(&conn).unwrap(), 3);
+        assert_eq!(got, vec![(1, false, false), (2, true, false), (3, false, true), (4, true, true)]);
+        assert_eq!(missing(&conn).unwrap(), 4);
 
-        let found = Found { bpm: Some(124.0), key: Some("Dm"), failed: false };
+        let found = Found { bpm: Some(124.0), key: Some("Dm"), dance: Some(63), failed: false };
         for c in &list {
             store(&conn, c.id, &found).unwrap();
         }
@@ -296,16 +305,23 @@ mod tests {
                 (Some(124.0), Some("Dm".into())),
             ]
         );
+        let dance: Vec<Option<i64>> =
+            conn.prepare("SELECT danceability FROM tracks").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(dance, vec![Some(63); 4]);
         assert_eq!(missing(&conn).unwrap(), 0);
         assert!(candidates(&conn, None).unwrap().is_empty(), "analysed tracks are not picked again");
-        // Asked for explicitly, only tracks still missing something are taken.
-        assert!(candidates(&conn, Some(&[1, 2])).unwrap().is_empty());
+        // Asked for explicitly, they are analysed again (danceability), filling nothing else.
+        assert_eq!(candidates(&conn, Some(&[1, 2])).unwrap().iter().map(|c| (c.need_bpm, c.need_key)).collect::<Vec<_>>(), vec![(false, false); 2]);
+        // A failed estimate keeps the old value.
+        store(&conn, 1, &Found::default()).unwrap();
+        let d: Option<i64> = conn.query_row("SELECT danceability FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(d, Some(63));
     }
 
     #[test]
     fn analysed_values_survive_a_rescan() {
         let conn = library();
-        store(&conn, 4, &Found { bpm: Some(124.0), key: Some("Dm"), failed: false }).unwrap();
+        store(&conn, 4, &Found { bpm: Some(124.0), key: Some("Dm"), dance: Some(50), failed: false }).unwrap();
         // What the scanner does when the file changed but its tags still have no BPM/key.
         crate::library::scanner::tests::rescan_with(&conn, "/m/3", None, None);
         let (bpm, key): (Option<f64>, Option<String>) =
@@ -351,5 +367,43 @@ mod tests {
         assert!(!f.failed);
         let bpm = f.bpm.expect("tempo");
         assert!((bpm - 126.0).abs() <= 0.6, "got {bpm}");
+        assert!(f.dance.expect("danceability") >= 60, "{:?}", f.dance);
+    }
+
+    /// Calibration on real files: `target/dance-labels.tsv` (rating 0–100, weight, duration in ms or 0,
+    /// path, name). Prints the estimate next to the rating.
+    /// `cargo test calibrate_danceability -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn calibrate_danceability() {
+        let list = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/target/dance-labels.tsv")).unwrap();
+        let rows: Vec<Vec<String>> = list.lines().map(|l| l.split('\t').map(str::to_string).collect()).collect();
+        let out: Vec<String> = rows
+            .par_iter()
+            .map(|r| {
+                let path = Path::new(&r[3]);
+                let mut duration: u64 = r[2].parse().unwrap();
+                if duration == 0 {
+                    use lofty::file::AudioFile;
+                    duration = lofty::read_from_path(path).map_or(0, |f| f.properties().duration().as_millis() as u64);
+                }
+                let Ok((x, rate)) = load(path, duration) else { return format!("{}\tFAIL\t{}", r[0], r[4]) };
+                let t = dsp::tempo(&x, rate);
+                let d = dsp::dfa(&x, rate);
+                format!(
+                    "{:>3}\t{:>3}\t{:.3}\t{:.2}\t{:.2}\t{:.1}\t{}",
+                    dsp::danceability(d, t.as_ref()).map_or(-1, i32::from),
+                    r[0],
+                    d.unwrap_or(-1.0),
+                    t.as_ref().map_or(0.0, |t| t.bass_pulse),
+                    t.as_ref().map_or(0.0, |t| t.high_pulse),
+                    t.as_ref().map_or(0.0, |t| t.bpm),
+                    r[4]
+                )
+            })
+            .collect();
+        for l in out {
+            println!("CAL\t{l}");
+        }
     }
 }

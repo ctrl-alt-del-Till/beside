@@ -43,6 +43,7 @@ interface Props {
 
 export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
   const facts = trackFacts(track);
+  if (track.danceability !== null) facts.push([t.columns.dance, String(track.danceability)]);
   facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
   facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
@@ -109,7 +110,13 @@ export function DjSection({ track }: { track: TrackRow }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track.id, track.camelot, track.bpm, hasBasis]);
 
-  const basis = [track.camelot && formatKey(track), track.bpm && `${Math.round(track.bpm)} BPM`].filter(Boolean).join(" · ");
+  const basis = [
+    track.camelot && formatKey(track),
+    track.bpm && `${Math.round(track.bpm)} BPM`,
+    track.danceability !== null && t.detail.djDance(track.danceability),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       {basis && <div className="dj-basis">{basis}</div>}

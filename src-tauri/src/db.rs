@@ -262,6 +262,17 @@ const MIGRATIONS: &[&str] = &[
         created_at  INTEGER NOT NULL
     );
     "#,
+    // v19: danceability (0–100) from the audio analysis. Every track is analysed again once to
+    // get it (BPM and key that are already there stay).
+    r#"
+    ALTER TABLE tracks ADD COLUMN danceability INTEGER;
+    UPDATE tracks SET analyzed_at = NULL;
+    "#,
+    // v20: danceability from DFA plus bass and high pulses (fitted on rated tracks) instead of
+    // mostly DFA. Analysed again once; the old values stay until then.
+    r#"
+    UPDATE tracks SET analyzed_at = NULL;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

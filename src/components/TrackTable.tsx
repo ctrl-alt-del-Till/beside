@@ -20,7 +20,7 @@ import { StarRating } from "./Stars";
 
 export type ColumnId =
   | "no" | "title" | "artist" | "album" | "duration" | "rating" | "genre"
-  | "comment" | "quality" | "dr" | "year" | "bpm" | "key" | "plays" | "lastPlayed" | "added";
+  | "comment" | "quality" | "dr" | "year" | "bpm" | "key" | "dance" | "plays" | "lastPlayed" | "added";
 
 interface ColumnDef {
   label: string;
@@ -52,6 +52,7 @@ export const COLUMNS: Record<ColumnId, ColumnDef> = {
   year: { label: t.columns.year, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.year, b.year) },
   bpm: { label: t.columns.bpm, width: 60, minWidth: 48, align: "right", sort: (a, b) => num(a.bpm, b.bpm) },
   key: { label: t.columns.key, width: 70, minWidth: 50, sort: (a, b) => keyOrder(a) - keyOrder(b) || text(a.musicalKey, b.musicalKey) },
+  dance: { label: t.columns.dance, width: 96, minWidth: 56, align: "right", sort: (a, b) => num(a.danceability, b.danceability) },
   plays: { label: t.columns.plays, width: 100, minWidth: 60, align: "right", sort: (a, b) => a.playCount - b.playCount },
   lastPlayed: { label: t.columns.lastPlayed, width: 120, minWidth: 80, sort: (a, b) => num(a.lastPlayed, b.lastPlayed) },
   added: { label: t.columns.added, width: 110, minWidth: 80, sort: (a, b) => a.addedAt - b.addedAt },
@@ -316,6 +317,8 @@ export function TrackTable(props: Props) {
         return t.bpm ? Math.round(t.bpm) : "";
       case "key":
         return <span className="ellipsis" title={t.musicalKey ?? undefined}>{formatKey(t)}</span>;
+      case "dance":
+        return t.danceability ?? "";
       case "plays":
         return t.playCount || "";
       case "lastPlayed":

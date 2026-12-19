@@ -42,10 +42,12 @@ pub struct TrackRow {
     pub quality_verdict: Option<String>,
     /// Hz of a hard cut in the spectrum.
     pub quality_cutoff: Option<u32>,
+    /// 0–100 from the audio analysis.
+    pub danceability: Option<u8>,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff, danceability";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -82,6 +84,7 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         dr: r.get(o + 24)?,
         quality_verdict: r.get(o + 25)?,
         quality_cutoff: r.get(o + 26)?,
+        danceability: r.get(o + 27)?,
     })
 }
 

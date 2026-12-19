@@ -14,7 +14,7 @@ import { HalfStars } from "./Stars";
 import { TrackList } from "./TrackList";
 import type { ColumnId } from "./TrackTable";
 
-const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "plays", "lastPlayed", "added"];
+const COLUMNS: ColumnId[] = ["no", "title", "artist", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "dance", "plays", "lastPlayed", "added"];
 const HIDDEN: ColumnId[] = ["artist", "year", "bpm", "key", "plays", "lastPlayed", "added"];
 
 interface Props {

@@ -21,6 +21,8 @@ pub enum Field {
     Format,
     Year,
     Bpm,
+    /// 0–100 from the audio analysis.
+    Danceability,
     Rating,
     PlayCount,
     /// Minutes.
@@ -43,7 +45,7 @@ impl Field {
         use Field::*;
         match self {
             Search | Title | Artist | Album | Genre | Comment | Key | Format => Kind::Text,
-            Year | Bpm | Rating | PlayCount | Duration | BitDepth | SampleRate => Kind::Number,
+            Year | Bpm | Danceability | Rating | PlayCount | Duration | BitDepth | SampleRate => Kind::Number,
             LastPlayed | AddedAt => Kind::Date,
         }
     }
@@ -61,6 +63,7 @@ impl Field {
             Format => "t.format",
             Year => "t.year",
             Bpm => "t.bpm",
+            Danceability => "t.danceability",
             Rating => "t.rating",
             PlayCount => "t.play_count",
             Duration => "(t.duration_ms / 60000.0)",

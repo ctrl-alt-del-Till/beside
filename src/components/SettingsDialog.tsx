@@ -259,7 +259,7 @@ function AnalysisSetting({ library }: { library: LibraryState }) {
       </p>
       {last && !running && (
         <p className="muted">
-          {t.settings.analysisLast(formatCount(last.done), formatCount(last.bpmFound), formatCount(last.keyFound), formatCount(last.failed), last.cancelled)}
+          {t.settings.analysisLast(formatCount(last.done), formatCount(last.bpmFound), formatCount(last.keyFound), formatCount(last.danceFound), formatCount(last.failed), last.cancelled)}
         </p>
       )}
       <div className="button-row settings-action">

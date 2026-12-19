@@ -67,6 +67,10 @@ const COMMENTS: Record<number, string> = {
 const DR_BY_GENRE: Record<string, number> = {
   Electronic: 9, Indie: 9, "Post-Rock": 11, Soul: 11, Jazz: 14, Ambient: 14, "Synth-pop": 7, Folk: 13, House: 6, Rock: 8, Techno: 6,
 };
+/** Typical danceability per genre (0–100). */
+const DANCE_BY_GENRE: Record<string, number> = {
+  Electronic: 62, Indie: 40, "Post-Rock": 22, Soul: 45, Jazz: 25, Ambient: 15, "Synth-pop": 66, Folk: 18, House: 78, Rock: 38, Techno: 74,
+};
 /** Tracks of "Midnight Transit" that look converted from MP3 (for the quality screenshots). */
 export const LOSSY_SOURCE = new Set([903, 906]);
 
@@ -164,6 +168,7 @@ ALBUMS.forEach((a, i) => {
       // Deterministic (no extra random numbers, so the other screenshots stay as they were).
       dr: Math.max(4, (DR_BY_GENRE[a.genre] ?? 9) + ((id * 7 + n * 3) % 4) - 1),
       qualityVerdict: !lossless ? "na" : LOSSY_SOURCE.has(id * 100 + n + 1) ? "lossy" : "ok",
+      danceability: DANCE_BY_GENRE[a.genre] !== undefined ? Math.min(100, DANCE_BY_GENRE[a.genre] + ((id * 11 + n * 7) % 21) - 10) : null,
       qualityCutoff: !lossless ? (a.format === "MP3" ? 19_500 : 20_000) : LOSSY_SOURCE.has(id * 100 + n + 1) ? 16_000 : null,
     };
   });

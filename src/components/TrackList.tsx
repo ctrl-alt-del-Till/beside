@@ -15,7 +15,10 @@ import { Menu } from "./Menu";
 import { TrackDetail } from "./TrackDetail";
 import { rowKey, TrackTable, type ColumnId } from "./TrackTable";
 
-const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "plays", "lastPlayed", "added"];
+/** Missing BPM, key or danceability. */
+const needsAnalysis = (r: TrackRow) => !r.bpm || !r.musicalKey?.trim() || r.danceability === null;
+
+const ALL: ColumnId[] = ["no", "title", "artist", "album", "duration", "rating", "genre", "comment", "quality", "dr", "year", "bpm", "key", "dance", "plays", "lastPlayed", "added"];
 
 export interface RowAction {
   label: string;
@@ -94,12 +97,12 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
           { label: t.menu.discogs, onClick: (rows: TrackRow[]) => app.findDiscogs(rows) },
         ]
       : []),
-    ...(menu?.rows.some((r) => !r.bpm || !r.musicalKey?.trim())
+    ...(menu?.rows.some(needsAnalysis)
       ? [
           {
             label: t.menu.analyse,
             onClick: (rows: TrackRow[]) =>
-              analysisStart(rows.filter((r) => !r.bpm || !r.musicalKey?.trim()).map((r) => r.id)).then(
+              analysisStart(rows.filter(needsAnalysis).map((r) => r.id)).then(
                 () => app.toast(t.menu.analyseStarted),
                 (e) => app.toast(errorText(e)),
               ),

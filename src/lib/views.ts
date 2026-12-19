@@ -33,6 +33,8 @@ export interface TrackRow {
   dr: number | null;
   qualityVerdict: string | null;
   qualityCutoff: number | null;
+  /** 0–100, estimated by the audio analysis (`lib/analysis.ts`). */
+  danceability: number | null;
 }
 
 export interface AlbumRating {

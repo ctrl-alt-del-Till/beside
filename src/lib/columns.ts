@@ -8,7 +8,7 @@ export interface ColumnLayout {
 }
 
 /** Columns added after layouts may have been saved: they start hidden everywhere. */
-const LATE_COLUMNS = ["dr"];
+const LATE_COLUMNS = ["dr", "dance"];
 
 /** Column widths and visibility, remembered per table in localStorage. */
 export function useColumnLayout(storageKey: string, defaults: ColumnLayout) {

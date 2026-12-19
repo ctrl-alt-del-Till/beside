@@ -9,6 +9,7 @@ export interface AnalysisProgress {
 export interface AnalysisSummary extends AnalysisProgress {
   bpmFound: number;
   keyFound: number;
+  danceFound: number;
   failed: number;
   cancelled: boolean;
 }
@@ -17,12 +18,12 @@ export type AnalysisResult = { Ok: AnalysisSummary } | { Err: string };
 
 export interface AnalysisStatus {
   running: boolean;
-  /** Tracks without BPM or key that were not analysed yet. */
+  /** Local tracks not analysed yet (BPM, key, danceability). */
   missing: number;
 }
 
 export const analysisStatus = () => invoke<AnalysisStatus>("analysis_status");
-/** Analyses these tracks, or all tracks with missing BPM/key. */
+/** Analyses these tracks, or all local tracks not analysed yet. */
 export const analysisStart = (trackIds?: number[]) => invoke("analysis_start", { trackIds: trackIds ?? null });
 export const analysisCancel = () => invoke("analysis_cancel");
 
