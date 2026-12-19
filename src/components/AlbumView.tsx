@@ -95,7 +95,11 @@ export function AlbumView({ albumId, genre, playingTrackId, revision, checkingQu
         <div className="album-header-text">
           <div className="eyebrow">{t.album.eyebrow}</div>
           <h1>{album.title}</h1>
-          <div className="album-header-artist">{album.artist}</div>
+          <div className="album-header-artist">
+            <button className="album-header-artist-link" title={t.tracks.openArtist(album.artist)} onClick={() => app.openArtist(album.artist)}>
+              {album.artist}
+            </button>
+          </div>
           <div className="album-header-meta">
             {[album.year, t.count.tracks(album.tracks.length), formatLongDuration(album.durationMs)].filter(Boolean).join(" · ")}
             {albumDr !== null && (
