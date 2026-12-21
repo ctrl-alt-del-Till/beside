@@ -750,6 +750,25 @@ export const en: Messages = {
     noFilterMatch: "No tracks match these filters.",
     fuzzyNote: "No exact matches, showing similar spellings.",
     ofTotal: (shown, total) => `${shown} of ${total}`,
+    lyrics: "Lyrics",
+    showAll: (n) => `Show all ${n}`,
+  },
+
+  credits: {
+    title: "Credits",
+    composer: "Composer",
+    roles: {
+      lyricist: "Lyrics",
+      writer: "Songwriting",
+      arranger: "Arrangement",
+      conductor: "Conductor",
+      performer: "Performers",
+      producer: "Producer",
+      remixer: "Remix",
+      djmixer: "DJ mix",
+      mixer: "Mixing",
+      engineer: "Engineering",
+    },
   },
 
   chips: {
@@ -765,7 +784,7 @@ export const en: Messages = {
   },
 
   smart: {
-    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)", skips: "Skipped", bitDepth: "Bit depth (bit)", sampleRateKhz: "Sample rate (kHz)" },
+    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)", composer: "Composer", skips: "Skipped", bitDepth: "Bit depth (bit)", sampleRateKhz: "Sample rate (kHz)" },
     ops: {
       is: "is",
       isNot: "is not",

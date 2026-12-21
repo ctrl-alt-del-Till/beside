@@ -5,6 +5,8 @@
 //! - Typos: a word without any prefix match is replaced by similar index words
 //!   (edit distance 1, or 2 for long words), so "Beatels" finds "Beatles".
 //! - Filter chips become plain SQL conditions.
+//! - Lyrics (from the tags, see `track_lyrics`): two or more words are looked up as a phrase,
+//!   so a remembered line finds the song; the matching line comes along.
 
 use super::views::{TRACK_COLUMNS, TrackRow, track_from_row};
 use super::{AlbumSummary, Library};
@@ -19,6 +21,9 @@ const MAX_TRACKS: usize = 300;
 const MAX_ALBUMS: usize = 12;
 const MAX_ARTISTS: usize = 12;
 const MAX_FUZZY_PER_WORD: usize = 8;
+const MAX_LYRICS: usize = 20;
+/// Lyrics are searched from this many words on (one word would match far too many songs).
+const LYRICS_MIN_WORDS: usize = 2;
 /// Column weights for ranking: title, artist, album, genre, comment.
 const BM25: &str = "bm25(search_fts, 10.0, 8.0, 6.0, 3.0, 1.0)";
 
@@ -286,9 +291,56 @@ pub struct SearchResults {
     pub tracks: Vec<TrackRow>,
     /// All matching tracks; `tracks` holds at most `MAX_TRACKS` of them.
     pub track_total: i64,
+    /// Songs whose lyrics contain the query as a phrase.
+    pub lyrics: Vec<LyricHit>,
     /// Words that were replaced because of a likely typo, for "Meintest du …".
     pub corrected: bool,
     pub took_ms: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricHit {
+    pub track: TrackRow,
+    /// The lyrics line that matches best.
+    pub line: String,
+}
+
+/// FTS phrase for the words, the last one as a prefix (still being typed).
+fn lyrics_match(words: &[String]) -> String {
+    format!("\"{}\" *", words.join(" "))
+}
+
+/// Line of `text` holding most of the query words (the first such line).
+fn best_line(text: &str, words: &[String]) -> String {
+    let mut best = ("", 0);
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let folded = fold(line);
+        let n = words.iter().filter(|w| folded.contains(w.as_str())).count();
+        if n > best.1 {
+            best = (line, n);
+        }
+    }
+    best.0.to_string()
+}
+
+fn lyric_hits(conn: &Connection, words: &[String], filter_sql: &str, filter_params: &[Box<dyn ToSql>]) -> rusqlite::Result<Vec<LyricHit>> {
+    if words.len() < LYRICS_MIN_WORDS {
+        return Ok(Vec::new());
+    }
+    let cols: String = TRACK_COLUMNS.split(',').map(|c| format!("t.{}", c.trim())).collect::<Vec<_>>().join(", ");
+    let m = Some(lyrics_match(words));
+    let mut stmt = conn.prepare_cached(&format!(
+        "WITH m AS MATERIALIZED (SELECT rowid AS id, bm25(lyrics_fts) AS score FROM lyrics_fts WHERE lyrics_fts MATCH ?)
+         SELECT {cols}, l.text FROM m JOIN tracks t ON t.id = m.id JOIN track_lyrics l ON l.track_id = t.id
+         WHERE {filter_sql} ORDER BY m.score LIMIT {MAX_LYRICS}"
+    ))?;
+    let n = TRACK_COLUMNS.split(',').count();
+    stmt.query_map(params_from_iter(bind_params(&m, filter_params)), |r| {
+        let text: String = r.get(n)?;
+        Ok(LyricHit { track: track_from_row(r)?, line: best_line(&text, words) })
+    })?
+    .collect()
 }
 
 pub fn search(conn: &Connection, vocab: &Vocab, query: &str, filters: &SearchFilters) -> rusqlite::Result<SearchResults> {
@@ -297,16 +349,17 @@ pub fn search(conn: &Connection, vocab: &Vocab, query: &str, filters: &SearchFil
     if words.is_empty() && filters.is_empty() {
         return Ok(SearchResults::default());
     }
+    let (filter_sql, filter_params) = filters.to_sql();
+    let lyrics = lyric_hits(conn, &words, &filter_sql, &filter_params)?;
     let fts = if words.is_empty() {
         None
     } else {
         match build_match(&words, vocab) {
             Some(m) => Some(m),
-            None => return Ok(SearchResults { took_ms: ms(started), ..Default::default() }),
+            None => return Ok(SearchResults { lyrics, took_ms: ms(started), ..Default::default() }),
         }
     };
     let corrected = fts.as_deref().is_some_and(|m| m.contains(" OR ") || words.iter().any(|w| !m.contains(&format!("\"{w}\""))));
-    let (filter_sql, filter_params) = filters.to_sql();
 
     // Matching tracks with a score (lower is better), optionally restricted to some columns.
     let match_param = |columns: Option<&str>| -> Option<String> {
@@ -373,7 +426,7 @@ pub fn search(conn: &Connection, vocab: &Vocab, query: &str, filters: &SearchFil
         .query_map(params_from_iter(bind(&artist_match)), |r| Ok(ArtistHit { name: r.get(0)?, track_count: r.get(1)?, cover: r.get(2)? }))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
-    Ok(SearchResults { albums, artists, tracks, track_total, corrected, took_ms: ms(started) })
+    Ok(SearchResults { albums, artists, tracks, track_total, lyrics, corrected, took_ms: ms(started) })
 }
 
 /// The MATCH expression (if any) followed by the filter parameters.
@@ -549,6 +602,31 @@ mod tests {
         assert_eq!(titles(&run(&conn, "peak", &SearchFilters::default())), vec!["Bachelorette"]);
         conn.execute("DELETE FROM tracks WHERE title = 'Bachelorette'", []).unwrap();
         assert_eq!(run(&conn, "peak", &SearchFilters::default()).track_total, 0);
+    }
+
+    #[test]
+    fn lyrics_lines_find_the_song() {
+        let conn = library();
+        conn.execute(
+            "INSERT INTO track_lyrics (track_id, text) SELECT id, 'Here come old flat-top\nHe come grooving up slowly\nÜber den Wolken' FROM tracks WHERE title = 'Come Together'",
+            [],
+        )
+        .unwrap();
+        let r = run(&conn, "grooving up slo", &SearchFilters::default());
+        assert_eq!(r.lyrics.len(), 1);
+        assert_eq!(r.lyrics[0].track.title, "Come Together");
+        assert_eq!(r.lyrics[0].line, "He come grooving up slowly");
+        // Words of the line out of order are no phrase; one word alone is not looked up.
+        assert!(run(&conn, "slowly grooving", &SearchFilters::default()).lyrics.is_empty());
+        assert!(run(&conn, "grooving", &SearchFilters::default()).lyrics.is_empty());
+        assert_eq!(run(&conn, "ueber den wolken", &SearchFilters::default()).lyrics[0].line, "Über den Wolken");
+        // Filter chips apply; deleting the track removes its lyrics.
+        let f = SearchFilters { formats: vec!["MP3".into()], ..Default::default() };
+        assert!(run(&conn, "grooving up", &f).lyrics.is_empty());
+        conn.execute("DELETE FROM tracks WHERE title = 'Come Together'", []).unwrap();
+        assert!(run(&conn, "grooving up", &SearchFilters::default()).lyrics.is_empty());
+        let left: i64 = conn.query_row("SELECT COUNT(*) FROM track_lyrics", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]

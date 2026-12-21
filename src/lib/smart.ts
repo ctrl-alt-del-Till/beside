@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { SearchFilters } from "./search";
 
 export type Field =
-  | "search" | "title" | "artist" | "album" | "genre" | "comment" | "key" | "format"
+  | "search" | "title" | "artist" | "album" | "genre" | "comment" | "composer" | "key" | "format"
   | "year" | "bpm" | "danceability" | "rating" | "playCount" | "skipCount" | "duration" | "bitDepth" | "sampleRate" | "lastPlayed" | "addedAt";
 export type Op =
   | "is" | "isNot" | "contains" | "notContains" | "startsWith"
@@ -54,6 +54,7 @@ export const FIELDS: { id: Field; label: string; kind: Kind }[] = [
   { id: "album", label: t.columns.album, kind: "text" },
   { id: "genre", label: t.columns.genre, kind: "text" },
   { id: "comment", label: t.columns.comment, kind: "text" },
+  { id: "composer", label: t.smart.fields.composer, kind: "text" },
   { id: "year", label: t.columns.year, kind: "number" },
   { id: "bpm", label: t.columns.bpm, kind: "number" },
   { id: "key", label: t.columns.key, kind: "text" },

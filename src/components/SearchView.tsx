@@ -1,11 +1,11 @@
 import { locale, t } from "../i18n";
-import { ListPlus, Mic2, Play, SearchX } from "lucide-react";
+import { ListPlus, Mic2, Play, Quote, SearchX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/app";
 import { coverUrl } from "../lib/library";
 import { nameFromSearch, rulesFromSearch } from "../lib/smart";
 import { playTracks } from "../lib/player";
-import { hasFilters, searchLibrary, type SearchFilters, type SearchResults } from "../lib/search";
+import { hasFilters, searchLibrary, type LyricHit, type SearchFilters, type SearchResults } from "../lib/search";
 import type { TrackRow } from "../lib/views";
 import { AlbumCard } from "./AlbumCard";
 import { FilterChips } from "./FilterChips";
@@ -44,7 +44,7 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
   }, [query, filters, revision]);
 
   const active = query.trim() !== "" || hasFilters(filters);
-  const empty = results && results.trackTotal === 0 && results.albums.length === 0 && results.artists.length === 0;
+  const empty = results && results.trackTotal === 0 && results.albums.length === 0 && results.artists.length === 0 && results.lyrics.length === 0;
 
   return (
     <section className="view search-view">
@@ -102,6 +102,10 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
             </>
           )}
 
+          {results.lyrics.length > 0 && (
+            <LyricHits hits={results.lyrics} playingTrackId={playingTrackId} onOpenAlbum={onOpenAlbum} />
+          )}
+
           {tracks.length > 0 && (
             <>
               <div className="section-head">
@@ -128,5 +132,46 @@ export function SearchView({ query, filters, onFilters, revision, playingTrackId
         </>
       )}
     </section>
+  );
+}
+
+/** Lines shown before "Show all". */
+const LYRICS_SHOWN = 5;
+
+/** Songs found by a line of their lyrics: click plays, the album name opens the album. */
+function LyricHits({ hits, playingTrackId, onOpenAlbum }: { hits: LyricHit[]; playingTrackId: number | null; onOpenAlbum: (id: number) => void }) {
+  const [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [hits]);
+  const shown = all ? hits : hits.slice(0, LYRICS_SHOWN);
+  return (
+    <>
+      <div className="section-head">
+        <h2 className="section-title">{t.search.lyrics}</h2>
+        <span className="view-count">{hits.length.toLocaleString(locale)}</span>
+      </div>
+      <ul className="lyric-hits">
+        {shown.map(({ track, line }) => (
+          <li key={track.id} className={track.id === playingTrackId ? "playing" : undefined}>
+            <button className="lyric-hit" onClick={() => playTracks([track.id], 0)} title={t.menu.play}>
+              <Quote size={14} className="lyric-hit-icon" />
+              <span className="lyric-hit-line">{line}</span>
+              <span className="lyric-hit-title">
+                {track.title} · {track.artist}
+              </span>
+            </button>
+            {track.albumId !== null && (
+              <button className="link-btn lyric-hit-album" onClick={() => onOpenAlbum(track.albumId!)}>
+                {track.album}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {hits.length > LYRICS_SHOWN && !all && (
+        <button className="link-btn lyric-hits-more" onClick={() => setAll(true)}>
+          {t.search.showAll(hits.length)}
+        </button>
+      )}
+    </>
   );
 }

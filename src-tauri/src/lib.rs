@@ -162,6 +162,7 @@ pub fn run() {
             library::rescan_library_full,
             library::views::get_album,
             library::views::get_track,
+            library::views::get_track_credits,
             library::views::rate_track,
             library::views::set_track_comment,
             library::views::set_track_danceability,

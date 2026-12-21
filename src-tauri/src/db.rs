@@ -285,6 +285,32 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE tracks ADD COLUMN skip_count INTEGER NOT NULL DEFAULT 0;
     "#,
+    // v23: composer and other credits from the tags (`credits`: JSON list of [role, name]), and the
+    // lyrics from the tags as a search index. The file stays the source of the lyrics: the copy is
+    // rebuilt with every scan of the file. Every file is read again once (negative mtime, see v15).
+    r#"
+    ALTER TABLE tracks ADD COLUMN composer TEXT;
+    ALTER TABLE tracks ADD COLUMN credits TEXT;
+    CREATE TABLE track_lyrics (
+        track_id    INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        text        TEXT NOT NULL
+    );
+    CREATE VIRTUAL TABLE lyrics_fts USING fts5(
+        text, content = '', contentless_delete = 1,
+        tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER track_lyrics_insert AFTER INSERT ON track_lyrics BEGIN
+        INSERT INTO lyrics_fts (rowid, text) VALUES (new.track_id, search_text(new.text));
+    END;
+    CREATE TRIGGER track_lyrics_delete AFTER DELETE ON track_lyrics BEGIN
+        DELETE FROM lyrics_fts WHERE rowid = old.track_id;
+    END;
+    CREATE TRIGGER track_lyrics_update AFTER UPDATE OF text ON track_lyrics BEGIN
+        DELETE FROM lyrics_fts WHERE rowid = old.track_id;
+        INSERT INTO lyrics_fts (rowid, text) VALUES (new.track_id, search_text(new.text));
+    END;
+    UPDATE tracks SET file_mtime = -file_mtime WHERE path NOT LIKE 'navidrome:%' AND file_mtime > 0;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

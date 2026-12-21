@@ -8,7 +8,7 @@ import type { PlayableTrack } from "../lib/player";
 import { formatWhen, getTrack, isLossless, type TrackRow } from "../lib/views";
 import { ExplicitBadge } from "./ExplicitBadge";
 import { QualitySection } from "./QualityInfo";
-import { DjSection, LyricsSection, TAB_LABELS, trackFacts } from "./TrackDetail";
+import { CreditsSection, DjSection, LyricsSection, TAB_LABELS, trackFacts } from "./TrackDetail";
 import { Portal } from "../lib/modal";
 
 /** The details sit next to the cover already, so their tab (with the rest) comes last. */
@@ -142,13 +142,16 @@ function MoreDetails({ track }: { track: TrackRow }) {
     [t.detail.file, track.path],
   ];
   return (
-    <dl className="np-facts">
-      {facts.map(([k, v]) => (
-        <div key={k}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="np-facts">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <CreditsSection track={track} />
+    </>
   );
 }

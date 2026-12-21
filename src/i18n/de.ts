@@ -765,6 +765,25 @@ export const de = {
     noFilterMatch: "Keine Titel passen zu diesen Filtern.",
     fuzzyNote: "Keine genauen Treffer, zeige ähnliche Schreibweisen.",
     ofTotal: (shown: string, total: string) => `${shown} von ${total}`,
+    lyrics: "Songtexte",
+    showAll: (n: number) => `Alle ${n} zeigen`,
+  },
+
+  credits: {
+    title: "Mitwirkende",
+    composer: "Komposition",
+    roles: {
+      lyricist: "Text",
+      writer: "Songwriting",
+      arranger: "Arrangement",
+      conductor: "Dirigat",
+      performer: "Besetzung",
+      producer: "Produktion",
+      remixer: "Remix",
+      djmixer: "DJ-Mix",
+      mixer: "Mischung",
+      engineer: "Tontechnik",
+    } as Record<string, string>,
   },
 
   chips: {
@@ -780,7 +799,7 @@ export const de = {
   },
 
   smart: {
-    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)", skips: "Übersprungen", bitDepth: "Bittiefe (bit)", sampleRateKhz: "Samplerate (kHz)" },
+    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)", composer: "Komposition", skips: "Übersprungen", bitDepth: "Bittiefe (bit)", sampleRateKhz: "Samplerate (kHz)" },
     ops: {
       is: "ist",
       isNot: "ist nicht",

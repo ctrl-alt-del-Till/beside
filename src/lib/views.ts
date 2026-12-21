@@ -67,6 +67,14 @@ export interface RatingChange {
 export const getAlbum = (albumId: number) => invoke<AlbumDetail | null>("get_album", { albumId });
 /** null: not in the library (e.g. a file opened from the file manager). */
 export const getTrack = (trackId: number) => invoke<TrackRow | null>("get_track", { trackId });
+
+/** Roles besides the composer, as read from the tags (`tags::CREDIT_ROLES`). */
+export type CreditRole = "lyricist" | "writer" | "arranger" | "conductor" | "performer" | "producer" | "remixer" | "djmixer" | "mixer" | "engineer";
+export interface TrackCredits {
+  composer: string | null;
+  credits: { role: CreditRole; name: string }[];
+}
+export const getTrackCredits = (trackId: number) => invoke<TrackCredits>("get_track_credits", { trackId });
 export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange>("rate_track", { trackId, stars });
 export const setTrackComment = (trackId: number, comment: string) =>
   invoke<string | null>("set_track_comment", { trackId, comment });

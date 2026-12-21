@@ -25,7 +25,15 @@ export interface ArtistHit {
   cover: string | null;
 }
 
+/** A song whose lyrics contain the query, with the best matching line. */
+export interface LyricHit {
+  track: TrackRow;
+  line: string;
+}
+
 export interface SearchResults {
+  /** From two words on: songs whose lyrics hold the words as a phrase. */
+  lyrics: LyricHit[];
   albums: AlbumSummary[];
   artists: ArtistHit[];
   tracks: TrackRow[];

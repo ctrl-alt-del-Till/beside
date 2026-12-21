@@ -427,6 +427,37 @@ pub fn get_album(album_id: i64, lib: State<'_, Library>) -> Result<Option<AlbumD
 }
 
 /// One track; None if it is not in the library (files opened from outside have negative ids).
+#[derive(Debug, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Credit {
+    /// "lyricist", "producer", … (see `tags::CREDIT_ROLES`).
+    pub role: String,
+    pub name: String,
+}
+
+#[derive(Debug, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackCredits {
+    pub composer: Option<String>,
+    pub credits: Vec<Credit>,
+}
+
+pub(crate) fn track_credits(conn: &Connection, track_id: i64) -> rusqlite::Result<TrackCredits> {
+    let (composer, json): (Option<String>, Option<String>) = conn
+        .query_row("SELECT composer, credits FROM tracks WHERE id = ?1", [track_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?
+        .unwrap_or_default();
+    let pairs: Vec<(String, String)> = json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
+    Ok(TrackCredits { composer, credits: pairs.into_iter().map(|(role, name)| Credit { role, name }).collect() })
+}
+
+/// Composer and other credits from the tags (for the detail area and the info window).
+#[tauri::command]
+pub fn get_track_credits(track_id: i64, lib: State<'_, Library>) -> Result<TrackCredits, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    track_credits(&conn, track_id).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn get_track(track_id: i64, lib: State<'_, Library>) -> Result<Option<TrackRow>, String> {
     let conn = lib.conn.lock().map_err(|e| e.to_string())?;

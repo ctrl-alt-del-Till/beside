@@ -17,6 +17,7 @@ if (look) localStorage.setItem("ui.appearance", look);
 else localStorage.removeItem("ui.appearance");
 localStorage.setItem("ui.detail.open", ["dj", "quality", "spectrogram"].includes(shot) ? "1" : "0");
 localStorage.setItem("ui.detail.tab", shot === "dj" ? "dj" : "details");
+if (shot === "credits") localStorage.setItem("ui.nowPlaying.tab", "details");
 // Album table columns per shot (the DR column starts hidden in the app).
 const albumHidden: Record<string, string[]> = {
   dj: ["artist", "genre", "comment", "quality", "dr", "plays", "lastPlayed", "added", "year"],
@@ -107,13 +108,19 @@ const playlistTree = {
 
 // ---------- Search ----------
 
+const DEMO_LYRICS = ["City lights are fading slow", "Every window holds a glow", "We were running out of time", "Now the morning feels like mine", "", "Hold the line, hold the night", "Carry me into the light"];
+
 function search({ query }: { query: string }) {
   const q = query.trim().toLowerCase();
   const hit = (s: string | null) => !!s && s.toLowerCase().includes(q);
   const trackHits = tracks.filter((t) => hit(t.title) || hit(t.artist) || hit(t.album) || hit(t.genre));
   const albumHits = albums.filter((a) => hit(a.title) || hit(a.artist));
   const artistNames = [...new Set([...albumHits.map((a) => a.artist), ...trackHits.map((t) => t.artist)])].slice(0, 5);
+  // Lyrics: the demo song's lines (see get_lyrics), from two words on, like the backend.
+  const words = q.split(/\s+/).filter(Boolean);
+  const line = words.length >= 2 ? DEMO_LYRICS.find((l) => l.toLowerCase().includes(q)) : undefined;
   return {
+    lyrics: line && byId.get(playing.id) ? [{ track: byId.get(playing.id)!, line }] : [],
     albums: albumHits,
     artists: artistNames.map((name) => ({ name, trackCount: tracks.filter((t) => t.artist === name).length, cover: `demo${tracks.find((t) => t.artist === name)!.albumId}` })),
     tracks: trackHits,
@@ -269,8 +276,12 @@ const handlers: Record<string, (args: never) => unknown> = {
   get_track: ({ trackId }: { trackId: number }) => byId.get(trackId) ?? null,
   get_lyrics: () => ({
     plain: null,
-    lines: ["City lights are fading slow", "Every window holds a glow", "We were running out of time", "Now the morning feels like mine", "", "Hold the line, hold the night", "Carry me into the light"].map((text, i) => ({ timeMs: 112_000 + i * 8_000, text })),
+    lines: DEMO_LYRICS.map((text, i) => ({ timeMs: 112_000 + i * 8_000, text })),
   }),
+  get_track_credits: ({ trackId }: { trackId: number }) =>
+    trackId % 3 === 0
+      ? { composer: null, credits: [] }
+      : { composer: "Mara Velde", credits: [{ role: "lyricist", name: "Jon Aske" }, { role: "producer", name: "Elin Sato" }, { role: "mixer", name: "Kairo Blue" }] },
   player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal, volumeFixed: false }),
   quality_status: () => ({ running: false, missing: 0 }),
   cover_color: ({ key }: { key: string }) => COVER_COLORS.get(key) ?? null,
@@ -345,12 +356,14 @@ const { default: App } = await import("../App");
 const { applyAppearance, loadAppearance } = await import("../lib/theme");
 applyAppearance(loadAppearance());
 
-const albumOf: Record<string, number> = { album: 1, playing: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
+const albumOf: Record<string, number> = { album: 1, credits: 1, playing: 1, dj: 1, signal: 1, eq: 1, quality: 9, spectrogram: 9 };
 const props: Parameters<typeof App>[0] =
   albumOf[shot]
     ? { initialRoute: { view: "album" as const, albumId: albumOf[shot] } }
     : shot === "search"
       ? { initialQuery: "night" }
+      : shot === "lyricsearch"
+        ? { initialQuery: "hold the line" }
       : shot === "stats"
         ? { initialRoute: { view: "stats" as const } }
         : shot === "doctor" || shot === "radio"
@@ -378,6 +391,7 @@ if (shot === "playing") (await waitFor(".cover-btn")).click();
 if (shot === "signal") (await waitFor(".np-quality")).click();
 if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();
 if (shot === "radio") (await waitFor(".radio-tag:nth-child(4)")).click();
+if (shot === "credits") (await waitFor(".cover-btn")).click();
 if (shot === "settings") (await waitFor(".topbar .icon-btn:last-child")).click();
 if (shot === "cover") {
   // The dialog as opened from an album without a cover (album 99 does not exist, so no current cover).

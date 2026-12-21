@@ -31,6 +31,54 @@ const MAX_RETRY_WAIT: Duration = Duration::from_secs(30);
 pub struct LyricLine {
     pub time_ms: u32,
     pub text: String,
+    /// Word timing (enhanced LRC: `<mm:ss.xx>` before each word); empty for line timing only.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<LyricWord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricWord {
+    pub time_ms: u32,
+    /// The word with the spaces that follow it, so the words joined give the line.
+    pub text: String,
+}
+
+/// Splits `<mm:ss.xx>` word stamps off a line: the plain text and the timed words (if any).
+/// Text before the first stamp starts with the line.
+fn split_words(text: &str, line_ms: u32, shift: impl Fn(u32) -> u32) -> (String, Vec<LyricWord>) {
+    let mut words: Vec<LyricWord> = Vec::new();
+    let mut plain = String::new();
+    let mut rest = text;
+    let mut at = line_ms;
+    let mut timed = false;
+    loop {
+        let stamp = rest.find('<').and_then(|i| {
+            let end = rest[i..].find('>')? + i;
+            parse_stamp(&rest[i + 1..end]).map(|ms| (i, end, ms))
+        });
+        let (piece, next) = match stamp {
+            Some((i, end, ms)) => (&rest[..i], Some((end, ms))),
+            None => (rest, None),
+        };
+        if !piece.is_empty() {
+            plain.push_str(piece);
+            words.push(LyricWord { time_ms: at, text: piece.to_string() });
+        }
+        match next {
+            Some((end, ms)) => {
+                timed = true;
+                at = shift(ms);
+                rest = &rest[end + 1..];
+            }
+            None => break,
+        }
+    }
+    if !timed {
+        words.clear();
+    }
+    let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    (plain, words)
 }
 
 /// Parses LRC text: `[mm:ss.xx]text`, several time stamps per line, `[offset:±ms]`.
@@ -51,10 +99,12 @@ pub fn parse_lrc(text: &str) -> Vec<LyricLine> {
             }
             rest = &inner[end + 1..];
         }
+        // A positive offset makes the lyrics appear earlier.
+        let shift = |ms: u32| (ms as i64 - offset_ms).max(0) as u32;
         for ms in stamps {
-            // A positive offset makes the lyrics appear earlier.
-            let t = (ms as i64 - offset_ms).max(0) as u32;
-            lines.push(LyricLine { time_ms: t, text: rest.trim().to_string() });
+            let t = shift(ms);
+            let (text, words) = split_words(rest.trim(), t, shift);
+            lines.push(LyricLine { time_ms: t, text, words });
         }
     }
     lines.sort_by_key(|l| l.time_ms);
@@ -406,12 +456,25 @@ mod tests {
         assert_eq!(
             lines,
             vec![
-                LyricLine { time_ms: 4500, text: "Chorus".into() },
-                LyricLine { time_ms: 11840, text: "All these accidents".into() },
-                LyricLine { time_ms: 19623, text: "".into() },
-                LyricLine { time_ms: 62000, text: "Chorus".into() },
+                LyricLine { time_ms: 4500, text: "Chorus".into(), words: vec![] },
+                LyricLine { time_ms: 11840, text: "All these accidents".into(), words: vec![] },
+                LyricLine { time_ms: 19623, text: "".into(), words: vec![] },
+                LyricLine { time_ms: 62000, text: "Chorus".into(), words: vec![] },
             ]
         );
+    }
+
+    #[test]
+    fn word_timing_from_enhanced_lrc() {
+        let lines = parse_lrc("[00:10.00]<00:10.00>Hello <00:10.50>big <00:11.20>world\n[00:12.00]plain line");
+        assert_eq!(lines[0].text, "Hello big world");
+        let words: Vec<(u32, &str)> = lines[0].words.iter().map(|w| (w.time_ms, w.text.as_str())).collect();
+        assert_eq!(words, [(10_000, "Hello "), (10_500, "big "), (11_200, "world")]);
+        assert!(lines[1].words.is_empty());
+        assert_eq!(lines[1].text, "plain line");
+        assert_eq!(lrc_to_plain("[00:01.00]<00:01.00>a <00:01.50>b"), "a b");
+        // A '<' that is no time stamp stays text.
+        assert_eq!(parse_lrc("[00:01.00]1 <3 you")[0].text, "1 <3 you");
     }
 
     #[test]

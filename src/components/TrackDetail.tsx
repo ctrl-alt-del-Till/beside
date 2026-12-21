@@ -8,7 +8,7 @@ import { DETAIL_TABS, matchingTracks, type DetailTab, type Match } from "../lib/
 import { currentLine, getLyrics, LYRICS_SAVED_EVENT, type TrackLyrics } from "../lib/lyrics";
 import { enqueue, formatTime, onPlayerPosition, playTracks, seek } from "../lib/player";
 import { useQueueContext } from "../lib/useQueue";
-import { formatWhen, isLossless, qualityText, type TrackRow } from "../lib/views";
+import { formatWhen, getTrackCredits, isLossless, qualityText, type CreditRole, type TrackCredits, type TrackRow } from "../lib/views";
 import { QualitySection } from "./QualityInfo";
 
 export const TAB_LABELS: Record<DetailTab, string> = { details: t.detail.details, lyrics: t.detail.lyrics, dj: t.detail.dj };
@@ -79,6 +79,7 @@ export function TrackDetail({ track, playing, onClose, tab, onTab, onDance }: Pr
           </div>
         ))}
       </dl>
+      <CreditsSection track={track} />
       <div className="track-detail-label">{t.columns.comment}</div>
       <div className={`track-detail-comment${track.comment ? "" : " empty"}`}>
         {track.comment ?? t.detail.noComment}
@@ -89,6 +90,42 @@ export function TrackDetail({ track, playing, onClose, tab, onTab, onDance }: Pr
         </>
       )}
     </aside>
+  );
+}
+
+/** Composer and other credits from the tags; nothing if the tags have none. */
+export function CreditsSection({ track }: { track: TrackRow }) {
+  const [credits, setCredits] = useState<TrackCredits | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setCredits(null);
+    getTrackCredits(track.id).then((c) => alive && setCredits(c), console.error);
+    return () => {
+      alive = false;
+    };
+  }, [track]);
+  if (!credits || (!credits.composer && credits.credits.length === 0)) return null;
+  // Names of one role together, roles in the order the backend gives them.
+  const byRole = new Map<CreditRole, string[]>();
+  for (const c of credits.credits) byRole.set(c.role, [...(byRole.get(c.role) ?? []), c.name]);
+  return (
+    <>
+      <div className="track-detail-label">{t.credits.title}</div>
+      <dl className="credits">
+        {credits.composer && (
+          <div>
+            <dt>{t.credits.composer}</dt>
+            <dd>{credits.composer}</dd>
+          </div>
+        )}
+        {[...byRole].map(([role, names]) => (
+          <div key={role}>
+            <dt>{t.credits.roles[role] ?? role}</dt>
+            <dd>{names.join(", ")}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 
@@ -283,7 +320,13 @@ export function LyricsSection({ track, playing }: { track: TrackRow; playing: bo
               onClick={() => seek(l.timeMs)}
               title={t.detail.jumpTo(formatTime(l.timeMs))}
             >
-              {l.text || "♪"}
+              {i === current && l.words?.length
+                ? l.words.map((w, k) => (
+                    <span key={k} className={w.timeMs <= positionMs ? "sung" : undefined}>
+                      {w.text}
+                    </span>
+                  ))
+                : l.text || "♪"}
             </button>
           ))}
         </div>

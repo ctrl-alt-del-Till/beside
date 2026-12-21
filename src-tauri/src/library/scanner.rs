@@ -286,9 +286,9 @@ fn upsert_track(
             path, title, artist, album_artist, album, album_id, track_no, disc_no, year, genre,
             duration_ms, format, bitrate, sample_rate, bit_depth, bpm, musical_key, comment,
             rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak,
-            added_at, file_size, file_mtime, rating, explicit, release_type
+            added_at, file_size, file_mtime, rating, explicit, release_type, composer, credits
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)
+                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30)
         ON CONFLICT(path) DO UPDATE SET
             title = excluded.title, artist = excluded.artist, album_artist = excluded.album_artist,
             album = excluded.album, album_id = excluded.album_id, track_no = excluded.track_no,
@@ -303,6 +303,7 @@ fn upsert_track(
             rg_album_gain = excluded.rg_album_gain, rg_album_peak = excluded.rg_album_peak,
             file_size = excluded.file_size, explicit = excluded.explicit,
             release_type = excluded.release_type, file_mtime = excluded.file_mtime,
+            composer = excluded.composer, credits = excluded.credits,
             -- The file changed: its quality check no longer applies. A negative stored mtime only
             -- forced a re-read (schema update) of an unchanged file.
             quality_at = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
@@ -322,8 +323,28 @@ fn upsert_track(
         m.genre, m.duration_ms as i64, m.format, m.bitrate, m.sample_rate, m.bit_depth, m.bpm,
         m.musical_key, m.comment, m.rg_track_gain, m.rg_track_peak, m.rg_album_gain, m.rg_album_peak,
         now, file.size, file.mtime, m.rating.unwrap_or(0), m.explicit, m.release_type,
+        m.composer, credits_json(&m.credits),
     ])?;
+    // Lyrics: a copy of the tag for the search index.
+    let id: i64 = tx.prepare_cached("SELECT id FROM tracks WHERE path = ?1")?.query_row([&file.path], |r| r.get(0))?;
+    match &m.lyrics {
+        Some(text) => {
+            tx.prepare_cached(
+                "INSERT INTO track_lyrics (track_id, text) VALUES (?1, ?2)
+                 ON CONFLICT(track_id) DO UPDATE SET text = excluded.text WHERE text <> excluded.text",
+            )?
+            .execute(params![id, text])?;
+        }
+        None => {
+            tx.prepare_cached("DELETE FROM track_lyrics WHERE track_id = ?1")?.execute([id])?;
+        }
+    }
     Ok(())
+}
+
+/// Credits as stored in `tracks.credits`: JSON list of [role, name], None without any.
+fn credits_json(credits: &[(String, String)]) -> Option<String> {
+    (!credits.is_empty()).then(|| serde_json::to_string(credits).unwrap_or_default())
 }
 
 /// Grouping key for albums: case-insensitive, surrounding whitespace ignored.

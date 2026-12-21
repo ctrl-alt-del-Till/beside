@@ -17,6 +17,7 @@ pub enum Field {
     Album,
     Genre,
     Comment,
+    Composer,
     Key,
     Format,
     Year,
@@ -46,7 +47,7 @@ impl Field {
     fn kind(self) -> Kind {
         use Field::*;
         match self {
-            Search | Title | Artist | Album | Genre | Comment | Key | Format => Kind::Text,
+            Search | Title | Artist | Album | Genre | Comment | Composer | Key | Format => Kind::Text,
             Year | Bpm | Danceability | Rating | PlayCount | SkipCount | Duration | BitDepth | SampleRate => Kind::Number,
             LastPlayed | AddedAt => Kind::Date,
         }
@@ -61,6 +62,7 @@ impl Field {
             Album => "t.album",
             Genre => "t.genre",
             Comment => "t.comment",
+            Composer => "t.composer",
             Key => "t.musical_key",
             Format => "t.format",
             Year => "t.year",

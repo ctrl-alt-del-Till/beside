@@ -5,6 +5,8 @@ import type { EditResult } from "./views";
 export interface LyricLine {
   timeMs: number;
   text: string;
+  /** Word timing (enhanced LRC), if the lyrics have it; the texts joined give the line. */
+  words?: { timeMs: number; text: string }[];
 }
 
 /** Lyrics of a file: the tag text and, if available, synced lines (LRC in the tag or a .lrc file). */

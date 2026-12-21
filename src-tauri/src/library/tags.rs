@@ -48,6 +48,11 @@ pub struct TrackMeta {
     pub explicit: bool,
     /// MusicBrainz release type as stored (see `release_type::stored`).
     pub release_type: Option<String>,
+    pub composer: Option<String>,
+    /// Other credits as (role, name), roles as in `CREDIT_ROLES`.
+    pub credits: Vec<(String, String)>,
+    /// Lyrics from the tag as plain text (LRC time stamps removed), for the search index.
+    pub lyrics: Option<String>,
 }
 
 pub fn read(path: &Path) -> Result<TrackMeta, String> {
@@ -142,6 +147,29 @@ fn fill_from_tag(meta: &mut TrackMeta, tag: &Tag) {
     // Vorbis comments may hold one RELEASETYPE per value ("album", "live").
     let release: Vec<&str> = tag.get_strings(ItemKey::MusicBrainzReleaseType).map(str::trim).filter(|s| !s.is_empty()).collect();
     meta.release_type = super::release_type::stored(Some(release.join("; ").as_str()), meta.compilation);
+    let all = |key: ItemKey| -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        for s in tag.get_strings(key).flat_map(|s| s.split(['\0', ';'])).map(str::trim).filter(|s| !s.is_empty()) {
+            if !v.iter().any(|x| x.eq_ignore_ascii_case(s)) {
+                v.push(s.to_string());
+            }
+        }
+        v
+    };
+    meta.composer = Some(all(ItemKey::Composer).join("; ")).filter(|s| !s.is_empty());
+    for (role, key) in CREDIT_ROLES {
+        for name in all(*key) {
+            // ID3's TEXT frame stands for both lyricist and writer: list it once.
+            let twin = |r: &str| r == *role || (*role == "writer" && r == "lyricist");
+            if !meta.credits.iter().any(|(r, n)| twin(r) && n.eq_ignore_ascii_case(&name)) {
+                meta.credits.push((role.to_string(), name));
+            }
+        }
+    }
+    meta.lyrics = item(ItemKey::Lyrics)
+        .or_else(|| item(ItemKey::UnsyncLyrics))
+        .map(|t| if super::lyrics::looks_like_lrc(t) { super::lyrics::lrc_to_plain(t) } else { t.to_string() })
+        .filter(|t| !t.trim().is_empty());
     meta.rating = tag
         .ratings()
         .next()
@@ -149,6 +177,20 @@ fn fill_from_tag(meta: &mut TrackMeta, tag: &Tag) {
         .or_else(|| tag.get_strings(ItemKey::Popularimeter).find_map(plain_rating))
         .filter(|&r| (1..=5).contains(&r));
 }
+
+/// Credits read from the tags besides the composer, in display order.
+pub const CREDIT_ROLES: &[(&str, ItemKey)] = &[
+    ("lyricist", ItemKey::Lyricist),
+    ("writer", ItemKey::Writer),
+    ("arranger", ItemKey::Arranger),
+    ("conductor", ItemKey::Conductor),
+    ("performer", ItemKey::Performer),
+    ("producer", ItemKey::Producer),
+    ("remixer", ItemKey::Remixer),
+    ("djmixer", ItemKey::MixDj),
+    ("mixer", ItemKey::MixEngineer),
+    ("engineer", ItemKey::Engineer),
+];
 
 /// Fills empty fields so every track can be displayed and grouped.
 fn apply_fallbacks(meta: &mut TrackMeta, path: &Path) {
@@ -259,6 +301,27 @@ mod tests {
         apply_fallbacks(&mut meta, Path::new("C:/music/01 Intro.flac"));
         assert_eq!(meta.title, "01 Intro");
         assert_eq!(meta.album_artist, "Artist");
+    }
+
+    #[test]
+    fn reads_composer_credits_and_lyrics() {
+        use lofty::config::WriteOptions;
+        use lofty::tag::TagExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("song.wav");
+        crate::util::write_test_wav(&path, 8000, 1, std::iter::repeat_n(0, 8000));
+        let mut tag = Tag::new(lofty::tag::TagType::Id3v2);
+        tag.insert_text(ItemKey::TrackTitle, "Song".into());
+        tag.insert_text(ItemKey::Composer, "Clara Schumann".into());
+        tag.insert_text(ItemKey::Lyricist, "Heine".into());
+        tag.insert_text(ItemKey::Conductor, "Anna Maestra".into());
+        tag.insert_text(ItemKey::UnsyncLyrics, "[00:01.00]Erste Zeile\n[00:02.00]Zweite Zeile".into());
+        tag.save_to_path(&path, WriteOptions::default()).unwrap();
+
+        let m = read(&path).unwrap();
+        assert_eq!(m.composer.as_deref(), Some("Clara Schumann"));
+        assert_eq!(m.credits, [("lyricist".to_string(), "Heine".to_string()), ("conductor".to_string(), "Anna Maestra".to_string())]);
+        assert_eq!(m.lyrics.as_deref(), Some("Erste Zeile\nZweite Zeile"));
     }
 
     /// Real-file check: `MUSIKPLAYER_TEST_FILE=<path> cargo test -- --ignored read_real_file --nocapture`
