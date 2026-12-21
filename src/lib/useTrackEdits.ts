@@ -1,8 +1,8 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "./app";
-import { rateTrack, setTrackComment, type AlbumRating, type TrackRow } from "./views";
+import { rateTrack, setTrackComment, setTrackDanceability, type AlbumRating, type TrackRow } from "./views";
 
-/** Rating and comment handlers that keep a local track list in sync with the database. */
+/** Rating, comment and danceability handlers that keep a local track list in sync with the database. */
 export function useTrackEdits(
   setTracks: Dispatch<SetStateAction<TrackRow[]>>,
   onAlbumRating?: (rating: AlbumRating) => void,
@@ -32,5 +32,14 @@ export function useTrackEdits(
     [patch, dataChanged],
   );
 
-  return { onRate, onComment };
+  const onDance = useCallback(
+    async (track: TrackRow, value: number | null) => {
+      const saved = await setTrackDanceability(track.id, value);
+      patch(track.id, { danceability: saved.danceability, danceabilityManual: saved.manual });
+      dataChanged();
+    },
+    [patch, dataChanged],
+  );
+
+  return { onRate, onComment, onDance };
 }

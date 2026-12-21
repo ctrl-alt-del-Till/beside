@@ -33,8 +33,10 @@ export interface TrackRow {
   dr: number | null;
   qualityVerdict: string | null;
   qualityCutoff: number | null;
-  /** 0–100, estimated by the audio analysis (`lib/analysis.ts`). */
+  /** 0–100, estimated by the audio analysis (`lib/analysis.ts`) or set by hand. */
   danceability: number | null;
+  /** Set by hand: the analysis leaves it alone. */
+  danceabilityManual: boolean;
 }
 
 export interface AlbumRating {
@@ -66,6 +68,10 @@ export const getTrack = (trackId: number) => invoke<TrackRow | null>("get_track"
 export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange>("rate_track", { trackId, stars });
 export const setTrackComment = (trackId: number, comment: string) =>
   invoke<string | null>("set_track_comment", { trackId, comment });
+
+/** null: back to the estimate of the analysis. */
+export const setTrackDanceability = (trackId: number, value: number | null) =>
+  invoke<{ danceability: number | null; manual: boolean }>("set_track_danceability", { trackId, value });
 
 const LOSSLESS = new Set(["FLAC", "ALAC", "WAV", "DSF", "DFF"]);
 export const isDsd = (format: string) => format === "DSF" || format === "DFF";

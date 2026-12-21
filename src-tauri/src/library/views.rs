@@ -42,12 +42,14 @@ pub struct TrackRow {
     pub quality_verdict: Option<String>,
     /// Hz of a hard cut in the spectrum.
     pub quality_cutoff: Option<u32>,
-    /// 0–100 from the audio analysis.
+    /// 0–100 from the audio analysis, or set by hand.
     pub danceability: Option<u8>,
+    /// `danceability` was set by hand (the analysis leaves it alone).
+    pub danceability_manual: bool,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff, danceability";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff, danceability, danceability_manual";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -85,6 +87,7 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         quality_verdict: r.get(o + 25)?,
         quality_cutoff: r.get(o + 26)?,
         danceability: r.get(o + 27)?,
+        danceability_manual: r.get(o + 28)?,
     })
 }
 
@@ -160,6 +163,24 @@ pub fn set_comment(conn: &Connection, track_id: i64, comment: &str) -> rusqlite:
     let value = (!trimmed.trim().is_empty()).then(|| trimmed.to_string());
     conn.execute("UPDATE tracks SET comment = ?2 WHERE id = ?1", params![track_id, value])?;
     Ok(value)
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DanceChange {
+    pub danceability: Option<u8>,
+    pub manual: bool,
+}
+
+/// Sets the danceability by hand (0–100); None goes back to the estimate of the analysis.
+pub fn set_danceability(conn: &Connection, track_id: i64, value: Option<u8>) -> rusqlite::Result<DanceChange> {
+    match value {
+        Some(v) => conn.execute("UPDATE tracks SET danceability = ?2, danceability_manual = 1 WHERE id = ?1", params![track_id, v.min(100)])?,
+        None => conn.execute("UPDATE tracks SET danceability = analyzed_dance, danceability_manual = 0 WHERE id = ?1", [track_id])?,
+    };
+    conn.query_row("SELECT danceability, danceability_manual FROM tracks WHERE id = ?1", [track_id], |r| {
+        Ok(DanceChange { danceability: r.get(0)?, manual: r.get(1)? })
+    })
 }
 
 const LIST_ORDER: &str = "album_artist COLLATE NOCASE, album COLLATE NOCASE, COALESCE(disc_no, 1), COALESCE(track_no, 9999), path";
@@ -452,6 +473,12 @@ pub fn set_track_comment(track_id: i64, comment: String, lib: State<'_, Library>
         });
     }
     Ok(saved)
+}
+
+#[tauri::command]
+pub fn set_track_danceability(track_id: i64, value: Option<u8>, lib: State<'_, Library>) -> Result<DanceChange, String> {
+    let conn = lib.conn.lock().map_err(|e| e.to_string())?;
+    set_danceability(&conn, track_id, value).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -345,6 +345,17 @@ pub fn merge_into(conn: &Connection, keep: i64, others: &[i64]) -> rusqlite::Res
         params![keep, new_rating, new_comment, plays, last],
     )?;
     tx.execute("UPDATE tracks SET last_played = NULL WHERE id = ?1 AND last_played = 0", [keep])?;
+    // A danceability set by hand belongs to the song, not to the file.
+    tx.execute(
+        &format!(
+            "UPDATE tracks SET danceability_manual = 1,
+                    danceability = (SELECT danceability FROM tracks WHERE id IN ({}) AND danceability_manual = 1 LIMIT 1)
+             WHERE id = ?1 AND danceability_manual = 0
+               AND EXISTS (SELECT 1 FROM tracks WHERE id IN ({0}) AND danceability_manual = 1)",
+            (0..others.len()).map(|i| format!("?{}", i + 2)).collect::<Vec<_>>().join(",")
+        ),
+        params_from_iter(std::iter::once(&keep).chain(others.iter())),
+    )?;
     renumbered(&tx, "UPDATE play_history SET track_id = ?1 WHERE track_id", keep, others)?;
     // Playlist entries point to the kept version from now on.
     renumbered(&tx, "UPDATE playlist_items SET track_id = ?1 WHERE track_id", keep, others)?;
@@ -523,7 +534,12 @@ mod tests {
         let conn = db::open_in_memory().unwrap();
         let a = insert(&conn, "/a.flac", 246_000);
         let b = insert(&conn, "/b.mp3", 245_500);
-        conn.execute("UPDATE tracks SET rating = 4, comment = 'tanzbar', play_count = 3, last_played = 500 WHERE id = ?1", [b]).unwrap();
+        conn.execute(
+            "UPDATE tracks SET rating = 4, comment = 'tanzbar', play_count = 3, last_played = 500, danceability = 88, danceability_manual = 1 WHERE id = ?1",
+            [b],
+        )
+        .unwrap();
+        conn.execute("UPDATE tracks SET danceability = 40, analyzed_dance = 40 WHERE id = ?1", [a]).unwrap();
         conn.execute("UPDATE tracks SET play_count = 2, last_played = 100 WHERE id = ?1", [a]).unwrap();
         conn.execute("INSERT INTO play_history (track_id, played_at) VALUES (?1, 500)", [b]).unwrap();
         conn.execute("INSERT INTO playlists (name, created_at) VALUES ('P', 0)", []).unwrap();
@@ -536,6 +552,8 @@ mod tests {
 
         let (rating, comment) = merge_into(&conn, a, &[b]).unwrap();
         assert_eq!((rating, comment.as_deref()), (Some(4), Some("tanzbar")));
+        let dance: (i64, bool) = conn.query_row("SELECT danceability, danceability_manual FROM tracks WHERE id = ?1", [a], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(dance, (88, true), "hand-set danceability moves to the kept version");
         let row: (u8, String, i64, i64) = conn
             .query_row("SELECT rating, comment, play_count, last_played FROM tracks WHERE id = ?1", [a], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .unwrap();

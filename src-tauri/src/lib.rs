@@ -154,6 +154,7 @@ pub fn run() {
             library::views::get_track,
             library::views::rate_track,
             library::views::set_track_comment,
+            library::views::set_track_danceability,
             library::views::list_all_tracks,
             library::edit::edit_tags,
             library::edit::image_preview,

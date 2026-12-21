@@ -39,11 +39,14 @@ interface Props {
   onClose: () => void;
   tab: DetailTab;
   onTab: (tab: DetailTab) => void;
+  /** Sets the danceability by hand (null: back to the estimate). */
+  onDance?: (value: number | null) => void;
 }
 
-export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
+export function TrackDetail({ track, playing, onClose, tab, onTab, onDance }: Props) {
   const facts = trackFacts(track);
-  if (track.danceability !== null) facts.push([t.columns.dance, String(track.danceability)]);
+  if (track.danceability !== null)
+    facts.push([t.columns.dance, track.danceabilityManual ? `${track.danceability} · ${t.detail.danceManual}` : String(track.danceability)]);
   facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
   facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
@@ -64,7 +67,7 @@ export function TrackDetail({ track, playing, onClose, tab, onTab }: Props) {
       {tab === "lyrics" ? (
         <LyricsSection track={track} playing={playing} />
       ) : tab === "dj" ? (
-        <DjSection track={track} />
+        <DjSection track={track} onDance={onDance} />
       ) : (
         <>
       <dl>
@@ -92,8 +95,60 @@ const LIMIT = 100;
 const pct = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: "exceptZero" });
 const RELATION: Record<string, string> = { same: t.detail.djSame, adjacent: t.detail.djAdjacent, relative: t.detail.djRelative };
 
-/** Tracks that mix with this one: compatible key and tempo. */
-export function DjSection({ track }: { track: TrackRow }) {
+/** Danceability as a number field: Enter or leaving it saves, empty goes back to the estimate. */
+function DanceEditor({ track, onDance }: { track: TrackRow; onDance: (value: number | null) => void }) {
+  const current = track.danceability === null ? "" : String(track.danceability);
+  const [text, setText] = useState(current);
+  useEffect(() => setText(current), [current, track.id]);
+
+  const commit = () => {
+    const trimmed = text.trim();
+    const n = trimmed === "" ? null : Math.round(Number(trimmed));
+    if (n !== null && !Number.isFinite(n)) return setText(current);
+    const value = n === null ? null : Math.min(100, Math.max(0, n));
+    if (value === null ? !track.danceabilityManual : value === track.danceability && track.danceabilityManual) return setText(current);
+    onDance(value);
+  };
+
+  return (
+    <div className="dance-edit">
+      <label className="track-detail-label" htmlFor={`dance-${track.id}`}>
+        {t.columns.dance}
+      </label>
+      <div className="dance-edit-row">
+        <input
+          id={`dance-${track.id}`}
+          className="dance-input"
+          type="number"
+          min={0}
+          max={100}
+          inputMode="numeric"
+          value={text}
+          placeholder="–"
+          title={t.detail.danceHint}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            else if (e.key === "Escape") {
+              setText(current);
+              e.stopPropagation();
+            }
+          }}
+        />
+        <span className="dance-source">{track.danceabilityManual ? t.detail.danceManual : track.danceability !== null ? t.detail.danceEstimated : ""}</span>
+        {track.danceabilityManual && (
+          <button className="link-btn" onClick={() => onDance(null)}>
+            {t.detail.danceReset}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Tracks that mix with this one: compatible key and tempo. With `onDance` the danceability can be set by hand. */
+export function DjSection({ track, onDance }: { track: TrackRow; onDance?: (value: number | null) => void }) {
   const app = useApp();
   const queue = useQueueContext();
   const [matches, setMatches] = useState<Match[] | null>(null);
@@ -113,13 +168,14 @@ export function DjSection({ track }: { track: TrackRow }) {
   const basis = [
     track.camelot && formatKey(track),
     track.bpm && `${Math.round(track.bpm)} BPM`,
-    track.danceability !== null && t.detail.djDance(track.danceability),
+    !onDance && track.danceability !== null && t.detail.djDance(track.danceability),
   ]
     .filter(Boolean)
     .join(" · ");
   return (
     <>
       {basis && <div className="dj-basis">{basis}</div>}
+      {onDance && <DanceEditor track={track} onDance={onDance} />}
       <div className="track-detail-label dj-rule">{t.detail.djRule}</div>
       {!hasBasis && <div className="track-detail-comment empty">{t.detail.djNothing}</div>}
       {matches && matches.length === 0 && <div className="track-detail-comment empty">{t.detail.djEmpty}</div>}

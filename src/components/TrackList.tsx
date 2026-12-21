@@ -51,7 +51,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
   const app = useApp();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [menu, setMenu] = useState<{ rows: TrackRow[]; x: number; y: number } | null>(null);
-  const { onRate, onComment } = useTrackEdits(setTracks, onAlbumRating);
+  const { onRate, onComment, onDance } = useTrackEdits(setTracks, onAlbumRating);
 
   const selectedRows = useMemo(() => tracks.filter((t) => selected.has(rowKey(t))), [tracks, selected]);
   const detail = selectedRows.length === 1 ? selectedRows[0] : null;
@@ -152,7 +152,7 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
         />
       </div>
       {detail && showDetail && (
-        <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} tab={detailTab} onTab={setDetailTab} />
+        <TrackDetail track={detail} playing={detail.id === playingTrackId} onClose={() => setDetailOpen("0")} tab={detailTab} onTab={setDetailTab} onDance={(v) => onDance(detail, v).catch((e) => app.toast(errorText(e)))} />
       )}
       {detail && !showDetail && (
         <button className="detail-rail" aria-label={t.detail.show} title={t.detail.showHint} onClick={() => setDetailOpen("1")}>

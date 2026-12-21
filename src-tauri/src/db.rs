@@ -273,6 +273,13 @@ const MIGRATIONS: &[&str] = &[
     r#"
     UPDATE tracks SET analyzed_at = NULL;
     "#,
+    // v21: danceability set by hand. `danceability` is the value shown; `analyzed_dance` keeps the
+    // estimate, so resetting brings it back and hand-set values can later train a model.
+    r#"
+    ALTER TABLE tracks ADD COLUMN analyzed_dance INTEGER;
+    ALTER TABLE tracks ADD COLUMN danceability_manual INTEGER NOT NULL DEFAULT 0;
+    UPDATE tracks SET analyzed_dance = danceability;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

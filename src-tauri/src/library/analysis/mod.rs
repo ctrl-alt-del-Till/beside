@@ -153,13 +153,14 @@ fn candidates(conn: &Connection, ids: Option<&[i64]>) -> rusqlite::Result<Vec<Ca
     rows.collect()
 }
 
-/// Stores a result: always in `analyzed_*` and `danceability`, in `bpm`/`musical_key` only where
-/// they are empty.
+/// Stores a result: always in `analyzed_*`, in `danceability` unless set by hand, in
+/// `bpm`/`musical_key` only where they are empty.
 fn store(conn: &Connection, id: i64, f: &Found) -> rusqlite::Result<()> {
     conn.prepare_cached(&format!(
         "UPDATE tracks SET analyzed_at = ?2,
             analyzed_bpm = COALESCE(?3, analyzed_bpm), analyzed_key = COALESCE(?4, analyzed_key),
-            danceability = COALESCE(?5, danceability),
+            analyzed_dance = COALESCE(?5, analyzed_dance),
+            danceability = CASE WHEN danceability_manual = 0 THEN COALESCE(?5, danceability) ELSE danceability END,
             bpm = CASE WHEN {NEEDS_BPM} THEN COALESCE(?3, bpm) ELSE bpm END,
             musical_key = CASE WHEN {NEEDS_KEY} THEN COALESCE(?4, musical_key) ELSE musical_key END
          WHERE id = ?1"
@@ -316,6 +317,28 @@ mod tests {
         store(&conn, 1, &Found::default()).unwrap();
         let d: Option<i64> = conn.query_row("SELECT danceability FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
         assert_eq!(d, Some(63));
+    }
+
+    #[test]
+    fn hand_set_danceability_wins_over_the_analysis() {
+        use crate::library::views::{DanceChange, set_danceability};
+        let conn = library();
+        let found = |n| Found { dance: Some(n), ..Default::default() };
+        store(&conn, 1, &found(40)).unwrap();
+        assert_eq!(set_danceability(&conn, 1, Some(90)).unwrap(), DanceChange { danceability: Some(90), manual: true });
+        // A new analysis only updates the estimate behind it.
+        store(&conn, 1, &found(45)).unwrap();
+        let (d, est): (Option<i64>, Option<i64>) =
+            conn.query_row("SELECT danceability, analyzed_dance FROM tracks WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((d, est), (Some(90), Some(45)));
+        // Reset: back to the estimate, and the analysis may update it again.
+        assert_eq!(set_danceability(&conn, 1, None).unwrap(), DanceChange { danceability: Some(45), manual: false });
+        store(&conn, 1, &found(50)).unwrap();
+        let d: Option<i64> = conn.query_row("SELECT danceability FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(d, Some(50));
+        // Values above 100 are capped; a track never analysed resets to empty.
+        assert_eq!(set_danceability(&conn, 2, Some(150)).unwrap().danceability, Some(100));
+        assert_eq!(set_danceability(&conn, 2, None).unwrap(), DanceChange { danceability: None, manual: false });
     }
 
     #[test]
