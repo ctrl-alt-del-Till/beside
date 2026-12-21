@@ -305,7 +305,7 @@ pub fn player_get_eq(lib: State<'_, Library>, player: State<'_, Player>) -> EqSt
 #[tauri::command]
 pub fn player_set_eq(settings: EqSettings, persist: bool, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
     let settings = settings.sanitized();
-    player.send(Command::Equalizer(settings));
+    player.send(Command::Equalizer(settings.clone()));
     if !persist {
         return Ok(());
     }
@@ -333,7 +333,7 @@ pub fn player_set_eq_per_device(on: bool, lib: State<'_, Library>, player: State
     }
     save_eq_devices(&lib, &devices)?;
     let settings = load_eq(&lib, Some(&device));
-    player.send(Command::Equalizer(settings));
+    player.send(Command::Equalizer(settings.clone()));
     Ok(EqState { settings, device: Some(device), per_device: on })
 }
 

@@ -8,7 +8,12 @@ import {
   EQ_BANDS,
   EQ_MAX_DB,
   getEq,
+  activeFilters,
+  curveFreqs,
   headroomDb,
+  loadCorrection,
+  responseDb,
+  searchHeadphones,
   loadCustomPresets,
   sameGains,
   saveCustomPresets,
@@ -17,7 +22,10 @@ import {
   type BuiltinPreset,
   type CustomPreset,
   type EqSettings,
+  type Correction,
   type EqState,
+  type Headphone,
+  type Measurement,
 } from "../lib/eq";
 
 const BAND_LABELS = EQ_BANDS.map((f) => (f >= 1000 ? `${f / 1000}k` : String(f)));
@@ -96,8 +104,10 @@ export function EqualizerDialog({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
+      {eq && <HeadphoneSection correction={eq.correction} onChange={(correction) => apply({ ...eq, correction }, true)} />}
+
       {eq && (
-        <section className={`settings-section eq-body${eq.enabled ? "" : " off"}`}>
+        <section className={`settings-section eq-body${eq.enabled ? "" : " off"}${eq.enabled || eq.correction?.enabled ? "" : " idle"}`}>
           {naming !== null ? (
             <form
               className="eq-presets"
@@ -160,7 +170,7 @@ export function EqualizerDialog({ onClose }: { onClose: () => void }) {
           </div>
           )}
 
-          <EqCurve gains={eq.gainsDb} />
+          <EqCurve settings={eq} />
 
           <div className="eq-sliders">
             <EqSlider
@@ -242,23 +252,155 @@ function EqSlider({ label, unit, value, onInput, onCommit, className }: { label:
   );
 }
 
-/** Rough picture of the curve: the band gains joined by a smooth line. */
-function EqCurve({ gains }: { gains: number[] }) {
+/** The resulting frequency response (bands and headphone correction), 20 Hz – 20 kHz, ±12 dB. */
+function EqCurve({ settings }: { settings: EqSettings }) {
   const w = 500;
   const h = 80;
-  const pts = gains.map((g, i) => [(i / (gains.length - 1)) * w, h / 2 - (g / EQ_MAX_DB) * (h / 2 - 6)] as const);
-  let d = `M ${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1];
-    const [x1, y1] = pts[i];
-    const mx = (x0 + x1) / 2;
-    d += ` C ${mx} ${y0}, ${mx} ${y1}, ${x1} ${y1}`;
-  }
+  const filters = activeFilters(settings);
+  const freqs = curveFreqs(120);
+  const y = (db: number) => h / 2 - (Math.max(-EQ_MAX_DB, Math.min(EQ_MAX_DB, db)) / EQ_MAX_DB) * (h / 2 - 6);
+  const d = freqs.map((f, i) => `${i ? "L" : "M"} ${((i / (freqs.length - 1)) * w).toFixed(1)} ${y(responseDb(filters, f)).toFixed(1)}`).join(" ");
   return (
     <svg className="eq-curve" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
       <line x1={0} x2={w} y1={h / 2} y2={h / 2} className="eq-zero" />
       <path d={`${d} L ${w} ${h} L 0 ${h} Z`} className="eq-area" />
       <path d={d} className="eq-line" />
     </svg>
+  );
+}
+
+/**
+ * Headphone correction from AutoEq: search a model, the most accurate measurement is taken,
+ * others can be chosen. Works on its own (also with the bands off).
+ */
+function HeadphoneSection({ correction, onChange }: { correction: Correction | null; onChange: (c: Correction | null) => void }) {
+  const app = useApp();
+  const [searching, setSearching] = useState(!correction);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<Headphone[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** Measurements of the chosen headphone, for switching. */
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!searching || q.length < 2) return setHits(null);
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      setBusy(true);
+      searchHeadphones(q)
+        .then((h) => alive && setHits(h), (e) => alive && app.toast(errorText(e)))
+        .finally(() => alive && setBusy(false));
+    }, 200);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [query, searching]);
+
+  useEffect(() => {
+    if (!correction) return setMeasurements([]);
+    let alive = true;
+    searchHeadphones(correction.name).then(
+      (h) => alive && setMeasurements(h.find((x) => x.name === correction.name)?.measurements ?? []),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [correction?.name]);
+
+  const choose = (name: string, m: Measurement) => {
+    setBusy(true);
+    loadCorrection(name, m)
+      .then((c) => {
+        onChange(c);
+        setSearching(false);
+        setQuery("");
+      }, (e) => app.toast(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const measurementText = (m: Measurement) => [m.rig ? `${m.source} · ${m.rig}` : m.source, m.recommended ? t.eq.hp.recommended : null].filter(Boolean).join(" · ");
+
+  return (
+    <section className="settings-section eq-headphone">
+      <h3>{t.eq.hp.title}</h3>
+      {correction && !searching ? (
+        <div className="hp-current">
+          <label className="eq-switch">
+            <input type="checkbox" checked={correction.enabled} onChange={(e) => onChange({ ...correction, enabled: e.target.checked })} />
+            <span className="hp-name">{correction.name}</span>
+          </label>
+          {measurements.length > 1 ? (
+            <select
+              className="picker-input hp-measure"
+              value={correction.path}
+              disabled={busy}
+              aria-label={t.eq.hp.measurement}
+              onChange={(e) => {
+                const m = measurements.find((x) => x.path === e.target.value);
+                if (m) choose(correction.name, m);
+              }}
+            >
+              {measurements.map((m) => (
+                <option key={m.path} value={m.path}>
+                  {measurementText(m)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="hp-source">{t.eq.hp.measuredBy(correction.source)}</span>
+          )}
+          <div className="hp-actions">
+            <button className="btn" onClick={() => setSearching(true)}>
+              {t.eq.hp.other}
+            </button>
+            <button className="btn" onClick={() => onChange(null)}>
+              {t.eq.hp.remove}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="hp-search">
+          <div className="hp-search-row">
+            <input
+              className="picker-input"
+              value={query}
+              autoFocus={!!correction}
+              placeholder={t.eq.hp.placeholder}
+              aria-label={t.eq.hp.placeholder}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && correction) {
+                  e.preventDefault();
+                  setSearching(false);
+                }
+              }}
+            />
+            {correction && (
+              <button className="btn" onClick={() => setSearching(false)}>
+                {t.common.cancel}
+              </button>
+            )}
+          </div>
+          {busy && !hits && <p className="muted hp-note">{t.eq.hp.loading}</p>}
+          {hits && hits.length === 0 && <p className="muted hp-note">{t.eq.hp.nothing}</p>}
+          {hits && hits.length > 0 && (
+            <ul className="hp-hits">
+              {hits.map((h) => (
+                <li key={h.name}>
+                  <button disabled={busy} onClick={() => choose(h.name, h.measurements[0])}>
+                    <span className="hp-name">{h.name}</span>
+                    <small>{measurementText(h.measurements[0])}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <p className="muted hp-note">{t.eq.hp.hint}</p>
+    </section>
   );
 }

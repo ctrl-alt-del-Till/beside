@@ -278,6 +278,15 @@ const handlers: Record<string, (args: never) => unknown> = {
     plain: null,
     lines: DEMO_LYRICS.map((text, i) => ({ timeMs: 112_000 + i * 8_000, text })),
   }),
+  autoeq_search: () => [
+    {
+      name: "Sennheiser HD 600",
+      measurements: [
+        { source: "oratory1990", rig: null, path: "oratory1990/over-ear/Sennheiser HD 600", recommended: true },
+        { source: "crinacle", rig: "GRAS 43AG-7", path: "crinacle/GRAS 43AG-7 over-ear/Sennheiser HD 600", recommended: false },
+      ],
+    },
+  ],
   get_track_credits: ({ trackId }: { trackId: number }) =>
     trackId % 3 === 0
       ? { composer: null, credits: [] }
@@ -288,7 +297,31 @@ const handlers: Record<string, (args: never) => unknown> = {
   matching_tracks: matchingTracks,
   quality_spectrogram: spectrogram,
   player_get_eq: () => ({
-    settings: { enabled: true, preampDb: 0, autoPreamp: true, gainsDb: [4, 3.5, 2, 0.5, -1, -1, 0, 1.5, 3, 3.5] },
+    settings: {
+      enabled: true,
+      preampDb: 0,
+      autoPreamp: true,
+      gainsDb: [2, 1.5, 1, 0, 0, 0, 0, 0, 1, 1.5],
+      correction: {
+        enabled: true,
+        name: "Sennheiser HD 600",
+        source: "oratory1990",
+        path: "oratory1990/over-ear/Sennheiser HD 600",
+        preampDb: -6.3,
+        filters: [
+          { kind: "LowShelf", freq: 105, gainDb: 6.5, q: 0.7 },
+          { kind: "Peak", freq: 125, gainDb: -2.7, q: 0.55 },
+          { kind: "Peak", freq: 8445, gainDb: 3.3, q: 1.61 },
+          { kind: "Peak", freq: 522, gainDb: 0.7, q: 1.02 },
+          { kind: "Peak", freq: 1298, gainDb: -1.2, q: 2.14 },
+          { kind: "HighShelf", freq: 10000, gainDb: -3.1, q: 0.7 },
+          { kind: "Peak", freq: 3158, gainDb: -1.8, q: 3.67 },
+          { kind: "Peak", freq: 2166, gainDb: 0.9, q: 3.32 },
+          { kind: "Peak", freq: 6639, gainDb: 2.2, q: 5.82 },
+          { kind: "Peak", freq: 5433, gainDb: -1.2, q: 5.7 },
+        ],
+      },
+    },
     device: "FiiO Q3",
     perDevice: true,
   }),

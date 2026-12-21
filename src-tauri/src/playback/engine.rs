@@ -794,7 +794,7 @@ impl Engine {
         let dsd_pcm = (is_dsd && !dop).then(|| super::dsd::pcm_rate(track.sample_rate.unwrap_or(super::dsd::DSD64)));
         let resampled = !dop && dsd_pcm.or(track.sample_rate).is_some_and(|r| r != out.sample_rate);
         let replay_gain_db = (gain != 1.0).then(|| 20.0 * gain.log10());
-        let eq = self.eq.enabled && !dop;
+        let eq = self.eq.is_active() && !dop;
         let attenuated = self.volume < 1.0 && !self.volume_fixed();
         let exclusive = out.exclusive.is_some();
         Some(SignalPath {

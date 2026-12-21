@@ -1,3 +1,4 @@
+mod autoeq;
 mod db;
 pub mod errors;
 
@@ -256,6 +257,8 @@ pub fn run() {
             player_commands::player_set_spectrum,
             player_commands::player_get_eq,
             player_commands::player_set_eq_per_device,
+            autoeq::autoeq_search,
+            autoeq::autoeq_load,
             library::quality::quality_status,
             library::quality::quality_start,
             library::quality::quality_cancel,

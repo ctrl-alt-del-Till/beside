@@ -37,6 +37,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     { name: "LRCLIB", url: "https://lrclib.net/", text: t.about.srcLrclib },
     { name: "Cover Art Archive", url: "https://coverartarchive.org/", text: t.about.srcCaa },
     { name: "radio-browser.info", url: "https://www.radio-browser.info/", text: t.about.srcRadio },
+    { name: "AutoEq", url: "https://github.com/jaakkopasanen/AutoEq", text: t.about.srcAutoEq },
   ];
 
   return (
