@@ -81,6 +81,9 @@ function Avatar({ cover, round = true }: { cover: string | null; round?: boolean
   );
 }
 
+/** Lists sorted by name get the A–Z rail (stable function: the rail's letters are memoised on it). */
+const railByName = (item: { name: string }) => item.name;
+
 export function ArtistsView({ revision, onOpen }: { revision: number; onOpen: (name: string) => void }) {
   const [artists, setArtists] = useState<ArtistSummary[]>([]);
   useEffect(() => {
@@ -97,6 +100,7 @@ export function ArtistsView({ revision, onOpen }: { revision: number; onOpen: (n
         items={artists}
         rowHeight={60}
         getKey={(a) => a.name}
+        railName={railByName}
         renderRow={(a) => (
           <button className="list-row" onClick={() => onOpen(a.name)}>
             <Avatar cover={a.cover} />
@@ -198,6 +202,7 @@ export function GenresView({ revision, onOpen }: { revision: number; onOpen: (na
         items={genres}
         rowHeight={52}
         getKey={(g) => g.name}
+        railName={railByName}
         renderRow={(g) => (
           <button className="list-row" onClick={() => onOpen(g.name)}>
             <div className="avatar">

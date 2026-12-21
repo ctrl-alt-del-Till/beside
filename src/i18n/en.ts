@@ -699,6 +699,10 @@ export const en: Messages = {
 
 
   libviews: {
+    alphaRail: "Jump to initial letter",
+    jumpTo: (letter) => (letter === "#" ? "Jump to digits and symbols" : `Jump to ${letter}`),
+    gridSize: "Cover size",
+    gridSizes: { small: "Small covers", normal: "Normal covers", large: "Large covers" },
     playAll: "Play all",
     playFolder: "Play folder",
     loading: "Loading …",

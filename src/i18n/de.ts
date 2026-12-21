@@ -714,6 +714,10 @@ export const de = {
 
 
   libviews: {
+    alphaRail: "Springen nach Anfangsbuchstabe",
+    jumpTo: (letter: string) => (letter === "#" ? "Zu Ziffern und Zeichen springen" : `Zu ${letter} springen`),
+    gridSize: "Covergröße",
+    gridSizes: { small: "Kleine Cover", normal: "Normale Cover", large: "Große Cover" },
     playAll: "Alle abspielen",
     playFolder: "Ordner abspielen",
     loading: "Lade …",

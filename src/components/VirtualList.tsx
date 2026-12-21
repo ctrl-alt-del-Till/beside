@@ -1,5 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlphaRail, RAIL_MIN_ITEMS, firstIndexByLetter } from "./AlphaRail";
 import { useScrollElement } from "../lib/scroll";
 import { useAppearance } from "../lib/theme";
 
@@ -8,10 +9,12 @@ interface Props<T> {
   rowHeight: number;
   getKey: (item: T) => string | number;
   renderRow: (item: T) => ReactNode;
+  /** Name the items are sorted by: shows the A–Z rail (long lists only). */
+  railName?: (item: T) => string;
 }
 
 /** Fixed-height rows, virtualized against the scrolling content area. */
-export function VirtualList<T>({ items, rowHeight: comfortable, getKey, renderRow }: Props<T>) {
+export function VirtualList<T>({ items, rowHeight: comfortable, getKey, renderRow, railName }: Props<T>) {
   const rowHeight = useAppearance().density === "compact" ? Math.round(comfortable * 0.8) : comfortable;
   const scrollEl = useScrollElement();
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +40,14 @@ export function VirtualList<T>({ items, rowHeight: comfortable, getKey, renderRo
     getItemKey: (i) => getKey(items[i]),
   });
 
+  const first = useMemo(
+    () => (railName && items.length >= RAIL_MIN_ITEMS ? firstIndexByLetter(items, railName) : null),
+    [items, railName],
+  );
+
   return (
+    <>
+    {first && <AlphaRail first={first} onJump={(i) => virtualizer.scrollToIndex(i, { align: "start" })} />}
     <div ref={ref} className="virtual-list" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((v) => (
         <div
@@ -49,5 +59,6 @@ export function VirtualList<T>({ items, rowHeight: comfortable, getKey, renderRo
         </div>
       ))}
     </div>
+    </>
   );
 }
