@@ -184,6 +184,8 @@ pub enum PlayerEvent {
     Position(u64),
     /// A track counts as played (see `tracker`); `at` is the unix time it started.
     Played { track_id: i64, at: i64 },
+    /// The user skipped a track with "Next" before it counted as played.
+    Skipped { track_id: i64 },
     /// A track starts from the beginning (for "now playing").
     Started { track_id: i64 },
     /// Band levels 0–255 (see `spectrum::BANDS`), about 30 per second while playing.

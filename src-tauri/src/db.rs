@@ -280,6 +280,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE tracks ADD COLUMN danceability_manual INTEGER NOT NULL DEFAULT 0;
     UPDATE tracks SET analyzed_dance = danceability;
     "#,
+    // v22: how often a track was skipped with "Next" before it counted as played. AutoMix picks
+    // often skipped tracks less.
+    r#"
+    ALTER TABLE tracks ADD COLUMN skip_count INTEGER NOT NULL DEFAULT 0;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

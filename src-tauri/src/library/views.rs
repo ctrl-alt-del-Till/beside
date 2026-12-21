@@ -46,10 +46,12 @@ pub struct TrackRow {
     pub danceability: Option<u8>,
     /// `danceability` was set by hand (the analysis leaves it alone).
     pub danceability_manual: bool,
+    /// Times skipped with "Next" before the play counted.
+    pub skip_count: u32,
 }
 
 pub(crate) const TRACK_COLUMNS: &str = "id, disc_no, track_no, title, artist, album, album_id, year, genre, duration_ms, rating,
-     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff, danceability, danceability_manual";
+     comment, format, bitrate, sample_rate, bit_depth, bpm, musical_key, play_count, path, album_artist, last_played, added_at, explicit, dr, quality_verdict, quality_cutoff, danceability, danceability_manual, skip_count";
 
 pub(crate) fn track_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
     track_from_row_at(r, 0)
@@ -88,6 +90,7 @@ pub(crate) fn track_from_row_at(r: &rusqlite::Row<'_>, o: usize) -> rusqlite::Re
         quality_cutoff: r.get(o + 26)?,
         danceability: r.get(o + 27)?,
         danceability_manual: r.get(o + 28)?,
+        skip_count: r.get(o + 29)?,
     })
 }
 

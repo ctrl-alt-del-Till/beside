@@ -311,10 +311,17 @@ impl Engine {
                 }
                 Status::Stopped => {}
             },
-            Command::Next => match self.current {
-                Some(i) if i + 1 < self.queue.len() => self.start_at(i + 1, 0, self.status == Status::Paused),
-                _ => self.stop(),
-            },
+            Command::Next => {
+                if self.status != Status::Stopped
+                    && let Some(id) = self.tracker.skipped()
+                {
+                    (self.emit)(PlayerEvent::Skipped { track_id: id });
+                }
+                match self.current {
+                    Some(i) if i + 1 < self.queue.len() => self.start_at(i + 1, 0, self.status == Status::Paused),
+                    _ => self.stop(),
+                }
+            }
             Command::Previous => {
                 if let Some(i) = self.current {
                     let target = if self.position() > RESTART_THRESHOLD_MS || i == 0 { i } else { i - 1 };

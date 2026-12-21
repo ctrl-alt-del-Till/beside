@@ -380,6 +380,13 @@ impl Library {
         Ok(())
     }
 
+    /// Skip count + 1 for a track left with "Next" before it counted as played.
+    pub fn record_skip(&self, track_id: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute("UPDATE tracks SET skip_count = skip_count + 1 WHERE id = ?1", [track_id]).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     /// Track data for Last.fm.
     /// Library id of a file (exact path first; case-insensitive on Windows, where paths are).
     pub fn track_id_by_path(&self, path: &Path) -> Option<i64> {

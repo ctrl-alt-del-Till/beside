@@ -137,6 +137,7 @@ function MoreDetails({ track }: { track: TrackRow }) {
   const facts: [string, string][] = [
     [t.columns.comment, track.comment ?? "–"],
     [t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never],
+    ...(track.skipCount ? [[t.detail.skipped, t.detail.skippedText(track.skipCount)] as [string, string]] : []),
     [t.columns.added, formatWhen(track.addedAt)],
     [t.detail.file, track.path],
   ];

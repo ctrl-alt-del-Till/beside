@@ -25,6 +25,8 @@ pub enum Field {
     Danceability,
     Rating,
     PlayCount,
+    /// Times skipped with "Next" before the play counted.
+    SkipCount,
     /// Minutes.
     Duration,
     BitDepth,
@@ -45,7 +47,7 @@ impl Field {
         use Field::*;
         match self {
             Search | Title | Artist | Album | Genre | Comment | Key | Format => Kind::Text,
-            Year | Bpm | Danceability | Rating | PlayCount | Duration | BitDepth | SampleRate => Kind::Number,
+            Year | Bpm | Danceability | Rating | PlayCount | SkipCount | Duration | BitDepth | SampleRate => Kind::Number,
             LastPlayed | AddedAt => Kind::Date,
         }
     }
@@ -66,6 +68,7 @@ impl Field {
             Danceability => "t.danceability",
             Rating => "t.rating",
             PlayCount => "t.play_count",
+            SkipCount => "t.skip_count",
             Duration => "(t.duration_ms / 60000.0)",
             BitDepth => "t.bit_depth",
             SampleRate => "(t.sample_rate / 1000.0)",

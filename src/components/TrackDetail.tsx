@@ -48,6 +48,7 @@ export function TrackDetail({ track, playing, onClose, tab, onTab, onDance }: Pr
   if (track.danceability !== null)
     facts.push([t.columns.dance, track.danceabilityManual ? `${track.danceability} · ${t.detail.danceManual}` : String(track.danceability)]);
   facts.push([t.detail.played, track.playCount ? t.detail.playedText(track.playCount, formatWhen(track.lastPlayed)) : t.detail.never]);
+  if (track.skipCount) facts.push([t.detail.skipped, t.detail.skippedText(track.skipCount)]);
   facts.push([t.columns.added, formatWhen(track.addedAt)]);
   return (
     <aside className={`track-detail tab-${tab}`} aria-label={t.detail.label}>

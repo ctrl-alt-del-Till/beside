@@ -170,6 +170,7 @@ ALBUMS.forEach((a, i) => {
       qualityVerdict: !lossless ? "na" : LOSSY_SOURCE.has(id * 100 + n + 1) ? "lossy" : "ok",
       danceability: DANCE_BY_GENRE[a.genre] !== undefined ? Math.min(100, DANCE_BY_GENRE[a.genre] + ((id * 11 + n * 7) % 21) - 10) : null,
       danceabilityManual: false,
+      skipCount: 0,
       qualityCutoff: !lossless ? (a.format === "MP3" ? 19_500 : 20_000) : LOSSY_SOURCE.has(id * 100 + n + 1) ? 16_000 : null,
     };
   });

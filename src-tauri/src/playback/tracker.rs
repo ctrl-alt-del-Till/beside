@@ -32,6 +32,14 @@ impl PlayTracker {
         self.track_id
     }
 
+    /// The user moves on ("Next") from the current track: its id if it had not counted as played
+    /// yet, so it counts as skipped. Only once per start.
+    pub fn skipped(&mut self) -> Option<i64> {
+        let id = self.track_id.filter(|_| !self.counted)?;
+        self.counted = true;
+        Some(id)
+    }
+
     /// Adds listening time. Returns the track id exactly once, when it becomes "played".
     pub fn listened(&mut self, ms: u64) -> Option<i64> {
         let (Some(id), Some(threshold)) = (self.track_id, self.threshold_ms) else { return None };
@@ -68,6 +76,20 @@ mod tests {
         // Starting again (replay) can count again.
         t.start(7, 200_000, 2000);
         assert_eq!(t.listened(100_000), Some(7));
+    }
+
+    #[test]
+    fn skip_only_before_the_play_counts() {
+        let mut t = PlayTracker::default();
+        assert_eq!(t.skipped(), None);
+        t.start(3, 200_000, 0);
+        assert_eq!(t.listened(10_000), None);
+        assert_eq!(t.skipped(), Some(3));
+        assert_eq!(t.skipped(), None);
+        // A track that already counted as played is not skipped.
+        t.start(4, 200_000, 0);
+        assert_eq!(t.listened(100_000), Some(4));
+        assert_eq!(t.skipped(), None);
     }
 
     #[test]

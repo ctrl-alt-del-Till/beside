@@ -327,22 +327,23 @@ pub fn merge_into(conn: &Connection, keep: i64, others: &[i64]) -> rusqlite::Res
     let marks = vec!["?"; others.len()].join(",");
     let (rating, comment): (u8, Option<String>) =
         tx.query_row("SELECT rating, NULLIF(TRIM(COALESCE(comment, '')), '') FROM tracks WHERE id = ?1", [keep], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let (best_rating, other_comment, plays, last): (u8, Option<String>, i64, Option<i64>) = tx.query_row(
+    let (best_rating, other_comment, plays, last, skips): (u8, Option<String>, i64, Option<i64>, i64) = tx.query_row(
         &format!(
             "SELECT COALESCE(MAX(rating), 0), (SELECT NULLIF(TRIM(COALESCE(comment, '')), '') FROM tracks WHERE id IN ({marks}) AND TRIM(COALESCE(comment, '')) <> '' LIMIT 1),
-                    COALESCE(SUM(play_count), 0), MAX(last_played)
+                    COALESCE(SUM(play_count), 0), MAX(last_played), COALESCE(SUM(skip_count), 0)
              FROM tracks WHERE id IN ({marks})"
         ),
         params_from_iter(others.iter().chain(others.iter())),
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
     )?;
     let new_rating = (rating == 0 && best_rating > 0).then_some(best_rating);
     let new_comment = if comment.is_none() { other_comment } else { None };
     tx.execute(
         "UPDATE tracks SET rating = COALESCE(?2, rating), comment = COALESCE(?3, comment),
-                play_count = play_count + ?4, last_played = MAX(COALESCE(last_played, 0), COALESCE(?5, 0))
+                play_count = play_count + ?4, last_played = MAX(COALESCE(last_played, 0), COALESCE(?5, 0)),
+                skip_count = skip_count + ?6
          WHERE id = ?1",
-        params![keep, new_rating, new_comment, plays, last],
+        params![keep, new_rating, new_comment, plays, last, skips],
     )?;
     tx.execute("UPDATE tracks SET last_played = NULL WHERE id = ?1 AND last_played = 0", [keep])?;
     // A danceability set by hand belongs to the song, not to the file.

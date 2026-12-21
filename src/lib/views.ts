@@ -37,6 +37,8 @@ export interface TrackRow {
   danceability: number | null;
   /** Set by hand: the analysis leaves it alone. */
   danceabilityManual: boolean;
+  /** Times skipped with "Next" before the play counted. */
+  skipCount: number;
 }
 
 export interface AlbumRating {

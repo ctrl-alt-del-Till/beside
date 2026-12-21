@@ -457,6 +457,8 @@ export const de = {
     played: "Gespielt",
     playedText: (n: number, when: string) => `${n}× · zuletzt ${when}`,
     never: "noch nie",
+    skipped: "Übersprungen",
+    skippedText: (n: number) => `${n}×`,
     noComment: "Kein Kommentar. Doppelklick auf die Kommentarspalte, um einen hinzuzufügen.",
     file: "Datei",
     syncedWhenPlaying: " · läuft mit, sobald der Titel spielt",
@@ -771,7 +773,7 @@ export const de = {
   },
 
   smart: {
-    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)", bitDepth: "Bittiefe (bit)", sampleRateKhz: "Samplerate (kHz)" },
+    fields: { anyField: "Beliebiges Feld", format: "Format", durationMin: "Dauer (Minuten)", skips: "Übersprungen", bitDepth: "Bittiefe (bit)", sampleRateKhz: "Samplerate (kHz)" },
     ops: {
       is: "ist",
       isNot: "ist nicht",

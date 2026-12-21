@@ -23,6 +23,8 @@ struct Feat {
     year: Option<i64>,
     bpm: Option<f64>,
     rating: i64,
+    plays: i64,
+    skips: i64,
 }
 
 fn norm(s: &str) -> String {
@@ -32,6 +34,12 @@ fn norm(s: &str) -> String {
 /// Tempo fits: within 6 %, half or double tempo included.
 fn bpm_fits(a: f64, b: f64) -> bool {
     [b, b * 2.0, b / 2.0].iter().any(|&x| (a - x).abs() <= a * 0.06)
+}
+
+/// Often skipped tracks come up less: up to 3 points off, by the share of skips among all the
+/// times the track was skipped or played (one skip among ten plays costs little).
+fn skip_penalty(skips: i64, plays: i64) -> f64 {
+    3.0 * skips as f64 / (skips + plays + 2) as f64
 }
 
 /// Small deterministic generator, so results vary between rounds without a crate.
@@ -47,7 +55,7 @@ impl Jitter {
 
 fn load(conn: &Connection, where_sql: &str, ids: &[i64]) -> rusqlite::Result<Vec<Feat>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT id, COALESCE(NULLIF(artist, ''), album_artist), album_id, COALESCE(genre, ''), year, bpm, rating, last_played
+        "SELECT id, COALESCE(NULLIF(artist, ''), album_artist), album_id, COALESCE(genre, ''), year, bpm, rating, play_count, skip_count
          FROM tracks WHERE {where_sql}"
     ))?;
     let rows = stmt.query_map(params_from_iter(ids.iter()), |r| {
@@ -59,6 +67,8 @@ fn load(conn: &Connection, where_sql: &str, ids: &[i64]) -> rusqlite::Result<Vec
             year: r.get(4)?,
             bpm: r.get::<_, Option<f64>>(5)?.filter(|b| *b > 0.0),
             rating: r.get(6)?,
+            plays: r.get(7)?,
+            skips: r.get(8)?,
         })
     })?;
     rows.collect()
@@ -135,6 +145,7 @@ pub fn pick(conn: &Connection, seeds: &[i64], exclude: &HashSet<i64>, now: i64, 
             if c.rating >= 4 {
                 s += 0.5;
             }
+            s -= skip_penalty(c.skips, c.plays);
             // Not just more of the album that was playing.
             if c.album_id.is_some_and(|a| seed_albums.contains(&a)) {
                 s -= 2.0;
@@ -240,6 +251,21 @@ mod tests {
             let picked = pick(&conn, &[1], &HashSet::new(), 1_000_000, 1, salt).unwrap();
             assert_eq!(picked, vec![30], "salt {salt}");
         }
+    }
+
+    #[test]
+    fn often_skipped_tracks_come_up_less() {
+        let conn = db::open_in_memory().unwrap();
+        add(&conn, 1, "Seed", 1, "EBM", 1990, 0, None);
+        add(&conn, 50, "Skipped", 50, "EBM", 1990, 0, None);
+        add(&conn, 51, "Kept", 51, "EBM", 1990, 0, None);
+        conn.execute("UPDATE tracks SET skip_count = 6 WHERE id = 50", []).unwrap();
+        // Without the skips both score the same apart from jitter (≤ 1.5); six skips cost 2.25.
+        for salt in 1..20 {
+            assert_eq!(pick(&conn, &[1], &HashSet::new(), 1_000_000, 1, salt).unwrap(), vec![51], "salt {salt}");
+        }
+        assert!(skip_penalty(1, 10) < 0.3);
+        assert_eq!(skip_penalty(0, 0), 0.0);
     }
 
     #[test]

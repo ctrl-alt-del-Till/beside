@@ -4,7 +4,7 @@ import type { SearchFilters } from "./search";
 
 export type Field =
   | "search" | "title" | "artist" | "album" | "genre" | "comment" | "key" | "format"
-  | "year" | "bpm" | "danceability" | "rating" | "playCount" | "duration" | "bitDepth" | "sampleRate" | "lastPlayed" | "addedAt";
+  | "year" | "bpm" | "danceability" | "rating" | "playCount" | "skipCount" | "duration" | "bitDepth" | "sampleRate" | "lastPlayed" | "addedAt";
 export type Op =
   | "is" | "isNot" | "contains" | "notContains" | "startsWith"
   | "greater" | "less" | "between" | "inLastDays" | "notInLastDays" | "never";
@@ -60,6 +60,7 @@ export const FIELDS: { id: Field; label: string; kind: Kind }[] = [
   { id: "danceability", label: t.columns.dance, kind: "number" },
   { id: "rating", label: t.columns.rating, kind: "rating" },
   { id: "playCount", label: t.columns.plays, kind: "number" },
+  { id: "skipCount", label: t.smart.fields.skips, kind: "number" },
   { id: "lastPlayed", label: t.columns.lastPlayed, kind: "date" },
   { id: "addedAt", label: t.columns.added, kind: "date" },
   { id: "format", label: t.smart.fields.format, kind: "text" },

@@ -100,6 +100,15 @@ pub fn run() {
                         }
                         handle.emit(playback::EVENT_PLAYED, track_id)
                     }
+                    PlayerEvent::Skipped { track_id } => {
+                        if track_id > 0
+                            && let Some(lib) = handle.try_state::<Library>()
+                            && let Err(err) = lib.record_skip(track_id)
+                        {
+                            eprintln!("could not record skip: {err}");
+                        }
+                        Ok(())
+                    }
                     PlayerEvent::Started { track_id } => {
                         if let (Some(info), Some(scrobbler)) = (track_info(&handle, track_id), handle.try_state::<scrobble::Scrobbler>()) {
                             scrobbler.now_playing(info);

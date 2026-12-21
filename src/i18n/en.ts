@@ -445,6 +445,8 @@ export const en: Messages = {
     played: "Played",
     playedText: (n, when) => `${n}× · last ${when}`,
     never: "never",
+    skipped: "Skipped",
+    skippedText: (n) => `${n}×`,
     noComment: "No comment. Double-click the comment column to add one.",
     file: "File",
     syncedWhenPlaying: " · follows along once the track plays",
@@ -756,7 +758,7 @@ export const en: Messages = {
   },
 
   smart: {
-    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)", bitDepth: "Bit depth (bit)", sampleRateKhz: "Sample rate (kHz)" },
+    fields: { anyField: "Any field", format: "Format", durationMin: "Duration (minutes)", skips: "Skipped", bitDepth: "Bit depth (bit)", sampleRateKhz: "Sample rate (kHz)" },
     ops: {
       is: "is",
       isNot: "is not",
