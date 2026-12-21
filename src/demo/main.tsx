@@ -374,6 +374,7 @@ if (shot === "playing") (await waitFor(".cover-btn")).click();
 if (shot === "signal") (await waitFor(".np-quality")).click();
 if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();
 if (shot === "radio") (await waitFor(".radio-tag:nth-child(4)")).click();
+if (shot === "settings") (await waitFor(".topbar .icon-btn:last-child")).click();
 if (shot === "cover") {
   // The dialog as opened from an album without a cover (album 99 does not exist, so no current cover).
   const { CoverSearchDialog } = await import("../components/CoverSearchDialog");

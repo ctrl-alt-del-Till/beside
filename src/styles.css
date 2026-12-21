@@ -295,6 +295,33 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
   background: var(--bg); color: var(--text); font: inherit;
 }
 
+/* Settings dialog: more air between rows and sections, calmer help texts, header stays on top. */
+.settings-dialog .settings-header {
+  position: sticky; top: 0; z-index: 2; padding: 18px 18px 16px 32px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.settings-dialog .settings-nothing { padding: 20px 32px; }
+.settings-dialog .settings-section { padding: 26px 32px 30px; }
+.settings-dialog .settings-section + .settings-section { padding-top: 26px; }
+.settings-dialog .settings-section h3 { margin-bottom: 18px; letter-spacing: 0.08em; }
+.settings-dialog .setting-row { gap: 28px; line-height: 1.4; }
+.settings-dialog .setting-row > span { min-width: 7em; }
+.settings-dialog .setting-row + .setting-row { margin-top: 22px; }
+.settings-dialog .setting-row small { margin-top: 4px; line-height: 1.55; max-width: 60ch; }
+.settings-dialog .muted { margin-bottom: 12px; line-height: 1.6; max-width: 68ch; }
+.settings-dialog .settings-action { gap: 10px 12px; margin: 18px 0 24px; }
+.settings-dialog .button-row { flex-wrap: wrap; }
+.settings-dialog .folder-list { margin-bottom: 16px; }
+.settings-dialog .folder-list li + li { margin-top: 6px; }
+.settings-dialog .setting-sub { margin-top: 16px; padding-left: 16px; }
+.settings-dialog .setting-sub .setting-row + .setting-row { margin-top: 16px; }
+.settings-dialog .lastfm { gap: 14px; }
+@media (max-width: 640px) {
+  .settings-dialog .settings-header { padding: 14px 12px 12px 20px; }
+  .settings-dialog .settings-section { padding: 22px 20px 24px; }
+  .settings-dialog .setting-row { gap: 10px; }
+}
+
 /* ---------- Milestone 4: album grid (virtual), album view, track table ---------- */
 .content { position: relative; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none; }
