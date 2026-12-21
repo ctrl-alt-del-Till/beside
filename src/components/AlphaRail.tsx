@@ -68,7 +68,7 @@ export function AlphaRail({ first, onJump }: { first: Map<string, number>; onJum
       <nav
         className="alpha-rail"
         aria-label={t.libviews.alphaRail}
-        style={{ height: Math.min(RAIL_LETTERS.length * 20, height - 48) }}
+        style={{ height: Math.min(RAIL_LETTERS.length * 26, height - 40) }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           jumpAt(e.clientX, e.clientY);
