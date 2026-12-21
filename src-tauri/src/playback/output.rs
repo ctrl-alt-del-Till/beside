@@ -207,6 +207,11 @@ fn find_device(device_id: Option<&str>) -> Result<cpal::Device, String> {
     }
 }
 
+/// Name of the device that `device_id` opens (the system default if it is not there).
+pub fn device_name(device_id: Option<&str>) -> Option<String> {
+    find_device(device_id).ok().map(|d| d.to_string())
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct DeviceInfo {
     pub id: String,

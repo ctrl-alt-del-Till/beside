@@ -358,6 +358,9 @@ export const de = {
     autoPreampHint: "Senkt die Lautstärke um die stärkste Anhebung, damit nichts übersteuert.",
     autoPreampActive: (db: string) => `Gerade ${db} dB, damit nichts übersteuert.`,
     reset: "Zurücksetzen",
+    perDevice: "Eigene Einstellung für dieses Gerät",
+    perDeviceOn: (device: string) => `Gilt nur für „${device}“. Andere Geräte nutzen die allgemeine Einstellung.`,
+    perDeviceOff: (device: string) => `Gerade: „${device}“. Die Einstellung gilt für alle Geräte ohne eigene.`,
   },
 
   queue: {

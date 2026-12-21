@@ -13,9 +13,11 @@ import {
   sameGains,
   saveCustomPresets,
   setEq,
+  setEqPerDevice,
   type BuiltinPreset,
   type CustomPreset,
   type EqSettings,
+  type EqState,
 } from "../lib/eq";
 
 const BAND_LABELS = EQ_BANDS.map((f) => (f >= 1000 ? `${f / 1000}k` : String(f)));
@@ -31,13 +33,18 @@ export function EqualizerDialog({ onClose }: { onClose: () => void }) {
   const [naming, setNaming] = useState<string | null>(null);
   /** Newest settings, for committing after a drag (the closure may be a render behind). */
   const latest = useRef<EqSettings | null>(null);
+  /** Device the settings are for, and whether it has its own. */
+  const [device, setDevice] = useState<{ name: string | null; own: boolean }>({ name: null, own: false });
+
+  const load = (s: EqState) => {
+    latest.current = s.settings;
+    setLocal(s.settings);
+    setDevice({ name: s.device, own: s.perDevice });
+  };
 
   useEffect(() => {
     ref.current?.showModal();
-    getEq().then((s) => {
-      latest.current = s;
-      setLocal(s);
-    }, (e) => app.toast(errorText(e)));
+    getEq().then(load, (e) => app.toast(errorText(e)));
   }, []);
 
   const apply = (next: EqSettings, persist: boolean) => {
@@ -176,6 +183,19 @@ export function EqualizerDialog({ onClose }: { onClose: () => void }) {
             </span>
             <input type="checkbox" checked={eq.autoPreamp} onChange={(e) => apply({ ...eq, autoPreamp: e.target.checked }, true)} />
           </label>
+          {device.name && (
+            <label className="setting-row check eq-auto">
+              <span>
+                {t.eq.perDevice}
+                <small>{device.own ? t.eq.perDeviceOn(device.name) : t.eq.perDeviceOff(device.name)}</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={device.own}
+                onChange={(e) => setEqPerDevice(e.target.checked).then(load, (err) => app.toast(errorText(err)))}
+              />
+            </label>
+          )}
           <div className="eq-footer">
             <button className="btn" onClick={() => apply({ ...eq, preampDb: 0, gainsDb: [...BUILTIN_PRESETS.flat] }, true)}>
               {t.eq.reset}

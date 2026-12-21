@@ -4,7 +4,7 @@ use crate::library::Library;
 use crate::playback::convert::ReplayGainMode;
 use crate::playback::eq::EqSettings;
 use crate::playback::{Command, PlayableTrack, Player, PlayerState};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, State};
 
@@ -225,25 +225,116 @@ pub fn player_set_device(id: Option<String>, lib: State<'_, Library>, player: St
     lib.set_setting(SETTING_DEVICE, id.as_deref().unwrap_or(""))
 }
 
-pub fn load_eq(lib: &Library) -> EqSettings {
-    lib.setting(SETTING_EQ).and_then(|v| serde_json::from_str::<EqSettings>(&v).ok()).unwrap_or_default().sanitized()
+/// Equalizer settings of single output devices (JSON object: device name → settings). A device
+/// without an entry uses the general settings (`player.eq`).
+const SETTING_EQ_DEVICES: &str = "player.eq.devices";
+
+fn load_eq_devices(lib: &Library) -> HashMap<String, EqSettings> {
+    lib.setting(SETTING_EQ_DEVICES).and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
+}
+
+fn save_eq_devices(lib: &Library, map: &HashMap<String, EqSettings>) -> Result<(), String> {
+    lib.set_setting(SETTING_EQ_DEVICES, &serde_json::to_string(map).map_err(|e| e.to_string())?)
+}
+
+/// Settings for `device`: its own, or the general ones.
+pub fn load_eq(lib: &Library, device: Option<&str>) -> EqSettings {
+    device
+        .and_then(|d| load_eq_devices(lib).remove(d))
+        .or_else(|| lib.setting(SETTING_EQ).and_then(|v| serde_json::from_str::<EqSettings>(&v).ok()))
+        .unwrap_or_default()
+        .sanitized()
+}
+
+/// The device sound goes to: the open one, otherwise the chosen one (or the system default).
+pub fn current_device(lib: &Library, player: &Player) -> Option<String> {
+    player.state().signal.map(|s| s.device).or_else(|| crate::playback::device_name(load_device(lib).as_deref()))
+}
+
+/// Last device the equalizer was set for, so a device change brings that device's settings.
+static EQ_DEVICE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// At the start: the equalizer settings for the device that will play.
+pub fn start_eq(lib: &Library) -> EqSettings {
+    let device = crate::playback::device_name(load_device(lib).as_deref());
+    let settings = load_eq(lib, device.as_deref());
+    if let Ok(mut last) = EQ_DEVICE.lock() {
+        *last = device;
+    }
+    settings
+}
+
+/// Called with every player state: when the sound moves to another device (chosen, plugged in
+/// as the new system default, …), that device's equalizer settings apply.
+pub fn follow_device(app: &AppHandle, state: &PlayerState) {
+    let Some(device) = state.signal.as_ref().map(|s| s.device.clone()) else { return };
+    let Ok(mut last) = EQ_DEVICE.lock() else { return };
+    if last.as_deref() == Some(device.as_str()) {
+        return;
+    }
+    *last = Some(device.clone());
+    // Off the playback thread: the database may be busy with a scan.
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let (Some(lib), Some(player)) = (app.try_state::<Library>(), app.try_state::<Player>()) {
+            player.send(Command::Equalizer(load_eq(&lib, Some(&device))));
+        }
+    });
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EqState {
+    pub settings: EqSettings,
+    /// Device the settings are for (None if none could be found).
+    pub device: Option<String>,
+    /// The device has settings of its own.
+    pub per_device: bool,
 }
 
 #[tauri::command]
-pub fn player_get_eq(lib: State<'_, Library>) -> EqSettings {
-    load_eq(&lib)
+pub fn player_get_eq(lib: State<'_, Library>, player: State<'_, Player>) -> EqState {
+    let device = current_device(&lib, &player);
+    let per_device = device.as_ref().is_some_and(|d| load_eq_devices(&lib).contains_key(d));
+    EqState { settings: load_eq(&lib, device.as_deref()), device, per_device }
 }
 
 /// New equalizer settings, heard at once. `persist` is false while a slider is dragged
-/// (many calls per second) and true when it is let go.
+/// (many calls per second) and true when it is let go. They are stored for the current device
+/// if it has settings of its own, otherwise as the general ones.
 #[tauri::command]
 pub fn player_set_eq(settings: EqSettings, persist: bool, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
     let settings = settings.sanitized();
     player.send(Command::Equalizer(settings));
-    if persist {
-        lib.set_setting(SETTING_EQ, &serde_json::to_string(&settings).map_err(|e| e.to_string())?)?;
+    if !persist {
+        return Ok(());
     }
-    Ok(())
+    let mut devices = load_eq_devices(&lib);
+    match current_device(&lib, &player).filter(|d| devices.contains_key(d)) {
+        Some(device) => {
+            devices.insert(device, settings);
+            save_eq_devices(&lib, &devices)
+        }
+        None => lib.set_setting(SETTING_EQ, &serde_json::to_string(&settings).map_err(|e| e.to_string())?),
+    }
+}
+
+/// Own settings for the current device on (starting from the ones heard now) or off (back to the
+/// general ones). Returns what applies now.
+#[tauri::command]
+pub fn player_set_eq_per_device(on: bool, lib: State<'_, Library>, player: State<'_, Player>) -> Result<EqState, String> {
+    let device = current_device(&lib, &player).ok_or_else(|| crate::errors::err0("playback.no_device"))?;
+    let mut devices = load_eq_devices(&lib);
+    if on {
+        let current = load_eq(&lib, Some(&device));
+        devices.insert(device.clone(), current);
+    } else {
+        devices.remove(&device);
+    }
+    save_eq_devices(&lib, &devices)?;
+    let settings = load_eq(&lib, Some(&device));
+    player.send(Command::Equalizer(settings));
+    Ok(EqState { settings, device: Some(device), per_device: on })
 }
 
 pub fn load_crossfade(lib: &Library) -> u32 {

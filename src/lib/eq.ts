@@ -11,7 +11,17 @@ export interface EqSettings {
   gainsDb: number[];
 }
 
-export const getEq = () => invoke<EqSettings>("player_get_eq");
+export interface EqState {
+  settings: EqSettings;
+  /** Output device the settings are for. */
+  device: string | null;
+  /** The device has settings of its own (otherwise the general ones apply). */
+  perDevice: boolean;
+}
+
+export const getEq = () => invoke<EqState>("player_get_eq");
+/** Own settings for the current device on/off; returns what applies now. */
+export const setEqPerDevice = (on: boolean) => invoke<EqState>("player_set_eq_per_device", { on });
 /** `persist` false while a slider is dragged, true when it is let go. */
 export const setEq = (settings: EqSettings, persist: boolean) => invoke("player_set_eq", { settings, persist });
 

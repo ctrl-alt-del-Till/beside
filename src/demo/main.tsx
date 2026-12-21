@@ -276,7 +276,11 @@ const handlers: Record<string, (args: never) => unknown> = {
   cover_color: ({ key }: { key: string }) => COVER_COLORS.get(key) ?? null,
   matching_tracks: matchingTracks,
   quality_spectrogram: spectrogram,
-  player_get_eq: () => ({ enabled: true, preampDb: 0, autoPreamp: true, gainsDb: [4, 3.5, 2, 0.5, -1, -1, 0, 1.5, 3, 3.5] }),
+  player_get_eq: () => ({
+    settings: { enabled: true, preampDb: 0, autoPreamp: true, gainsDb: [4, 3.5, 2, 0.5, -1, -1, 0, 1.5, 3, 3.5] },
+    device: "FiiO Q3",
+    perDevice: true,
+  }),
   player_set_eq: () => null,
   player_devices: () => ({ devices: [{ id: "1", name: "Speakers (Topping E30 II)" }, { id: "2", name: "Headphones (Realtek)" }], defaultName: "Speakers (Topping E30 II)", selected: null }),
   player_queue: () => queue,

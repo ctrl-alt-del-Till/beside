@@ -12,7 +12,7 @@ mod output;
 mod output_coreaudio;
 #[cfg(windows)]
 mod output_wasapi;
-pub use output::{DeviceInfo, list_devices};
+pub use output::{DeviceInfo, device_name, list_devices};
 pub mod spectrum;
 pub mod tracker;
 

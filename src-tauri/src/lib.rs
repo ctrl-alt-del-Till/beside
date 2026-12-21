@@ -80,6 +80,7 @@ pub fn run() {
                 let _ = match event {
                     PlayerEvent::State(state) => {
                         media_keys::update(&handle, &state);
+                        player_commands::follow_device(&handle, &state);
                         // Off the playback thread: the database may be busy with a scan.
                         let h = handle.clone();
                         tauri::async_runtime::spawn_blocking(move || save_session(&h));
@@ -122,7 +123,7 @@ pub fn run() {
 
             let scrobbler = scrobble::Scrobbler::start(data_dir.join("library.db"), app.path().app_config_dir()?.join("lastfm.json"))?;
 
-            player.send(playback::Command::Equalizer(player_commands::load_eq(&library)));
+            player.send(playback::Command::Equalizer(player_commands::start_eq(&library)));
             player.send(playback::Command::Crossfade(player_commands::load_crossfade(&library)));
             player.send(playback::Command::Device(player_commands::load_device(&library)));
             player.send(player_commands::output_mode_command(player_commands::load_output_mode(&library)));
@@ -253,6 +254,7 @@ pub fn run() {
             player_commands::player_queue,
             player_commands::player_set_spectrum,
             player_commands::player_get_eq,
+            player_commands::player_set_eq_per_device,
             library::quality::quality_status,
             library::quality::quality_start,
             library::quality::quality_cancel,

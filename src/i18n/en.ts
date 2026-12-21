@@ -347,6 +347,9 @@ export const en: Messages = {
     autoPreampHint: "Lowers the level by the largest boost, so nothing clips.",
     autoPreampActive: (db) => `Currently ${db} dB, so nothing clips.`,
     reset: "Reset",
+    perDevice: "Own setting for this device",
+    perDeviceOn: (device) => `Applies only to “${device}”. Other devices use the general setting.`,
+    perDeviceOff: (device) => `Now: “${device}”. The setting applies to every device without its own.`,
   },
 
   queue: {
