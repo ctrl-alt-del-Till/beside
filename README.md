@@ -85,6 +85,7 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - Compilations stay together: tracks in one folder with the same album title but different artists become one album (under their common main artist or "Various Artists"); the compilation flag and spellings like "VA" are understood.
 - Tags and covers are read with [lofty](https://github.com/Serial-ATA/lofty-rs) into SQLite; covers are cached as thumbnails.
 - Views: albums (cover grid), album detail, artists, tracks, genres, folders, radio, statistics.
+- Album grid in three cover sizes; an A–Z rail jumps through long lists of albums, artists and genres.
 - Artist pages sorted by release type: albums, EPs, singles, live albums and compilations (from `RELEASETYPE` or the compilation flag), plus "Appears on" for albums by others.
 - Statistics: listening time, top artists, albums and tracks (save them as a playlist), plays over time, when you listen (weekday × hour), genres, library figures and tracks worth rediscovering; per week, month, year or all time, plus a review of past years.
 - Duplicates: finds the same recording twice within an album (e.g. as FLAC and as MP3), suggests the best version and, only after you confirm, merges ratings, play counts and playlist entries into it and moves the other files to the recycle bin. The same song on another edition or another album (best-of, live album, sampler) is not counted, but can be shown with a switch; re-recordings are versions of their own.
@@ -97,31 +98,34 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - DSD as DSF and DFF (DSD64, DSD128, DSD256) with BeSide's own reader: converted to PCM (88.2 or 176.4 kHz) or, in exclusive mode, passed to the DAC natively as DoP.
 - Gapless playback: the next track is decoded ahead and joined seamlessly.
 - Crossfade of 0–12 s between tracks; never within an album and never in exclusive mode.
-- AutoMix: when the last track of the queue starts, five similar tracks from your library are added (by genre, years, BPM, shared playlists and what you usually play next), skipping what you heard in the last 24 hours and low-rated tracks.
+- AutoMix: when the last track of the queue starts, five similar tracks from your library are added (by genre, years, BPM, shared playlists and what you usually play next), skipping what you heard in the last 24 hours and low-rated tracks; tracks you often skip come up less.
+- Skips are counted ("Next" before a track counts as played) and can be used in smart playlists.
 - Internet radio: save your own stations, search the free [radio-browser.info](https://www.radio-browser.info) directory by name or genre, or add a stream address (`.pls` and `.m3u` are resolved). The song title the station sends is shown live; radio is not scrobbled.
 - ReplayGain from tags, track or album mode.
 - Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
-- 10-band equalizer (31 Hz–16 kHz, ±12 dB) with preamp, automatic headroom against clipping and presets, including your own; changes are heard at once.
+- 10-band equalizer (31 Hz–16 kHz, ±12 dB) with preamp, automatic headroom against clipping and presets, including your own; changes are heard at once. Optionally its own settings per output device, applied when the sound moves to it.
+- Headphone correction from [AutoEq](https://github.com/jaakkopasanen/AutoEq): search your headphones, and the measured correction runs as a parametric EQ under the ten bands (also per output device).
 - Mini player: a small frameless window with cover, transport, progress and volume, optionally always on top; stacks when narrow, side by side when wide.
 - Window size and position are remembered.
 - Open audio files from Explorer/Finder ("Open with"); files outside your library play without being added.
 - Spectrum analyser in the player bar (LED segments, bars or off), FFT in Rust; also works with native DSD (DoP).
-- Player bar with title, artist and album of the playing track: click the title or the album to open the album at that track, the artist to open the artist page, the cover for a large view with lyrics and details.
+- Player bar with title, artist and album of the playing track and stars to rate it: click the title or the album to open the album at that track, the artist to open the artist page, the cover for a large view with lyrics and details.
 - The play button is a little record that turns at 33⅓ rpm.
 
 **Album view and editing**
-- Album header with large cover, year, track count, total length and an album rating averaged from the rated tracks (half stars, e.g. "4.2 · from 6 of 10 tracks").
+- Album header with large cover, year, track count, total length and an album rating averaged from the rated tracks (half stars, e.g. "4.2 · from 6 of 10 tracks"); the album artist opens the artist page.
 - Rate tracks with five stars right in the row; click the set star again to clear it.
 - Comments: truncated in the list, full text in a popover on hover or focus, edit with a double-click.
 - Quality badge per track (e.g. "FLAC · 912 kbps · 44.1 kHz"), lossless formats highlighted, Hi-Res marked.
 - An "E" next to tracks with explicit lyrics (iTunes advisory or `RATING=Explicit` from download tools).
 - Columns can be shown/hidden, resized and sorted; multi-select with Ctrl/Cmd and Shift.
-- Detail panel for the selected track: full comment, play count and last played, lyrics (synced lyrics follow along and let you jump to a line) and a DJ tab.
+- Detail panel for the selected track: full comment, play count and last played, composer and credits from the tags, lyrics (synced lyrics follow along and let you jump to a line, word by word where the lyrics are word-timed) and a DJ tab.
 - Tag editor for one or many files at once, including covers. Ratings and comments can be written back into the files (optional).
 - Ratings already in your files (e.g. from MusicBee, iTunes/Apple Music, foobar2000 or Mp3tag) are picked up on scan, in FLAC both on the 1–5 and the 0–100 scale; ratings set in BeSide are kept on a rescan.
 
 **Search**
 - One field for everything: artists, albums, titles, genres and comments, with results while you type, grouped into albums, artists and tracks.
+- Remember a line but not the title? Type it: lyrics in your files are searched too, with the matching line shown.
 - Typo-tolerant ("Beatels" finds "Beatles") and umlaut-aware (ä = ae).
 - Filter chips for genre, rating, format, Hi-Res, BPM range and key.
 - Save the current search with its chips as a smart playlist.
@@ -156,6 +160,7 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - "Matching tracks" for a track: same key, ±1 on the Camelot wheel or relative major/minor, BPM within ±6 % (half/double tempo included).
 - Export playlists as Serato crates (playlist folders become sub-crates).
 - Detect missing BPM and keys from the audio, on request (Settings or right-click), running in the background; fills only empty fields, writing to tags is optional. BPM is mostly reliable, the key is an estimate.
+- Danceability 0–100, estimated in the same analysis from the groove of bass and highs and the tempo: as a column, in the DJ tab and as a smart playlist field. Set your own value in the DJ tab; the estimate is kept and can be restored. An estimate, typically within ±15 points.
 
 **For audiophiles**
 - Choose the output device (e.g. your DAC); if it is unplugged, BeSide falls back to the system default and switches back when it returns.
@@ -258,12 +263,12 @@ Without this file, Last.fm stays switched off. Never commit this file.
 [Tauri 2](https://tauri.app), Rust, React, TypeScript, Vite, SQLite (rusqlite, FTS5), symphonia, cpal, lofty,
 notify, rustfft, wasapi, coreaudio-rs and TanStack Virtual.
 
-Data from MusicBrainz, the Cover Art Archive, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata, LRCLIB and radio-browser.info. The full list of data sources and software licenses is in the app under Settings → About BeSide.
+Data from MusicBrainz, the Cover Art Archive, ListenBrainz, Discogs, Wikipedia (CC BY-SA), Wikidata, LRCLIB, radio-browser.info and AutoEq. The full list of data sources and software licenses is in the app under Settings → About BeSide.
 
 ## Status and roadmap
 
 BeSide 0.9 is a beta. Planned before 1.0 and after:
-- Themes, sleep timer
+- Sleep timer
 - Sending music to UPnP/DLNA network players
 
 ## License
