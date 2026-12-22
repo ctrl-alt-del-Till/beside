@@ -34,7 +34,8 @@ interface Props {
   columns?: ColumnId[];
   defaultHidden?: ColumnId[];
   discHeaders?: boolean;
-  onAlbumRating?: (rating: AlbumRating) => void;
+  /** Rating of an album changed (the list decides nothing: compare the id). */
+  onAlbumRating?: (rating: AlbumRating, albumId: number) => void;
   /** Extra context-menu entries, e.g. "remove from playlist". */
   extraActions?: RowAction[];
   /** Delete/Backspace on a selection (playlists only). */

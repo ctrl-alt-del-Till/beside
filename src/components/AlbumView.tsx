@@ -55,7 +55,7 @@ export function AlbumView({ albumId, genre, playingTrackId, revision, checkingQu
     (action) => setAlbum((a) => a && { ...a, tracks: typeof action === "function" ? action(a.tracks) : action }),
     [],
   );
-  const onAlbumRating = useCallback((rating: AlbumRating) => setAlbum((a) => a && { ...a, rating }), []);
+  const onAlbumRating = useCallback((rating: AlbumRating, id: number) => setAlbum((a) => a && a.id === id ? { ...a, rating } : a), []);
   const appearance = useAppearance();
   const tint = useCoverColor(album?.cover, appearance.coverHeader);
   // Same comparison as the genre view (case and surrounding spaces ignored).

@@ -61,7 +61,18 @@ export interface AlbumDetail {
 
 export interface RatingChange {
   rating: number;
+  albumId: number | null;
   albumRating: AlbumRating | null;
+}
+
+/** Sent on `window` after every rating, so every view showing the track (lists, player bar) follows. */
+export const RATED_EVENT = "beside:rated";
+export type RatedDetail = RatingChange & { trackId: number };
+
+export function onRated(handler: (d: RatedDetail) => void): () => void {
+  const listener = (e: Event) => handler((e as CustomEvent<RatedDetail>).detail);
+  window.addEventListener(RATED_EVENT, listener);
+  return () => window.removeEventListener(RATED_EVENT, listener);
 }
 
 export const getAlbum = (albumId: number) => invoke<AlbumDetail | null>("get_album", { albumId });
@@ -75,7 +86,11 @@ export interface TrackCredits {
   credits: { role: CreditRole; name: string }[];
 }
 export const getTrackCredits = (trackId: number) => invoke<TrackCredits>("get_track_credits", { trackId });
-export const rateTrack = (trackId: number, stars: number) => invoke<RatingChange>("rate_track", { trackId, stars });
+export async function rateTrack(trackId: number, stars: number): Promise<RatingChange> {
+  const change = await invoke<RatingChange>("rate_track", { trackId, stars });
+  window.dispatchEvent(new CustomEvent<RatedDetail>(RATED_EVENT, { detail: { ...change, trackId } }));
+  return change;
+}
 export const setTrackComment = (trackId: number, comment: string) =>
   invoke<string | null>("set_track_comment", { trackId, comment });
 

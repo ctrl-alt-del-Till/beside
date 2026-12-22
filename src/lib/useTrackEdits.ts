@@ -1,11 +1,11 @@
-import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 import { useApp } from "./app";
-import { rateTrack, setTrackComment, setTrackDanceability, type AlbumRating, type TrackRow } from "./views";
+import { onRated, rateTrack, setTrackComment, setTrackDanceability, type AlbumRating, type TrackRow } from "./views";
 
 /** Rating, comment and danceability handlers that keep a local track list in sync with the database. */
 export function useTrackEdits(
   setTracks: Dispatch<SetStateAction<TrackRow[]>>,
-  onAlbumRating?: (rating: AlbumRating) => void,
+  onAlbumRating?: (rating: AlbumRating, albumId: number) => void,
 ) {
   const { dataChanged } = useApp();
   const patch = useCallback(
@@ -13,14 +13,22 @@ export function useTrackEdits(
     [setTracks],
   );
 
+  // Ratings from anywhere (this list, another view, the player bar) arrive as an event.
+  useEffect(
+    () =>
+      onRated((d) => {
+        patch(d.trackId, { rating: d.rating });
+        if (d.albumRating && d.albumId !== null && onAlbumRating) onAlbumRating(d.albumRating, d.albumId);
+      }),
+    [patch, onAlbumRating],
+  );
+
   const onRate = useCallback(
     async (track: TrackRow, stars: number) => {
-      const change = await rateTrack(track.id, stars);
-      patch(track.id, { rating: change.rating });
-      if (change.albumRating && onAlbumRating) onAlbumRating(change.albumRating);
+      await rateTrack(track.id, stars);
       dataChanged();
     },
-    [patch, onAlbumRating, dataChanged],
+    [dataChanged],
   );
 
   const onComment = useCallback(

@@ -147,6 +147,7 @@ pub fn album_detail(conn: &Connection, album_id: i64) -> rusqlite::Result<Option
 pub struct RatingChange {
     pub rating: u8,
     pub previous: u8,
+    pub album_id: Option<i64>,
     pub album_rating: Option<AlbumRating>,
 }
 
@@ -157,7 +158,7 @@ pub fn click_rating(conn: &Connection, track_id: i64, stars: u8) -> rusqlite::Re
     let rating = next_rating(current, stars);
     conn.execute("UPDATE tracks SET rating = ?2 WHERE id = ?1", params![track_id, rating])?;
     let album_rating = album_id.map(|a| album_rating_of(conn, a)).transpose()?;
-    Ok(RatingChange { rating, previous: current, album_rating })
+    Ok(RatingChange { rating, previous: current, album_id, album_rating })
 }
 
 /// Stores a comment; blank text removes it.

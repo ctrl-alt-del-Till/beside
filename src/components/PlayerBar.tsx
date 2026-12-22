@@ -9,6 +9,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { coverUrl } from "../lib/library";
 import { useCoverAccent } from "../lib/theme";
 import { Spectrum } from "./Spectrum";
+import { StarRating } from "./Stars";
+import { useApp } from "../lib/app";
+import { getTrack, onRated, rateTrack } from "../lib/views";
 import { VinylIcon } from "./VinylIcon";
 import { displayLines, useStreamTitle } from "../lib/radio";
 import {
@@ -43,6 +46,26 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
   const position = scrub ?? player?.positionMs ?? 0;
 
   useCoverAccent(track?.cover);
+
+  // Stars of the playing track; null: nothing to rate (radio, a file outside the library).
+  const { dataChanged } = useApp();
+  const [rating, setRating] = useState<number | null>(null);
+  const trackId = track && !track.live && track.id > 0 ? track.id : null;
+  useEffect(() => {
+    setRating(null);
+    if (trackId === null) return;
+    let alive = true;
+    getTrack(trackId).then((r) => alive && setRating(r ? r.rating : null), console.error);
+    const off = onRated((d) => d.trackId === trackId && setRating(d.rating));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [trackId]);
+  const rate = (stars: number) => {
+    if (trackId === null) return;
+    rateTrack(trackId, stars).then(dataChanged, console.error);
+  };
   const [volume, setLocalVolume] = useState(player?.volume ?? 0.8);
   const volumeTouched = useRef(false);
   useEffect(() => {
@@ -123,7 +146,12 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
                   )}
                 </div>
               )}
-              {track && <SignalPathButton track={track} signal={player?.signal ?? null} />}
+              {track && (
+                <div className="np-meta">
+                  <SignalPathButton track={track} signal={player?.signal ?? null} />
+                  {rating !== null && <StarRating className="np-stars" value={rating} label={track.title} onRate={rate} size={13} />}
+                </div>
+              )}
             </>
           )}
         </div>

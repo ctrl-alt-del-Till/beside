@@ -55,7 +55,7 @@ Logo: Platte, die seitlich aus der Hülle rutscht, „B“ auf der Hülle (`src/
 
 Dunkles Design, angelehnt an Spotify, Tidal und Apple Music. Akzentfarbe Bernstein `#F5A524` (umschaltbar: Pink `#FF2E88`, Türkis `#3BD6C6`), Hintergrund `#111113`, Flächen `#18181B`, Linien `#26262B`, Text `#EDEDEF`, gedämpfter Text `#A1A1AA`. Schrift Inter. Es gibt einen Design-Entwurf der Albumansicht mit Suche, an dem sich Layout und Verhalten orientieren.
 
-Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke). Klick auf den Titel springt zum laufenden Album und scrollt zum Titel (Radio: Ansicht „Radio“), Klick auf Künstler:in öffnet deren Seite; Klick aufs Cover öffnet das Infofenster. Der Play-Knopf ist eine kleine dunkle Platte mit Label in Akzentfarbe (`VinylIcon.tsx`); Glanz und Label-Markierung drehen sich mit 33⅓ U/min, bei Pause bleiben sie stehen.
+Aufbau: oben Suchleiste, links Seitenleiste (Bibliothek, Playlists), Mitte Inhalt, unten Player-Leiste (Cover, Titel, Künstler, Qualität und Sterne zum Bewerten (Sterne erst ab 1100 px Fensterbreite), Zurück/Play-Pause/Weiter, Fortschritt, Lautstärke). Bewertungen gehen als Fenster-Event `beside:rated` an alle Ansichten. Klick auf den Titel springt zum laufenden Album und scrollt zum Titel (Radio: Ansicht „Radio“), Klick auf Künstler:in öffnet deren Seite; Klick aufs Cover öffnet das Infofenster. Der Play-Knopf ist eine kleine dunkle Platte mit Label in Akzentfarbe (`VinylIcon.tsx`); Glanz und Label-Markierung drehen sich mit 33⅓ U/min, bei Pause bleiben sie stehen.
 
 ### Albumansicht
 

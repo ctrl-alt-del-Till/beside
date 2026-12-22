@@ -7,12 +7,14 @@ interface RatingProps {
   value: number;
   label: string;
   onRate: (stars: number) => void;
+  size?: number;
+  className?: string;
 }
 
 /** Five clickable stars. Clicking the set star clears the rating (handled by the backend). */
-export function StarRating({ value, label, onRate }: RatingProps) {
+export function StarRating({ value, label, onRate, size = 16, className }: RatingProps) {
   return (
-    <div className="stars" role="group" aria-label={t.stars.group(label)}>
+    <div className={`stars${className ? ` ${className}` : ""}`} role="group" aria-label={t.stars.group(label)}>
       {[1, 2, 3, 4, 5].map((v) => (
         <button
           key={v}
@@ -25,7 +27,7 @@ export function StarRating({ value, label, onRate }: RatingProps) {
           }}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
             <path d={STAR} />
           </svg>
         </button>
