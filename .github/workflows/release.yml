@@ -57,7 +57,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: BeSide ${{ github.ref_name }}
-          releaseBody: ${{ contains(github.ref_name, '-') && 'Beta version: new features, less tested. Only for testing; see the warning under Updates in the app. Windows and macOS installers are attached below.' || 'See the README for what BeSide does. Windows and macOS installers are attached below.' }}
+          releaseBody: ${{ contains(github.ref_name, '-') && 'Beta version with new features, less tested. Only for testing, see the warning under Updates in the app. Windows and macOS installers are attached below.' || 'See the README for what BeSide does. Windows and macOS installers are attached below.' }}
           releaseDraft: ${{ !contains(github.ref_name, '-') }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
