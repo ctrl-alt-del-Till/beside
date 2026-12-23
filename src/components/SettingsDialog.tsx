@@ -1,5 +1,7 @@
 import { lang, LANGS, locale, setLang, t, type Lang } from "../i18n";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { dbBackupNow, dbBackupRestore, dbBackupSave, dbBackups, dbBackupsReveal, type DbBackup } from "../lib/dbBackup";
 import { FolderPlus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSettingsFilter } from "../lib/settingsSearch";
@@ -181,6 +183,7 @@ export function SettingsDialog({ library, player, onClose }: Props) {
           {t.settings.writeLrcHint}
         </SwitchSetting>
         <BackupSetting onOpenHistory={() => setHistoryOpen(true)} />
+        <DbBackupSetting />
         {historyOpen && <HistoryDialog onClose={() => setHistoryOpen(false)} />}
       </section>
 
@@ -638,6 +641,153 @@ function BackupSetting({ onOpenHistory }: { onOpenHistory: () => void }) {
           ]}
         >
           {t.history.clearText}
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+const formatDate = (ms: number) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(ms);
+
+/** Emergency copies of the library database: automatic ones, save elsewhere, restore. */
+function DbBackupSetting() {
+  const [list, setList] = useState<DbBackup[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [warnSave, setWarnSave] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [restore, setRestore] = useState<{ path: string; label: string } | null>(null);
+  const load = () => dbBackups().then(setList, console.error);
+  useEffect(() => {
+    load();
+  }, []);
+
+  const run = async (action: () => Promise<unknown>, done?: string) => {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      await action();
+      if (done) setNote(done);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+      load();
+    }
+  };
+
+  const saveAs = async () => {
+    setWarnSave(false);
+    const day = new Date().toISOString().slice(0, 10);
+    const path = await save({ title: t.dbBackup.saveAs, defaultPath: `BeSide-${day}.db`, filters: [{ name: t.dbBackup.fileFilter, extensions: ["db"] }] });
+    if (path) run(() => dbBackupSave(path), t.dbBackup.saved);
+  };
+
+  const pickFile = async () => {
+    setPicking(false);
+    const path = await open({ multiple: false, title: t.dbBackup.pickFile, filters: [{ name: t.dbBackup.fileFilter, extensions: ["db"] }] });
+    if (typeof path === "string") setRestore({ path, label: path });
+  };
+
+  const latest = list?.find((b) => b.kind !== "restore");
+  const kindLabel = (b: DbBackup) => t.dbBackup.kinds[b.kind];
+
+  return (
+    <>
+      <div className="setting-row">
+        <span>
+          {t.dbBackup.title}
+          <small>{t.dbBackup.hint}</small>
+          <small>{latest ? t.dbBackup.last(formatDate(latest.created)) : t.dbBackup.none}</small>
+        </span>
+      </div>
+      <div className="button-row settings-action">
+        <button className="btn" disabled={busy} onClick={() => run(dbBackupNow, t.dbBackup.done)}>
+          {t.dbBackup.now}
+        </button>
+        <button className="btn" disabled={busy} onClick={() => setWarnSave(true)}>
+          {t.dbBackup.saveAs}
+        </button>
+        <button className="btn" disabled={busy} onClick={() => setPicking(true)}>
+          {t.dbBackup.restore}
+        </button>
+        <button className="btn" onClick={() => dbBackupsReveal().catch((e) => setError(errorText(e)))}>
+          {t.dbBackup.reveal}
+        </button>
+      </div>
+      {busy && <p className="muted">{t.dbBackup.working}</p>}
+      {note && <p className="muted">{note}</p>}
+      {error && <p className="error">{error}</p>}
+      {warnSave && (
+        <ConfirmDialog
+          title={t.dbBackup.saveAs}
+          onCancel={() => setWarnSave(false)}
+          buttons={[
+            { label: t.common.cancel, onClick: () => setWarnSave(false) },
+            { label: t.dbBackup.saveContinue, primary: true, onClick: saveAs },
+          ]}
+        >
+          {t.dbBackup.tokenWarning}
+        </ConfirmDialog>
+      )}
+      {picking && (
+        <ConfirmDialog
+          title={t.dbBackup.restoreTitle}
+          onCancel={() => setPicking(false)}
+          buttons={[
+            { label: t.common.cancel, onClick: () => setPicking(false) },
+            { label: t.dbBackup.pickFile, onClick: pickFile },
+          ]}
+        >
+          {list?.length ? (
+            <div className="db-backup-list">
+              {list.map((b) => (
+                <button
+                  key={b.path}
+                  className="menu-item"
+                  onClick={() => {
+                    setPicking(false);
+                    setRestore({ path: b.path, label: `${formatDate(b.created)} · ${kindLabel(b)}` });
+                  }}
+                >
+                  <span>{formatDate(b.created)}</span>
+                  <span className="muted">
+                    {kindLabel(b)} · {formatBytes(b.bytes)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">{t.dbBackup.noneYet}</p>
+          )}
+        </ConfirmDialog>
+      )}
+      {restore && (
+        <ConfirmDialog
+          title={t.dbBackup.restoreTitle}
+          onCancel={() => setRestore(null)}
+          buttons={[
+            { label: t.common.cancel, onClick: () => setRestore(null) },
+            {
+              label: t.dbBackup.restoreConfirm,
+              danger: true,
+              onClick: () => {
+                const { path } = restore;
+                setRestore(null);
+                run(async () => {
+                  await dbBackupRestore(path);
+                  await relaunch();
+                });
+              },
+            },
+          ]}
+        >
+          <p>
+            <strong>{restore.label}</strong>
+          </p>
+          <p>{t.dbBackup.restoreText}</p>
         </ConfirmDialog>
       )}
     </>

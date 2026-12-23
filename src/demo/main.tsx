@@ -335,6 +335,10 @@ const handlers: Record<string, (args: never) => unknown> = {
   doctor_count: () => doctorReport.findings.length - 1,
   doctor_examine: () => doctorReport,
   tag_history: () => ({ batches: [], backupBytes: 412_000_000, keepDays: 30, maxGb: 2 }),
+  db_backups: () => [
+    { path: "a", kind: "auto", version: 24, created: Date.now() - 2 * 86_400_000, bytes: 48_000_000 },
+    { path: "b", kind: "update", version: 23, created: Date.now() - 6 * 86_400_000, bytes: 47_000_000 },
+  ],
   cover_search: () => ({ artist: "Velvet Arcade", album: "Neon Afternoon", candidates: coverCandidates, discogs: true, warnings: [] }),
   playlist_tree: () => playlistTree,
   duplicates_count: () => 0,

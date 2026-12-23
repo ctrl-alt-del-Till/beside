@@ -102,6 +102,7 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 - Skips are counted ("Next" before a track counts as played) and can be used in smart playlists.
 - Internet radio: save your own stations, search the free [radio-browser.info](https://www.radio-browser.info) directory by name or genre, or add a stream address (`.pls` and `.m3u` are resolved). The song title the station sends is shown live; radio is not scrobbled.
 - ReplayGain from tags, track or album mode. Tracks without it can be measured by BeSide (EBU R128 with true peak, albums gated as a whole, on request); the tags win unless you prefer the measurement.
+- Library backup: ratings, comments, plays, playlists and settings are copied every 7 days and before every update that changes the database (the last two are kept); save a copy anywhere or restore one from the settings.
 - Queue panel, media keys, volume, seeking. The queue and position are kept across restarts.
 - 10-band equalizer (31 Hz–16 kHz, ±12 dB) with preamp, automatic headroom against clipping and presets, including your own; changes are heard at once. Optionally its own settings per output device, applied when the sound moves to it.
 - Headphone correction from [AutoEq](https://github.com/jaakkopasanen/AutoEq): search your headphones, and the measured correction runs as a parametric EQ under the ten bands (also per output device).

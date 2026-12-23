@@ -240,6 +240,8 @@ input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb { opacity: 1; }
 .button-row { display: flex; gap: 8px; }
 .settings-action { align-items: center; flex-wrap: wrap; margin: 14px 0 18px; }
 .settings-action-note { font-size: 12px; }
+.db-backup-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; margin-bottom: 4px; }
+.db-backup-list .menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; flex-wrap: wrap; }
 .muted { margin: 0 0 8px; color: var(--text-muted); }
 .error { margin: 12px 0 0; color: #f87171; }
 .failed-files { color: var(--text-muted); font-size: 12px; }

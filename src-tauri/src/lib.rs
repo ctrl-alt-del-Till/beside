@@ -1,5 +1,6 @@
 mod autoeq;
 mod db;
+mod db_backup;
 pub mod errors;
 
 /// Sent to every web service. MusicBrainz and ListenBrainz ask for a way to contact the app's
@@ -65,6 +66,8 @@ pub fn run() {
             let cover_dir = app.path().app_cache_dir()?.join("covers");
             std::fs::create_dir_all(&data_dir)?;
             std::fs::create_dir_all(&cover_dir)?;
+            // A pending restore, and a copy before this version upgrades the schema.
+            db_backup::before_open(&data_dir.join("library.db"));
             let library = Library::open(data_dir.join("library.db"), cover_dir)?;
 
             let volume = library
@@ -141,6 +144,11 @@ pub fn run() {
             {
                 let h = app.handle().clone();
                 tauri::async_runtime::spawn_blocking(move || library::safety::prune_library(&h.state::<Library>()));
+            }
+            // Emergency copy of the database every 7 days.
+            {
+                let h = app.handle().clone();
+                tauri::async_runtime::spawn_blocking(move || db_backup::weekly(&h.state::<Library>()));
             }
             // Started by opening files ("Open with"): they replace the restored queue.
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -226,6 +234,11 @@ pub fn run() {
             library::safety::tag_undo,
             library::safety::tag_backups_clear,
             library::safety::tag_backup_limit_set,
+            db_backup::db_backups,
+            db_backup::db_backup_now,
+            db_backup::db_backup_save,
+            db_backup::db_backup_restore,
+            db_backup::db_backups_reveal,
             library::cover_search::cover_apply,
             library::playlists::playlist_remove_tracks,
             library::playlists::playlist_add,

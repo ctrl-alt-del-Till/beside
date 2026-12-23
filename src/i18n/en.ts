@@ -63,6 +63,8 @@ export const en: Messages = {
       scrobble: ["listenbrainz", "last.fm"],
       songtext: ["lyrics", "lrc"],
       undo: ["backup", "write history"],
+      database: ["library backup"],
+      restore: ["library backup"],
       cover: ["discogs"],
       colour: ["accent", "color"],
       theme: ["accent", "color", "background", "cover"],
@@ -609,6 +611,30 @@ export const en: Messages = {
     failed: (n) => `${n === 1 ? "1 file" : `${nf.format(n)} files`} not written (unchanged).`,
   },
 
+  dbBackup: {
+    title: "Library backup",
+    hint: "For emergencies: BeSide copies the library every 7 days and before every update that changes its structure. The last 2 copies of each kind are kept. They hold ratings, comments, plays, history, playlists and settings (not the music).",
+    last: (date: string) => `Last backup: ${date}`,
+    none: "No backup yet.",
+    noneYet: "No automatic backup yet.",
+    now: "Back up now",
+    done: "Backed up.",
+    saveAs: "Save copy as …",
+    saveContinue: "Continue",
+    saved: "Copy saved.",
+    tokenWarning:
+      "The copy also holds your sign-ins for ListenBrainz, Last.fm, Discogs and Navidrome. Keep it in a safe place and do not pass it on.",
+    fileFilter: "BeSide library",
+    restore: "Restore …",
+    restoreTitle: "Restore library",
+    pickFile: "Choose another file …",
+    restoreText:
+      "BeSide restarts and loads this state. Everything you changed since (ratings, comments, playlists, plays) is lost. The current library is backed up first.",
+    restoreConfirm: "Restore and restart",
+    reveal: "Open folder",
+    working: "One moment …",
+    kinds: { auto: "automatic", update: "before an update", restore: "before a restore" },
+  },
   history: {
     title: "Write history",
     open: "Write history …",
@@ -974,6 +1000,10 @@ export const en: Messages = {
   },
 
   errors: {
+    "dbbackup.write": (detail: string) => `Backup failed: ${detail}`,
+    "dbbackup.not_beside": () => "This is not a BeSide library.",
+    "dbbackup.damaged": () => "The backup is damaged.",
+    "dbbackup.too_new": () => "The backup comes from a newer version of BeSide. Install that version first.",
     "analysis.running": () => "An analysis is already running.",
     "library.folder_not_found": (path) => `Folder not found: ${path}`,
     "library.folder_inside": (parent) => `The folder is already included in ${parent}`,

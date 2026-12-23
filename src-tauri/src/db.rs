@@ -323,6 +323,11 @@ const MIGRATIONS: &[&str] = &[
     "#,
 ];
 
+/// Schema version this build brings a database up to.
+pub fn schema_target() -> usize {
+    MIGRATIONS.len()
+}
+
 /// Opens (or creates) the database and brings the schema up to date.
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;

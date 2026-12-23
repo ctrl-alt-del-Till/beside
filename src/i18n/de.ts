@@ -66,6 +66,8 @@ export const de = {
       scrobble: ["listenbrainz", "last.fm"],
       lyrics: ["songtext", "lrc"],
       backup: ["sicherung"],
+      datenbank: ["sicherung der bibliothek"],
+      wiederherstellen: ["sicherung der bibliothek"],
       undo: ["sicherung", "schreibverlauf"],
       rückgängig: ["sicherung", "schreibverlauf"],
       songtexte: ["songtext", "lrc"],
@@ -623,6 +625,30 @@ export const de = {
     failed: (n: number) => `${n === 1 ? "1 Datei" : `${nf.format(n)} Dateien`} nicht geschrieben (unverändert).`,
   },
 
+  dbBackup: {
+    title: "Sicherung der Bibliothek",
+    hint: "Für den Notfall: BeSide kopiert die Bibliothek alle 7 Tage und vor jedem Update, das sie umbaut. Die letzten 2 Kopien jeder Art bleiben. Darin: Bewertungen, Kommentare, Wiedergaben, Verlauf, Playlists und Einstellungen (nicht die Musik).",
+    last: (date: string) => `Letzte Sicherung: ${date}`,
+    none: "Noch keine Sicherung.",
+    noneYet: "Noch keine automatische Sicherung vorhanden.",
+    now: "Jetzt sichern",
+    done: "Gesichert.",
+    saveAs: "Sichern unter …",
+    saveContinue: "Weiter",
+    saved: "Kopie gespeichert.",
+    tokenWarning:
+      "Die Kopie enthält auch deine Zugangsdaten für ListenBrainz, Last.fm, Discogs und Navidrome. Leg sie nur an einen sicheren Ort und gib sie nicht weiter.",
+    fileFilter: "BeSide-Bibliothek",
+    restore: "Wiederherstellen …",
+    restoreTitle: "Bibliothek wiederherstellen",
+    pickFile: "Andere Datei wählen …",
+    restoreText:
+      "BeSide startet neu und lädt diesen Stand. Alles, was du seitdem geändert hast (Bewertungen, Kommentare, Playlists, Wiedergaben), geht verloren. Die jetzige Bibliothek wird vorher noch gesichert.",
+    restoreConfirm: "Wiederherstellen und neu starten",
+    reveal: "Ordner öffnen",
+    working: "Einen Moment …",
+    kinds: { auto: "automatisch", update: "vor einem Update", restore: "vor einer Wiederherstellung" },
+  },
   history: {
     title: "Schreibverlauf",
     open: "Schreibverlauf …",
@@ -992,6 +1018,10 @@ export const de = {
 
   /** Error codes from the backend ("err:<code>:<detail>"), see src/lib/errors.ts. */
   errors: {
+    "dbbackup.write": (detail: string) => `Sicherung fehlgeschlagen: ${detail}`,
+    "dbbackup.not_beside": () => "Das ist keine Bibliothek von BeSide.",
+    "dbbackup.damaged": () => "Die Sicherung ist beschädigt.",
+    "dbbackup.too_new": () => "Die Sicherung stammt aus einer neueren Version von BeSide. Installiere erst diese Version.",
     "analysis.running": () => "Es läuft bereits eine Analyse.",
     "library.folder_not_found": (path: string) => `Ordner nicht gefunden: ${path}`,
     "library.folder_inside": (parent: string) => `Der Ordner ist bereits enthalten in ${parent}`,
