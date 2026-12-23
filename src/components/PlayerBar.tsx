@@ -14,6 +14,8 @@ import { useApp } from "../lib/app";
 import { getTrack, onRated, rateTrack } from "../lib/views";
 import { VinylIcon } from "./VinylIcon";
 import { displayLines, useStreamTitle } from "../lib/radio";
+import { endDrag, startDrag } from "../lib/dnd";
+import { Menu } from "./Menu";
 import {
   formatTime,
   nextTrack,
@@ -48,7 +50,8 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
   useCoverAccent(track?.cover);
 
   // Stars of the playing track; null: nothing to rate (radio, a file outside the library).
-  const { dataChanged } = useApp();
+  const app = useApp();
+  const { dataChanged } = app;
   const [rating, setRating] = useState<number | null>(null);
   const trackId = track && !track.live && track.id > 0 ? track.id : null;
   useEffect(() => {
@@ -88,9 +91,26 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
   const live = !!track?.live;
   const lines = displayLines(track, useStreamTitle(track), t.radio.live);
 
+  // The playing track can go to a playlist from here, without leaving the current view:
+  // drag cover or text onto a playlist in the sidebar, or right-click for the menu.
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => setMenu(null), [trackId]);
+  const nowPlayingProps =
+    trackId !== null && track
+      ? {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => startDrag(e, { kind: "tracks", trackIds: [trackId], label: track.title }),
+          onDragEnd: endDrag,
+          onContextMenu: (e: React.MouseEvent) => {
+            e.preventDefault();
+            setMenu({ x: e.clientX, y: e.clientY });
+          },
+        }
+      : {};
+
   return (
     <footer className="player">
-      <div className="now-playing">
+      <div className="now-playing" {...nowPlayingProps}>
         {track ? (
           <button
             className="cover-thumb cover-btn"
@@ -242,6 +262,24 @@ export function PlayerBar({ player, queueOpen, onToggleQueue, infoOpen, onToggle
           aria-label={t.player.volume}
         />
       </div>
+      {menu && track && trackId !== null && (
+        <Menu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <div className="menu-heading">{track.title}</div>
+          <button className="menu-item" onClick={() => { setMenu(null); app.addToPlaylist([trackId]); }}>
+            {t.menu.addToPlaylist}
+          </button>
+          {track.albumId !== null && (
+            <button className="menu-item" onClick={() => { setMenu(null); onGoToPlaying(); }}>
+              {t.menu.goToAlbum}
+            </button>
+          )}
+          {track.artist && (
+            <button className="menu-item" onClick={() => { setMenu(null); onOpenArtist(track.artist); }}>
+              {t.menu.goToArtist}
+            </button>
+          )}
+        </Menu>
+      )}
       {/* Outside .volume: its input styles must not reach the dialog's sliders. */}
       {eqOpen && <EqualizerDialog onClose={() => setEqOpen(false)} />}
     </footer>
