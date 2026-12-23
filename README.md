@@ -175,7 +175,7 @@ first, the audio data is verified unchanged afterwards, and any change can be un
 **Interface**
 - Dark design with an amber accent: pink, turquoise or any colour of your own, OLED black, compact lists, album headers tinted by the cover, and optionally an accent that follows the playing album.
 - English and German.
-- Checks for updates at startup (can be switched off) and installs them after you agree.
+- Checks for updates at startup (can be switched off) and installs them after you agree. Optional beta channel (under Updates in About): new features earlier, less tested, no easy way back.
 - A search in the settings that also understands synonyms ("bit perfect" finds exclusive mode).
 - Keyboard: Space play/pause, Ctrl/Cmd+F or K search, Alt+← back, Ctrl/Cmd+P add to playlist, Ctrl/Cmd+I edit tags, Esc clears the selection.
 
@@ -229,6 +229,11 @@ Tests marked `#[ignore]` are timing checks (10,000-file scan, search over 50,000
 1. Raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 2. Commit, then tag and push: `git tag v0.9.3 && git push origin main v0.9.3`.
 3. The release workflow builds the installers and `latest.json` into a draft release. Publish the draft on GitHub.
+
+Betas: version `X.Y.Z-N` (e.g. `1.1.0-1`; the MSI installer only takes numbers after the dash), tag `v1.1.0-1`.
+They are published at once as a pre-release. Then `scripts/update-channel.sh` points `beta.json` on the
+fixed pre-release `update-channel` at the newer of the newest beta and the newest stable version; it runs
+again whenever a stable release is published, so beta users get stable fixes too.
 
 Updates are signed. The workflow needs the secrets `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (from `npx tauri signer generate`); the matching public key is in

@@ -1,41 +1,50 @@
-import { check, type Update } from "@tauri-apps/plugin-updater";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { t } from "../i18n";
 
 /** Automatic update check at startup (default on). Stored per device, like the other UI options. */
 const STORAGE = "ui.autoUpdate";
+/** Beta channel (default off): also offers beta versions (src-tauri/src/updates.rs). */
+const STORAGE_BETA = "ui.updateBeta";
 
 export const loadAutoUpdate = () => localStorage.getItem(STORAGE) !== "0";
 export const saveAutoUpdate = (on: boolean) => localStorage.setItem(STORAGE, on ? "1" : "0");
+export const loadBeta = () => localStorage.getItem(STORAGE_BETA) === "1";
+export const saveBeta = (on: boolean) => localStorage.setItem(STORAGE_BETA, on ? "1" : "0");
+
+export interface Update {
+  version: string;
+  currentVersion: string;
+}
 
 /**
- * Asks GitHub for a newer signed release; null when this is the newest, or when there is no
- * published release with a `latest.json` yet (GitHub answers 404, the plugin calls that
- * "Could not fetch a valid release JSON from the remote").
- * Throws "offline" when GitHub cannot be reached.
+ * Betas are numbered "1.1.0-2" (the MSI installer only takes numbers after the dash);
+ * shown as "1.1.0 Beta 2".
  */
-export async function findUpdate(): Promise<Update | null> {
+export function displayVersion(v: string): string {
+  const m = /^(\d+\.\d+\.\d+)-(\d+)$/.exec(v);
+  return m ? t.about.betaVersion(m[1], Number(m[2])) : v;
+}
+
+export const isBetaVersion = (v: string) => /^\d+\.\d+\.\d+-\d+$/.test(v);
+
+/**
+ * Asks GitHub for a newer signed version in the chosen channel; null when this is the newest,
+ * or when the channel has no published release yet. Throws "offline" when GitHub cannot be reached.
+ */
+export async function findUpdate(beta = loadBeta()): Promise<Update | null> {
   try {
-    return await check({ timeout: 15_000 });
+    return await invoke<Update | null>("update_check", { beta });
   } catch (e) {
-    const msg = String(e);
-    if (/valid release JSON/i.test(msg)) return null;
-    if (/error sending request|timed out|dns|connect/i.test(msg)) throw new Error("offline");
+    if (e === "offline") throw new Error("offline");
     throw e;
   }
 }
 
-/** Downloads and installs the update (progress 0–1, or null while the size is unknown), then restarts. */
-export async function installUpdate(update: Update, onProgress: (fraction: number | null) => void) {
-  let total = 0;
-  let done = 0;
-  await update.downloadAndInstall((e) => {
-    if (e.event === "Started") total = e.data.contentLength ?? 0;
-    else if (e.event === "Progress") {
-      done += e.data.chunkLength;
-      onProgress(total ? done / total : null);
-    }
-  });
+/** Downloads and installs the update just found (progress 0–1, or null while the size is unknown), then restarts. */
+export async function installUpdate(_update: Update, onProgress: (fraction: number | null) => void) {
+  const onProgressChannel = new Channel<{ done: number; total: number | null }>();
+  onProgressChannel.onmessage = ({ done, total }) => onProgress(total ? done / total : null);
+  await invoke("update_install", { onProgress: onProgressChannel });
   await relaunch();
 }
-
-export type { Update };

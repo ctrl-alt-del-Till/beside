@@ -6,7 +6,8 @@ import licenses from "../generated/licenses.json";
 import { Logo } from "./Logo";
 import { openExternal } from "../lib/scrobble";
 import { errorText } from "../lib/errors";
-import { findUpdate, loadAutoUpdate, saveAutoUpdate, type Update } from "../lib/updates";
+import { displayVersion, findUpdate, isBetaVersion, loadAutoUpdate, loadBeta, saveAutoUpdate, saveBeta, type Update } from "../lib/updates";
+import { ConfirmDialog } from "./Dialogs";
 import { UpdateInstall } from "./UpdateBanner";
 import { keepOpenWhileOverlay } from "../lib/modal";
 
@@ -53,7 +54,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         <Logo size={56} />
         <div>
           <div className="about-name">BeSide</div>
-          <div className="muted">{version && t.about.version(version)} · {t.about.tagline}</div>
+          <div className="muted">{version && t.about.version(displayVersion(version))} · {t.about.tagline}</div>
           <div className="muted">{t.about.copyright}</div>
           <button className="link-btn" onClick={() => openExternal(REPO)}>
             {t.about.project}
@@ -63,7 +64,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
 
       <section className="settings-section">
         <h3>{t.about.updates}</h3>
-        <UpdateSettings />
+        <UpdateSettings version={version} />
       </section>
 
       <section className="settings-section">
@@ -90,14 +91,16 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function UpdateSettings() {
+function UpdateSettings({ version }: { version: string }) {
   const [auto, setAuto] = useState(loadAutoUpdate);
+  const [beta, setBeta] = useState(loadBeta);
+  const [confirmBeta, setConfirmBeta] = useState(false);
   const [state, setState] = useState<{ kind: "idle" | "checking" | "current" } | { kind: "found"; update: Update } | { kind: "error"; text: string }>({ kind: "idle" });
 
-  const checkNow = async () => {
+  const checkNow = async (channelBeta = beta) => {
     setState({ kind: "checking" });
     try {
-      const update = await findUpdate();
+      const update = await findUpdate(channelBeta);
       setState(update ? { kind: "found", update } : { kind: "current" });
     } catch (e) {
       const offline = e instanceof Error && e.message === "offline";
@@ -121,11 +124,54 @@ function UpdateSettings() {
           }}
         />
       </label>
+      <label className="setting-row check">
+        <span>
+          {t.about.beta}
+          <small>{t.about.betaHint}</small>
+          {!beta && isBetaVersion(version) && <small>{t.about.betaStays(displayVersion(version))}</small>}
+        </span>
+        <input
+          type="checkbox"
+          checked={beta}
+          onChange={(e) => {
+            if (e.target.checked) {
+              setConfirmBeta(true);
+            } else {
+              setBeta(false);
+              saveBeta(false);
+              setState({ kind: "idle" });
+            }
+          }}
+        />
+      </label>
+      {confirmBeta && (
+        <ConfirmDialog
+          title={t.about.betaConfirmTitle}
+          onCancel={() => setConfirmBeta(false)}
+          buttons={[
+            { label: t.common.cancel, onClick: () => setConfirmBeta(false) },
+            {
+              label: t.about.betaConfirm,
+              danger: true,
+              onClick: () => {
+                setConfirmBeta(false);
+                setBeta(true);
+                saveBeta(true);
+                checkNow(true);
+              },
+            },
+          ]}
+        >
+          {t.about.betaWarning.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </ConfirmDialog>
+      )}
       {state.kind === "found" ? (
         <UpdateInstall update={state.update} />
       ) : (
         <div className="button-row">
-          <button className="btn" onClick={checkNow} disabled={state.kind === "checking"}>
+          <button className="btn" onClick={() => checkNow()} disabled={state.kind === "checking"}>
             {state.kind === "checking" ? t.about.checking : t.about.checkNow}
           </button>
           {state.kind === "current" && <span className="muted">{t.about.upToDate}</span>}

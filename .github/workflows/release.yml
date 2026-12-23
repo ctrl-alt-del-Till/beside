@@ -2,6 +2,10 @@
 # `git push origin v0.9.1`) and puts them into a draft release, together with `latest.json` for
 # the in-app updater. Publish the draft on GitHub when it looks right; only then do users see it.
 #
+# Betas: version and tag X.Y.Z-N (e.g. v1.1.0-1; the MSI installer only takes numbers after the
+# dash). They are published at once as a pre-release, and the beta channel (beta.json on the
+# release `update-channel`, see scripts/update-channel.sh) moves to them once both builds are done.
+#
 # Secrets (Settings → Secrets and variables → Actions):
 #   TAURI_SIGNING_PRIVATE_KEY           content of the updater key file (npx tauri signer generate)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
@@ -53,7 +57,18 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: BeSide ${{ github.ref_name }}
-          releaseBody: See the README for what BeSide does. Windows and macOS installers are attached below.
-          releaseDraft: true
+          releaseBody: ${{ contains(github.ref_name, '-') && 'Beta version: new features, less tested. Only for testing; see the warning under Updates in the app. Windows and macOS installers are attached below.' || 'See the README for what BeSide does. Windows and macOS installers are attached below.' }}
+          releaseDraft: ${{ !contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
           args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+
+  beta-channel:
+    needs: build
+    if: contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash scripts/update-channel.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

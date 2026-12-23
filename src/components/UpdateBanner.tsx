@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { errorText } from "../lib/errors";
-import { findUpdate, installUpdate, loadAutoUpdate, type Update } from "../lib/updates";
+import { displayVersion, findUpdate, installUpdate, loadAutoUpdate, type Update } from "../lib/updates";
 
 /** Download/install button with progress; the app restarts when done. */
 export function UpdateInstall({ update, onLater }: { update: Update; onLater?: () => void }) {
@@ -10,7 +10,7 @@ export function UpdateInstall({ update, onLater }: { update: Update; onLater?: (
   const busy = progress !== undefined && !error;
   return (
     <div className="update-install">
-      <span>{t.about.available(update.version)}</span>
+      <span>{t.about.available(displayVersion(update.version))}</span>
       {busy ? (
         <span className="muted">{t.about.downloading(progress === null ? null : Math.round(progress * 100))}</span>
       ) : (

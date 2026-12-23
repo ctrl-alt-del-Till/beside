@@ -15,6 +15,7 @@ mod mini_player;
 mod open_files;
 mod playback;
 mod player_commands;
+mod updates;
 mod util;
 
 use library::{Library, covers, scanner::Scope};
@@ -131,6 +132,7 @@ pub fn run() {
             navidrome::commands::load(&library);
             app.manage(library);
             app.manage(player_commands::SessionSaver::default());
+            app.manage(updates::PendingUpdate::default());
             app.manage(open_files::ExternalTracks::default());
             app.manage(player);
             app.manage(scrobbler);
@@ -234,6 +236,8 @@ pub fn run() {
             library::safety::tag_undo,
             library::safety::tag_backups_clear,
             library::safety::tag_backup_limit_set,
+            updates::update_check,
+            updates::update_install,
             db_backup::db_backups,
             db_backup::db_backup_now,
             db_backup::db_backup_save,

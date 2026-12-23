@@ -6,6 +6,7 @@ import { emit } from "@tauri-apps/api/event";
 import { albums, COVER_COLORS, COVERS, details, genreOf, history, LOSSY_SOURCE, NOW, rng, tracks } from "./data";
 import type { Period } from "../lib/stats";
 import type { TrackRow } from "../lib/views";
+import { t } from "../i18n";
 
 // The screenshot to show.
 const shot = new URLSearchParams(location.search).get("shot") ?? "albums";
@@ -335,6 +336,8 @@ const handlers: Record<string, (args: never) => unknown> = {
   doctor_count: () => doctorReport.findings.length - 1,
   doctor_examine: () => doctorReport,
   tag_history: () => ({ batches: [], backupBytes: 412_000_000, keepDays: 30, maxGb: 2 }),
+  // A beta version for the beta shot, so its "stays on the beta" note shows when switched off.
+  "plugin:app|version": () => (shot === "beta" ? "1.1.0-2" : "1.0.0"),
   db_backups: () => [
     { path: "a", kind: "auto", version: 24, created: Date.now() - 2 * 86_400_000, bytes: 48_000_000 },
     { path: "b", kind: "update", version: 23, created: Date.now() - 6 * 86_400_000, bytes: 47_000_000 },
@@ -431,6 +434,12 @@ if (shot === "eq") (await waitFor('button[aria-label="Equalizer"]')).click();
 if (shot === "radio") (await waitFor(".radio-tag:nth-child(4)")).click();
 if (shot === "credits") (await waitFor(".cover-btn")).click();
 if (shot === "settings") (await waitFor(".topbar .icon-btn:last-child")).click();
+if (shot === "about" || shot === "beta") {
+  (await waitFor(".topbar .icon-btn:last-child")).click();
+  await waitFor(".settings-dialog .settings-section");
+  [...document.querySelectorAll<HTMLButtonElement>(".settings-dialog .btn")].find((b) => b.textContent === t.about.open)?.click();
+  if (shot === "beta") (await waitFor('.about-dialog input[type="checkbox"]:not(:checked)')).click();
+}
 if (shot === "cover") {
   // The dialog as opened from an album without a cover (album 99 does not exist, so no current cover).
   const { CoverSearchDialog } = await import("../components/CoverSearchDialog");
