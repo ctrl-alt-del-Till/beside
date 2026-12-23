@@ -1,7 +1,7 @@
 {
   "name": "musikplayer",
   "private": true,
-  "version": "0.9.11",
+  "version": "0.9.12-1",
   "type": "module",
   "scripts": {
     "dev": "vite",

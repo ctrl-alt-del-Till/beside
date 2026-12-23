@@ -2562,7 +2562,7 @@ dependencies = [
 
 [[package]]
 name = "musikplayer"
-version = "0.9.11"
+version = "0.9.12-1"
 dependencies = [
  "coreaudio-rs",
  "cpal",
