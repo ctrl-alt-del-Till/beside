@@ -1,7 +1,7 @@
 //! Tauri commands for playback. Volume and ReplayGain mode are remembered in the settings table.
 
 use crate::library::Library;
-use crate::playback::convert::ReplayGainMode;
+use crate::playback::convert::{ReplayGainConfig, ReplayGainMode};
 use crate::playback::eq::EqSettings;
 use crate::playback::{Command, PlayableTrack, Player, PlayerState};
 use std::collections::{HashMap, HashSet};
@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager, State};
 
 pub const SETTING_VOLUME: &str = "player.volume";
 pub const SETTING_REPLAY_GAIN: &str = "player.replay_gain";
+pub const SETTING_REPLAY_GAIN_PREFER_MEASURED: &str = "player.replay_gain_prefer_measured";
 const SETTING_EXCLUSIVE: &str = "player.exclusive";
 const SETTING_DOP: &str = "player.dsd_dop";
 const SETTING_FIXED_VOLUME: &str = "player.fixed_volume";
@@ -187,8 +188,24 @@ pub fn player_set_volume(volume: f32, lib: State<'_, Library>, player: State<'_,
 
 #[tauri::command]
 pub fn player_set_replay_gain(mode: ReplayGainMode, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
-    player.send(Command::ReplayGain(mode));
-    lib.set_setting(SETTING_REPLAY_GAIN, mode.as_str())
+    lib.set_setting(SETTING_REPLAY_GAIN, mode.as_str())?;
+    player.send(Command::ReplayGain(replay_gain_config(&lib)));
+    Ok(())
+}
+
+/// "Prefer own measurement": BeSide's loudness measurement wins over the ReplayGain tags.
+#[tauri::command]
+pub fn player_set_replay_gain_prefer_measured(on: bool, lib: State<'_, Library>, player: State<'_, Player>) -> Result<(), String> {
+    lib.set_setting(SETTING_REPLAY_GAIN_PREFER_MEASURED, if on { "1" } else { "0" })?;
+    player.send(Command::ReplayGain(replay_gain_config(&lib)));
+    Ok(())
+}
+
+pub fn replay_gain_config(lib: &Library) -> ReplayGainConfig {
+    ReplayGainConfig {
+        mode: lib.setting(SETTING_REPLAY_GAIN).and_then(|v| ReplayGainMode::parse(&v)).unwrap_or_default(),
+        prefer_measured: lib.setting(SETTING_REPLAY_GAIN_PREFER_MEASURED).is_some_and(|v| v == "1"),
+    }
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@ import { coverUrl, type AlbumSummary } from "../lib/library";
 import { enqueue, playAlbum } from "../lib/player";
 import { albumTrackIds } from "../lib/playlists";
 import { getAlbum, revealTracks } from "../lib/views";
+import { loudnessStart } from "../lib/loudness";
 import { endDrag, startDrag } from "../lib/dnd";
 import { Menu } from "./Menu";
 
@@ -77,6 +78,16 @@ export function AlbumCard({ album: a, playing, onOpen, note }: Props) {
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findLyrics(d.tracks); }}>
             {t.menu.findLyricsMany}
+          </button>
+          <button
+            className="menu-item"
+            onClick={async (e) => {
+              e.stopPropagation();
+              setMenu(null);
+              loudnessStart(await albumTrackIds(a.id)).then(() => app.toast(t.menu.measureLoudnessStarted), (err) => app.toast(errorText(err)));
+            }}
+          >
+            {t.menu.measureLoudness}
           </button>
           <button className="menu-item" onClick={async (e) => { e.stopPropagation(); setMenu(null); const d = await getAlbum(a.id); if (d) app.findCover(d.tracks); }}>
             {t.menu.findCover}

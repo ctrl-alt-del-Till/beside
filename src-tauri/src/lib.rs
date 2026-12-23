@@ -17,7 +17,6 @@ mod player_commands;
 mod util;
 
 use library::{Library, covers, scanner::Scope};
-use playback::convert::ReplayGainMode;
 use playback::{Player, PlayerEvent};
 use tauri::http::{Response, StatusCode};
 use tauri::{Emitter, Manager};
@@ -72,10 +71,7 @@ pub fn run() {
                 .setting(player_commands::SETTING_VOLUME)
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0.8);
-            let replay_gain = library
-                .setting(player_commands::SETTING_REPLAY_GAIN)
-                .and_then(|v| ReplayGainMode::parse(&v))
-                .unwrap_or_default();
+            let replay_gain = player_commands::replay_gain_config(&library);
             let handle = app.handle().clone();
             let player = Player::start(volume, replay_gain, move |event| {
                 let _ = match event {
@@ -252,6 +248,7 @@ pub fn run() {
             player_commands::player_seek,
             player_commands::player_set_volume,
             player_commands::player_set_replay_gain,
+            player_commands::player_set_replay_gain_prefer_measured,
             player_commands::player_jump,
             player_commands::player_queue,
             player_commands::player_set_spectrum,
@@ -263,6 +260,9 @@ pub fn run() {
             library::quality::quality_start,
             library::quality::quality_cancel,
             library::quality::quality_spectrogram,
+            library::loudness::loudness_status,
+            library::loudness::loudness_start,
+            library::loudness::loudness_cancel,
             player_commands::player_devices,
             player_commands::player_get_output_mode,
             navidrome::commands::navidrome_status,

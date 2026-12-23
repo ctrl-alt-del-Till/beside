@@ -29,6 +29,7 @@ export const en: Messages = {
     remote: (n) => `Syncing with Navidrome … ${n}`,
     analysing: (done, total) => `Detecting key/BPM … ${done} / ${total}`,
     checkingQuality: (done, total) => `Checking sound quality … ${done} / ${total}`,
+    measuringLoudness: (done, total) => `Measuring loudness … ${done} / ${total}`,
   },
 
   settings: {
@@ -53,6 +54,8 @@ export const en: Messages = {
       sacd: ["dsd", "dop"],
       loudness: ["replaygain"],
       normalize: ["replaygain"],
+      lufs: ["replaygain"],
+      r128: ["replaygain"],
       headphones: ["output device"],
       speakers: ["output device"],
       sound: ["output device", "playback"],
@@ -100,9 +103,11 @@ export const en: Messages = {
     rescanFullHint:
       "Also rereads unchanged files, e.g. to pick up ratings from MusicBee. Ratings set in the app are kept.",
     playback: "Playback",
-    replayGainHint: "Evens out loudness using the values from the tags.",
+    replayGainHint: "Evens out loudness: with the values from the tags, where they are missing with BeSide's own measurement.",
     replayGainTrack: "Track",
     replayGainAlbum: "Album",
+    replayGainPreferMeasured: "Prefer own measurement",
+    replayGainPreferMeasuredHint: "BeSide's measurement also applies where the tags have ReplayGain values (e.g. old or inconsistent ones).",
     exclusive: "Exclusive mode (bit-perfect)",
     exclusiveHint:
       "BeSide takes the output device for itself: no system mixer, at the track's own sample rate and bit depth. Other programs are silent meanwhile. When the sample rate changes between two tracks, there is a short pause.",
@@ -264,6 +269,15 @@ export const en: Messages = {
     spectrumTitle: (current, next) => `Spectrum: ${current} · click: ${next}`,
   },
 
+  loudness: {
+    settingsHint: "Measures loudness by EBU R128 (like foobar2000 or rsgain) for tracks and albums, with true peak against clipping. Stored in BeSide only, the files stay unchanged. About half a second per track.",
+    missing: (n) => `${n} tracks not measured yet.`,
+    none: "All tracks are measured.",
+    start: "Measure loudness",
+    cancel: "Cancel",
+    last: (done, failed, cancelled) =>
+      `Last run: ${done} measured${failed !== "0" ? `, ${failed} unreadable or silent` : ""}${cancelled ? " (cancelled)" : ""}.`,
+  },
   quality: {
     title: "Sound quality",
     settingsHint: "Measures the dynamic range (DR value) and checks lossless files for authenticity: whether they were converted from MP3/AAC, upsampled from CD quality or only filled with 16 bit. Takes about a second per track and runs in the background.",
@@ -299,7 +313,7 @@ export const en: Messages = {
     device: "Device",
     resampled: (from, to) => `Sample rate converted ${from} → ${to}`,
     dsdToPcm: (to) => `DSD converted to PCM (${to})`,
-    replayGain: (db) => `ReplayGain ${db} dB`,
+    replayGain: (db, measured) => `ReplayGain ${db} dB${measured ? " (measured)" : ""}`,
     eq: "Equalizer on",
     volume: "Volume below 100 %",
     untouched: "Unchanged up to the device",
@@ -390,6 +404,8 @@ export const en: Messages = {
     analyseStarted: "Detecting key, BPM and danceability in the background.",
     checkQuality: "Check sound quality",
     checkQualityStarted: "Checking sound quality in the background.",
+    measureLoudness: "Measure loudness",
+    measureLoudnessStarted: "Loudness is being measured in the background.",
     goToAlbum: "Go to album",
     goToArtist: "Go to artist",
     reveal: navigator.userAgent.includes("Mac") ? "Show in Finder" : "Show in Explorer",

@@ -12,6 +12,9 @@ interface Props {
   /** Sound quality check, shown when nothing else runs. */
   checking?: boolean;
   check?: AnalysisProgress | null;
+  /** Loudness measurement, shown when nothing else runs. */
+  measuring?: boolean;
+  measure?: AnalysisProgress | null;
 }
 
 export function scanLabel(progress: ScanProgress | null): string {
@@ -34,7 +37,11 @@ export function analysisLabel(p: AnalysisProgress | null | undefined): string {
   return t.scan.analysing(formatCount(p?.done ?? 0), p ? formatCount(p.total) : "…");
 }
 
-export function ScanIndicator({ scanning, progress, analysing, analysis, checking, check }: Props) {
+export function ScanIndicator({ scanning, progress, analysing, analysis, checking, check, measuring, measure }: Props) {
+  if (!scanning && !analysing && !checking && measuring) {
+    const pct = measure && measure.total > 0 ? (measure.done / measure.total) * 100 : null;
+    return <Indicator label={t.scan.measuringLoudness(formatCount(measure?.done ?? 0), measure ? formatCount(measure.total) : "…")} pct={pct} />;
+  }
   if (!scanning && !analysing && checking) {
     const pct = check && check.total > 0 ? (check.done / check.total) * 100 : null;
     return <Indicator label={t.scan.checkingQuality(formatCount(check?.done ?? 0), check ? formatCount(check.total) : "…")} pct={pct} />;

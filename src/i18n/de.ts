@@ -30,6 +30,7 @@ export const de = {
     remote: (n: string) => `Gleiche mit Navidrome ab … ${n}`,
     analysing: (done: string, total: string) => `Ermittle Tonart/BPM … ${done} / ${total}`,
     checkingQuality: (done: string, total: string) => `Prüfe Klangqualität … ${done} / ${total}`,
+    measuringLoudness: (done: string, total: string) => `Messe Lautstärke … ${done} / ${total}`,
   },
 
   settings: {
@@ -55,6 +56,9 @@ export const de = {
       sacd: ["dsd", "dop"],
       lautstärke: ["replaygain", "lautstärke"],
       normalisieren: ["replaygain"],
+      lufs: ["replaygain"],
+      r128: ["replaygain"],
+      lautheit: ["replaygain"],
       kopfhörer: ["ausgabegerät"],
       lautsprecher: ["ausgabegerät"],
       sound: ["ausgabegerät", "wiedergabe"],
@@ -110,9 +114,11 @@ export const de = {
     rescanFullHint:
       "Liest auch unveränderte Dateien neu, z. B. um Bewertungen aus MusicBee zu übernehmen. Bewertungen aus der App bleiben erhalten.",
     playback: "Wiedergabe",
-    replayGainHint: "Gleicht die Lautstärke über die Werte aus den Tags an.",
+    replayGainHint: "Gleicht die Lautstärke an: mit den Werten aus den Tags, wo sie fehlen mit BeSides eigener Messung.",
     replayGainTrack: "Track",
     replayGainAlbum: "Album",
+    replayGainPreferMeasured: "Eigene Messung bevorzugen",
+    replayGainPreferMeasuredHint: "BeSides Messung gilt auch dort, wo die Tags ReplayGain-Werte haben (z. B. ältere oder uneinheitliche).",
     exclusive: "Exklusiver Modus (bit-perfekt)",
     exclusiveHint:
       "BeSide belegt das Ausgabegerät allein: ohne System-Mixer, mit der Abtastrate und Bittiefe des Titels. Andere Programme sind dann stumm. Wechselt die Abtastrate zwischen zwei Titeln, entsteht eine kurze Pause.",
@@ -275,6 +281,15 @@ export const de = {
     spectrumTitle: (current: string, next: string) => `Spektrum: ${current} · Klick: ${next}`,
   },
 
+  loudness: {
+    settingsHint: "Misst die Lautheit nach EBU R128 (wie foobar2000 oder rsgain) für Titel und Alben, mit True Peak gegen Übersteuern. Gespeichert nur in BeSide, die Dateien bleiben unverändert. Etwa eine halbe Sekunde pro Titel.",
+    missing: (n: string) => `${n} Titel noch nicht gemessen.`,
+    none: "Alle Titel sind gemessen.",
+    start: "Lautstärke ermitteln",
+    cancel: "Abbrechen",
+    last: (done: string, failed: string, cancelled: boolean) =>
+      `Zuletzt ${done} gemessen${failed !== "0" ? `, ${failed} nicht lesbar oder still` : ""}${cancelled ? " (abgebrochen)" : ""}.`,
+  },
   quality: {
     title: "Klangqualität",
     settingsHint: "Misst den Dynamikumfang (DR-Wert) und prüft verlustfreie Dateien auf ihre Echtheit: ob sie aus MP3/AAC umgewandelt, von CD-Qualität hochgerechnet oder nur mit 16 bit gefüllt sind. Dauert etwa eine Sekunde pro Titel, läuft im Hintergrund.",
@@ -310,7 +325,7 @@ export const de = {
     device: "Gerät",
     resampled: (from: string, to: string) => `Abtastrate ${from} → ${to} umgerechnet`,
     dsdToPcm: (to: string) => `DSD in PCM gewandelt (${to})`,
-    replayGain: (db: string) => `ReplayGain ${db} dB`,
+    replayGain: (db: string, measured: boolean) => `ReplayGain ${db} dB${measured ? " (gemessen)" : ""}`,
     eq: "Equalizer an",
     volume: "Lautstärke unter 100 %",
     untouched: "Unverändert bis zum Gerät",
@@ -402,6 +417,8 @@ export const de = {
     analyseStarted: "Tonart, BPM und Tanzbarkeit werden im Hintergrund ermittelt.",
     checkQuality: "Klangqualität prüfen",
     checkQualityStarted: "Die Klangqualität wird im Hintergrund geprüft.",
+    measureLoudness: "Lautstärke ermitteln",
+    measureLoudnessStarted: "Die Lautstärke wird im Hintergrund gemessen.",
     goToAlbum: "Zum Album",
     goToArtist: "Zu Künstler:in",
     reveal: navigator.userAgent.includes("Mac") ? "Im Finder zeigen" : "Speicherort im Explorer öffnen",

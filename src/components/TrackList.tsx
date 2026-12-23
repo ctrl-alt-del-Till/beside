@@ -7,6 +7,7 @@ import { useApp } from "../lib/app";
 import { DETAIL_TABS } from "../lib/dj";
 import { analysisStart } from "../lib/analysis";
 import { qualityStart } from "../lib/quality";
+import { loudnessStart } from "../lib/loudness";
 import { usePersistentState } from "../lib/persist";
 import { enqueue, playTracks } from "../lib/player";
 import { useTrackEdits } from "../lib/useTrackEdits";
@@ -115,6 +116,14 @@ export function TrackList({ tracks, setTracks, storageKey, playingTrackId, colum
       onClick: (rows: TrackRow[]) =>
         qualityStart(rows.map((r) => r.id)).then(
           () => app.toast(t.menu.checkQualityStarted),
+          (e) => app.toast(errorText(e)),
+        ),
+    },
+    {
+      label: t.menu.measureLoudness,
+      onClick: (rows: TrackRow[]) =>
+        loudnessStart(rows.map((r) => r.id)).then(
+          () => app.toast(t.menu.measureLoudnessStarted),
           (e) => app.toast(errorText(e)),
         ),
     },

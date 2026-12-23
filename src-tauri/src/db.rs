@@ -311,6 +311,16 @@ const MIGRATIONS: &[&str] = &[
     END;
     UPDATE tracks SET file_mtime = -file_mtime WHERE path NOT LIKE 'navidrome:%' AND file_mtime > 0;
     "#,
+    // v24: ReplayGain measured by BeSide (BS.1770, see `library/loudness.rs`), used where the tags
+    // have none. `loudness_hist` keeps each track's block loudness for the album value.
+    r#"
+    ALTER TABLE tracks ADD COLUMN loudness_at INTEGER;
+    ALTER TABLE tracks ADD COLUMN loudness_hist BLOB;
+    ALTER TABLE tracks ADD COLUMN analyzed_rg_track_gain REAL;
+    ALTER TABLE tracks ADD COLUMN analyzed_rg_track_peak REAL;
+    ALTER TABLE tracks ADD COLUMN analyzed_rg_album_gain REAL;
+    ALTER TABLE tracks ADD COLUMN analyzed_rg_album_peak REAL;
+    "#,
 ];
 
 /// Opens (or creates) the database and brings the schema up to date.

@@ -56,7 +56,7 @@ function Steps({ s }: { s: Path }) {
   if (s.dsdPcmRate) changes.push(t.quality.dsdToPcm(rate(s.dsdPcmRate)));
   const pcmRate = s.dsdPcmRate ?? s.sourceRate;
   if (s.resampled && pcmRate) changes.push(t.quality.resampled(rate(pcmRate), rate(s.outputRate)));
-  if (s.replayGainDb !== null) changes.push(t.quality.replayGain(db.format(s.replayGainDb)));
+  if (s.replayGainDb !== null) changes.push(t.quality.replayGain(db.format(s.replayGainDb), s.replayGainMeasured));
   if (s.eq) changes.push(t.quality.eq);
   if (s.attenuated) changes.push(t.quality.volume);
   const source = s.dsdPcmRate

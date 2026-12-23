@@ -261,7 +261,7 @@ function spectrogram({ trackId }: { trackId: number }) {
 }
 
 const signal = {
-  format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, dsdPcmRate: null, resampled: true, replayGainDb: -3.4,
+  format: playing.format, sourceRate: playing.sampleRate, sourceBits: playing.bitDepth, dsdPcmRate: null, resampled: true, replayGainDb: -3.4, replayGainMeasured: true,
   eq: true, attenuated: true, device: "Speakers (Topping E30 II)", outputRate: 48_000, outputChannels: 2, outputFormat: "F32",
   exclusive: false, dop: false, bitPerfect: false, exclusiveError: null,
 };
@@ -291,8 +291,9 @@ const handlers: Record<string, (args: never) => unknown> = {
     trackId % 3 === 0
       ? { composer: null, credits: [] }
       : { composer: "Mara Velde", credits: [{ role: "lyricist", name: "Jon Aske" }, { role: "producer", name: "Elin Sato" }, { role: "mixer", name: "Kairo Blue" }] },
-  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", error: null, signal, volumeFixed: false }),
+  player_state: () => ({ status: "playing", track: playing, index: 2, queueLen: queue.length, queueRev: 1, positionMs: 132_000, durationMs: playing.durationMs, volume: 0.8, replayGain: "album", replayGainPreferMeasured: false, error: null, signal, volumeFixed: false }),
   quality_status: () => ({ running: false, missing: 0 }),
+  loudness_status: () => ({ running: false, missing: 1240 }),
   cover_color: ({ key }: { key: string }) => COVER_COLORS.get(key) ?? null,
   matching_tracks: matchingTracks,
   quality_spectrogram: spectrogram,

@@ -12,6 +12,7 @@ pub mod doctor;
 pub mod dj;
 pub mod duplicates;
 pub mod edit;
+pub mod loudness;
 pub mod lyrics;
 pub mod playlist_files;
 pub mod playlists;
@@ -61,6 +62,7 @@ pub struct Library {
     vocab: Mutex<search::VocabCache>,
     analysis: analysis::AnalysisState,
     quality: quality::QualityState,
+    loudness: loudness::LoudnessState,
 }
 
 /// Scan requests waiting for the scan thread. A full scan supersedes the other folder scans;
@@ -116,6 +118,7 @@ impl Library {
             vocab: Mutex::new(None),
             analysis: Default::default(),
             quality: Default::default(),
+            loudness: Default::default(),
         })
     }
 
@@ -332,7 +335,7 @@ fn list_albums_query(conn: &Connection) -> rusqlite::Result<Vec<AlbumSummary>> {
 
 const PLAYABLE_COLUMNS: &str = "t.id, t.path, t.title, t.artist, t.album, t.album_id, t.duration_ms, t.format,
      NULLIF(a.cover_path, ''), t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak, t.explicit, t.sample_rate, t.bit_depth,
-     t.remote_id";
+     t.remote_id, t.analyzed_rg_track_gain, t.analyzed_rg_track_peak, t.analyzed_rg_album_gain, t.analyzed_rg_album_peak";
 
 fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
     let path: String = r.get(1)?;
@@ -362,6 +365,10 @@ fn playable_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlayableTrack> {
             track_peak: r.get(10)?,
             album_gain: r.get(11)?,
             album_peak: r.get(12)?,
+            measured_track_gain: r.get(17)?,
+            measured_track_peak: r.get(18)?,
+            measured_album_gain: r.get(19)?,
+            measured_album_peak: r.get(20)?,
         },
     })
 }

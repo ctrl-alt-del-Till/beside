@@ -13,6 +13,7 @@ import {
   type ScanSummary,
 } from "./library";
 import { onQualityFinished, onQualityProgress, qualityCancel, qualityStart, qualityStatus, type QualityProgress, type QualitySummary } from "./quality";
+import { loudnessCancel, loudnessStart, loudnessStatus, onLoudnessFinished, onLoudnessProgress, type LoudnessProgress, type LoudnessSummary } from "./loudness";
 import { analysisCancel, analysisStart, analysisStatus, onAnalysisFinished, onAnalysisProgress, type AnalysisProgress, type AnalysisSummary } from "./analysis";
 
 export interface LibraryState {
@@ -34,6 +35,10 @@ export interface LibraryState {
   quality: { running: boolean; progress: QualityProgress | null; last: QualitySummary | null; missing: number | null };
   checkQuality: (trackIds?: number[]) => Promise<void>;
   cancelQuality: () => Promise<void>;
+  /** Loudness measurement for ReplayGain, same shape as `analysis`. */
+  loudness: { running: boolean; progress: LoudnessProgress | null; last: LoudnessSummary | null; missing: number | null };
+  measureLoudness: (trackIds?: number[]) => Promise<void>;
+  cancelLoudness: () => Promise<void>;
 }
 
 export function useLibrary(): LibraryState {
@@ -47,6 +52,12 @@ export function useLibrary(): LibraryState {
   const [quality, setQuality] = useState<LibraryState["quality"]>({ running: false, progress: null, last: null, missing: null });
   const refreshQuality = useCallback(
     () => qualityStatus().then((s) => setQuality((q) => ({ ...q, running: s.running, missing: s.missing })), console.error),
+    [],
+  );
+
+  const [loudness, setLoudness] = useState<LibraryState["loudness"]>({ running: false, progress: null, last: null, missing: null });
+  const refreshLoudness = useCallback(
+    () => loudnessStatus().then((s) => setLoudness((l) => ({ ...l, running: s.running, missing: s.missing })), console.error),
     [],
   );
 
@@ -72,6 +83,13 @@ export function useLibrary(): LibraryState {
         refresh();
         refreshAnalysis();
         refreshQuality();
+        refreshLoudness();
+      }),
+      onLoudnessProgress((p) => setLoudness((l) => ({ ...l, running: true, progress: p }))),
+      onLoudnessFinished((r) => {
+        setLoudness((l) => ({ ...l, running: false, progress: null, last: "Ok" in r ? r.Ok : l.last }));
+        if ("Err" in r) setError(errorText(r.Err));
+        refreshLoudness();
       }),
       onQualityProgress((p) => setQuality((q) => ({ ...q, running: true, progress: p }))),
       onQualityFinished((r) => {
@@ -90,8 +108,9 @@ export function useLibrary(): LibraryState {
     ];
     refreshAnalysis();
     refreshQuality();
+    refreshLoudness();
     return () => unlisten.forEach((p) => p.then((f) => f()));
-  }, [refresh, refreshAnalysis, refreshQuality]);
+  }, [refresh, refreshAnalysis, refreshQuality, refreshLoudness]);
 
   const run = useCallback(async (action: () => Promise<LibraryStatus>) => {
     try {
@@ -124,5 +143,11 @@ export function useLibrary(): LibraryState {
       setQuality((q) => ({ ...q, running: true, progress: null }));
     },
     cancelQuality: () => qualityCancel().then(() => undefined),
+    loudness,
+    measureLoudness: async (trackIds) => {
+      await loudnessStart(trackIds);
+      setLoudness((l) => ({ ...l, running: true, progress: null }));
+    },
+    cancelLoudness: () => loudnessCancel().then(() => undefined),
   };
 }

@@ -16,7 +16,7 @@ pub use output::{DeviceInfo, device_name, list_devices};
 pub mod spectrum;
 pub mod tracker;
 
-use convert::{ReplayGain, ReplayGainMode};
+use convert::{ReplayGain, ReplayGainConfig, ReplayGainMode};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
@@ -118,6 +118,8 @@ pub struct PlayerState {
     pub duration_ms: u64,
     pub volume: f32,
     pub replay_gain: ReplayGainMode,
+    /// BeSide's own loudness measurement wins over the ReplayGain tags.
+    pub replay_gain_prefer_measured: bool,
     pub error: Option<String>,
     /// What happens to the sound on its way to the device; None while no device is open.
     pub signal: Option<SignalPath>,
@@ -138,6 +140,8 @@ pub struct SignalPath {
     pub resampled: bool,
     /// ReplayGain applied, in dB (None when off or no gain in the tags).
     pub replay_gain_db: Option<f32>,
+    /// The ReplayGain value comes from BeSide's own measurement, not from the tags.
+    pub replay_gain_measured: bool,
     pub eq: bool,
     /// Volume below 100 %.
     pub attenuated: bool,
@@ -166,7 +170,7 @@ pub enum Command {
     JumpTo(usize),
     Seek(u64),
     Volume(f32),
-    ReplayGain(ReplayGainMode),
+    ReplayGain(ReplayGainConfig),
     /// Spectrum frames on/off (off when the analyser is hidden: no work then).
     Spectrum(bool),
     Equalizer(eq::EqSettings),
@@ -199,9 +203,9 @@ pub struct Player {
 }
 
 impl Player {
-    pub fn start(volume: f32, replay_gain: ReplayGainMode, emit: impl Fn(PlayerEvent) + Send + 'static) -> Self {
+    pub fn start(volume: f32, replay_gain: ReplayGainConfig, emit: impl Fn(PlayerEvent) + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel();
-        let snapshot = Arc::new(Mutex::new(PlayerState { volume, replay_gain, ..Default::default() }));
+        let snapshot = Arc::new(Mutex::new(PlayerState { volume, replay_gain: replay_gain.mode, replay_gain_prefer_measured: replay_gain.prefer_measured, ..Default::default() }));
         let queue = Arc::new(Mutex::new(Vec::new()));
         let (snap, q) = (snapshot.clone(), queue.clone());
         std::thread::Builder::new()

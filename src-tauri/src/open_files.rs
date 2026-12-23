@@ -70,6 +70,7 @@ impl ExternalTracks {
                 track_peak: meta.rg_track_peak,
                 album_gain: meta.rg_album_gain,
                 album_peak: meta.rg_album_peak,
+                ..Default::default()
             },
         })
     }

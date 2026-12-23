@@ -315,6 +315,11 @@ fn upsert_track(
                                 THEN tracks.quality_bits END,
             quality_verdict = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size
                                    THEN tracks.quality_verdict END,
+            -- Same for the loudness measurement (the album value stays until it is measured again).
+            loudness_at = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size THEN tracks.loudness_at END,
+            loudness_hist = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size THEN tracks.loudness_hist END,
+            analyzed_rg_track_gain = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size THEN tracks.analyzed_rg_track_gain END,
+            analyzed_rg_track_peak = CASE WHEN tracks.file_mtime = -excluded.file_mtime AND tracks.file_size = excluded.file_size THEN tracks.analyzed_rg_track_peak END,
             -- The library's rating wins; a rating from the file only fills an empty one.
             rating = CASE WHEN tracks.rating = 0 THEN excluded.rating ELSE tracks.rating END",
     )?

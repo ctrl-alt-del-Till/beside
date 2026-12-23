@@ -15,6 +15,7 @@ import {
   setOutputDevice,
   setOutputMode,
   setReplayGain,
+  setReplayGainPreferMeasured,
   type OutputDevices,
   type OutputMode,
   type PlayerState,
@@ -144,6 +145,18 @@ export function SettingsDialog({ library, player, onClose }: Props) {
             <option value="album">{t.settings.replayGainAlbum}</option>
           </select>
         </label>
+        <label className="setting-row check">
+          <span>
+            {t.settings.replayGainPreferMeasured}
+            <small>{t.settings.replayGainPreferMeasuredHint}</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={player?.replayGainPreferMeasured ?? false}
+            onChange={(e) => setReplayGainPreferMeasured(e.target.checked).catch(console.error)}
+          />
+        </label>
+        <LoudnessSetting library={library} />
         <AutomixSetting />
         <CrossfadeSetting />
         <DeviceSetting />
@@ -286,6 +299,43 @@ function AnalysisSetting({ library }: { library: LibraryState }) {
         {t.settings.analysisWriteTagsHint}
       </SwitchSetting>
     </>
+  );
+}
+
+/** Loudness measurement for ReplayGain over the whole library, with progress and the last result. */
+function LoudnessSetting({ library }: { library: LibraryState }) {
+  const { running, progress, last, missing } = library.loudness;
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="setting-sub">
+      <p className="muted">{t.loudness.settingsHint}</p>
+      <p className="muted">
+        {running
+          ? t.scan.measuringLoudness(formatCount(progress?.done ?? 0), progress ? formatCount(progress.total) : "…")
+          : missing !== null && (missing > 0 ? t.loudness.missing(formatCount(missing)) : t.loudness.none)}
+      </p>
+      {last && !running && <p className="muted">{t.loudness.last(formatCount(last.done), formatCount(last.failed), last.cancelled)}</p>}
+      <div className="button-row settings-action">
+        {running ? (
+          <button className="btn" onClick={library.cancelLoudness}>
+            {t.loudness.cancel}
+          </button>
+        ) : (
+          <button
+            className="btn"
+            disabled={!missing}
+            onClick={() => {
+              setError(null);
+              library.measureLoudness().catch((e) => setError(errorText(e)));
+            }}
+          >
+            {t.loudness.start}
+          </button>
+        )}
+        {!running && <span className="muted settings-action-note">{t.settings.takesLong}</span>}
+      </div>
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 

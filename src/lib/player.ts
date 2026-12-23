@@ -31,6 +31,8 @@ export interface SignalPath {
   dsdPcmRate: number | null;
   resampled: boolean;
   replayGainDb: number | null;
+  /** The ReplayGain value comes from BeSide's own measurement. */
+  replayGainMeasured: boolean;
   eq: boolean;
   attenuated: boolean;
   device: string;
@@ -76,6 +78,7 @@ export interface PlayerState {
   durationMs: number;
   volume: number;
   replayGain: ReplayGainMode;
+  replayGainPreferMeasured: boolean;
   error: string | null;
   signal: SignalPath | null;
   /** Volume held at 100 % (exclusive mode with fixed volume, or DoP). */
@@ -95,6 +98,7 @@ export const previousTrack = () => invoke("player_previous");
 export const seek = (positionMs: number) => invoke("player_seek", { positionMs: Math.max(0, Math.round(positionMs)) });
 export const setVolume = (volume: number) => invoke("player_set_volume", { volume });
 export const setReplayGain = (mode: ReplayGainMode) => invoke("player_set_replay_gain", { mode });
+export const setReplayGainPreferMeasured = (on: boolean) => invoke("player_set_replay_gain_prefer_measured", { on });
 export const getAutomix = () => invoke<boolean>("player_get_automix");
 export const setAutomix = (on: boolean) => invoke("player_set_automix", { on });
 /** Fired in this window when AutoMix is switched, so other toggles follow. */

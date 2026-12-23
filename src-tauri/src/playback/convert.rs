@@ -137,23 +137,48 @@ impl ReplayGainMode {
     }
 }
 
+/// ReplayGain values from the tags, plus those BeSide measured itself (`library/loudness.rs`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct ReplayGain {
     pub track_gain: Option<f64>,
     pub track_peak: Option<f64>,
     pub album_gain: Option<f64>,
     pub album_peak: Option<f64>,
+    pub measured_track_gain: Option<f64>,
+    pub measured_track_peak: Option<f64>,
+    pub measured_album_gain: Option<f64>,
+    pub measured_album_peak: Option<f64>,
 }
 
-/// Linear gain factor. Falls back to the other mode's value if one is missing,
-/// and never amplifies the peak above full scale.
-pub fn gain_factor(rg: &ReplayGain, mode: ReplayGainMode) -> f32 {
-    let (gain, peak) = match mode {
-        ReplayGainMode::Off => return 1.0,
-        ReplayGainMode::Track => (rg.track_gain.or(rg.album_gain), rg.track_peak.or(rg.album_peak)),
-        ReplayGainMode::Album => (rg.album_gain.or(rg.track_gain), rg.album_peak.or(rg.track_peak)),
-    };
-    let Some(gain) = gain else { return 1.0 };
+/// How ReplayGain is applied: the mode, and whether BeSide's own measurement wins over the tags.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayGainConfig {
+    pub mode: ReplayGainMode,
+    pub prefer_measured: bool,
+}
+
+/// The gain (dB) and peak to apply, and whether they come from BeSide's measurement. Gain and peak
+/// always come from the same source. Order: the mode's value (tag, else measured; measured first
+/// with `prefer_measured`), then the other mode's value the same way.
+pub fn pick(rg: &ReplayGain, config: ReplayGainConfig) -> Option<(f64, Option<f64>, bool)> {
+    let track_tag = rg.track_gain.map(|g| (g, rg.track_peak, false));
+    let track_own = rg.measured_track_gain.map(|g| (g, rg.measured_track_peak, true));
+    let album_tag = rg.album_gain.map(|g| (g, rg.album_peak, false));
+    let album_own = rg.measured_album_gain.map(|g| (g, rg.measured_album_peak, true));
+    type Choice = Option<(f64, Option<f64>, bool)>;
+    let order = |tag: Choice, own: Choice| if config.prefer_measured { own.or(tag) } else { tag.or(own) };
+    let (track, album) = (order(track_tag, track_own), order(album_tag, album_own));
+    match config.mode {
+        ReplayGainMode::Off => None,
+        ReplayGainMode::Track => track.or(album),
+        ReplayGainMode::Album => album.or(track),
+    }
+}
+
+/// Linear gain factor; never amplifies the peak above full scale.
+pub fn gain_factor(rg: &ReplayGain, config: ReplayGainConfig) -> f32 {
+    let Some((gain, peak, _)) = pick(rg, config) else { return 1.0 };
     let mut factor = 10f64.powf(gain / 20.0);
     if let Some(peak) = peak.filter(|&p| p > 0.0) {
         factor = factor.min(1.0 / peak);
@@ -207,13 +232,35 @@ mod tests {
 
     #[test]
     fn replaygain_factor() {
-        let rg = ReplayGain { track_gain: Some(-6.0), track_peak: Some(0.5), album_gain: Some(3.0), album_peak: Some(0.9) };
-        assert_eq!(gain_factor(&rg, ReplayGainMode::Off), 1.0);
-        assert!((gain_factor(&rg, ReplayGainMode::Track) - 0.501).abs() < 0.001);
+        let cfg = |mode| ReplayGainConfig { mode, prefer_measured: false };
+        let rg = ReplayGain { track_gain: Some(-6.0), track_peak: Some(0.5), album_gain: Some(3.0), album_peak: Some(0.9), ..Default::default() };
+        assert_eq!(gain_factor(&rg, cfg(ReplayGainMode::Off)), 1.0);
+        assert!((gain_factor(&rg, cfg(ReplayGainMode::Track)) - 0.501).abs() < 0.001);
         // +3 dB would push the 0.9 peak over full scale: limited to 1/0.9.
-        assert!((gain_factor(&rg, ReplayGainMode::Album) - 1.0 / 0.9).abs() < 0.001);
+        assert!((gain_factor(&rg, cfg(ReplayGainMode::Album)) - 1.0 / 0.9).abs() < 0.001);
         let only_album = ReplayGain { album_gain: Some(-6.0), ..Default::default() };
-        assert!((gain_factor(&only_album, ReplayGainMode::Track) - 0.501).abs() < 0.001);
-        assert_eq!(gain_factor(&ReplayGain::default(), ReplayGainMode::Album), 1.0);
+        assert!((gain_factor(&only_album, cfg(ReplayGainMode::Track)) - 0.501).abs() < 0.001);
+        assert_eq!(gain_factor(&ReplayGain::default(), cfg(ReplayGainMode::Album)), 1.0);
+    }
+
+    #[test]
+    fn tags_first_measurement_fills_in() {
+        let cfg = |mode, prefer_measured| ReplayGainConfig { mode, prefer_measured };
+        let rg = ReplayGain {
+            track_gain: Some(-6.0),
+            track_peak: Some(0.5),
+            measured_track_gain: Some(-8.0),
+            measured_track_peak: Some(0.9),
+            measured_album_gain: Some(-7.0),
+            measured_album_peak: Some(0.95),
+            ..Default::default()
+        };
+        assert_eq!(pick(&rg, cfg(ReplayGainMode::Track, false)), Some((-6.0, Some(0.5), false)));
+        assert_eq!(pick(&rg, cfg(ReplayGainMode::Track, true)), Some((-8.0, Some(0.9), true)));
+        // No album value in the tags: the measured album value comes before the tag's track value.
+        assert_eq!(pick(&rg, cfg(ReplayGainMode::Album, false)), Some((-7.0, Some(0.95), true)));
+        let tags_only = ReplayGain { track_gain: Some(-6.0), ..Default::default() };
+        assert_eq!(pick(&tags_only, cfg(ReplayGainMode::Track, true)), Some((-6.0, None, false)));
+        assert_eq!(pick(&rg, cfg(ReplayGainMode::Off, true)), None);
     }
 }

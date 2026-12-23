@@ -5,7 +5,7 @@
 //! comparing them with the frames the device has consumed tells what is audible right now.
 
 use crate::util::now;
-use super::convert::{RateConverter, ReplayGainMode, gain_factor, map_channels};
+use super::convert::{RateConverter, ReplayGainConfig, gain_factor, map_channels, pick};
 use super::decoder::TrackDecoder;
 use super::output::{ExclusiveRequest, Output, Shared};
 use super::spectrum::Spectrum;
@@ -140,7 +140,7 @@ pub struct Engine {
     current: Option<usize>,
     status: Status,
     volume: f32,
-    replay_gain: ReplayGainMode,
+    replay_gain: ReplayGainConfig,
     error: Option<String>,
     source: Option<Source>,
     next_source: Option<Source>,
@@ -214,7 +214,7 @@ impl Engine {
         snapshot: Arc<Mutex<PlayerState>>,
         queue_snapshot: Arc<Mutex<Vec<PlayableTrack>>>,
         volume: f32,
-        replay_gain: ReplayGainMode,
+        replay_gain: ReplayGainConfig,
     ) -> Self {
         let shared = Arc::new(Shared::default());
         shared.set_volume(volume_curve(volume));
@@ -352,10 +352,10 @@ impl Engine {
                 self.apply_volume();
                 self.publish();
             }
-            Command::ReplayGain(mode) => {
-                self.replay_gain = mode;
+            Command::ReplayGain(config) => {
+                self.replay_gain = config;
                 for src in [&mut self.source, &mut self.next_source].into_iter().flatten() {
-                    src.gain = gain_factor(&self.queue[src.index].replay_gain, mode);
+                    src.gain = gain_factor(&self.queue[src.index].replay_gain, config);
                 }
                 self.publish();
             }
@@ -794,6 +794,7 @@ impl Engine {
         let dsd_pcm = (is_dsd && !dop).then(|| super::dsd::pcm_rate(track.sample_rate.unwrap_or(super::dsd::DSD64)));
         let resampled = !dop && dsd_pcm.or(track.sample_rate).is_some_and(|r| r != out.sample_rate);
         let replay_gain_db = (gain != 1.0).then(|| 20.0 * gain.log10());
+        let replay_gain_measured = replay_gain_db.is_some() && pick(&track.replay_gain, self.replay_gain).is_some_and(|p| p.2);
         let eq = self.eq.is_active() && !dop;
         let attenuated = self.volume < 1.0 && !self.volume_fixed();
         let exclusive = out.exclusive.is_some();
@@ -804,6 +805,7 @@ impl Engine {
             dsd_pcm_rate: dsd_pcm,
             resampled,
             replay_gain_db,
+            replay_gain_measured,
             eq,
             attenuated,
             device: out.device.clone(),
@@ -828,7 +830,8 @@ impl Engine {
             queue_rev: self.queue_rev,
             position_ms: self.position(),
             volume: self.volume,
-            replay_gain: self.replay_gain,
+            replay_gain: self.replay_gain.mode,
+            replay_gain_prefer_measured: self.replay_gain.prefer_measured,
             error: self.error.clone(),
             signal: self.signal_path(),
             volume_fixed: self.volume_fixed(),
